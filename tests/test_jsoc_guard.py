@@ -224,3 +224,14 @@ def test_no_hour_limit_by_default(monkeypatch):
     monkeypatch.setattr(guard, 'MIN_INTERVAL', 0.0)
     for index in range(3000):  # far past the old 1,440 an hour for bulk work, within one hour
         guard.admit(f'h/{index}', 1000.0+index)
+
+
+def test_default_ledger_is_under_the_heliodata_raw_archive(monkeypatch):
+    from pathlib import Path
+    from heliodata import jsoc_guard as guard
+
+    monkeypatch.delenv('JSOC_GUARD_LEDGER', raising=False)
+    monkeypatch.setenv('HELIODATA_ROOT_RAW', 'E:/raw')
+    assert guard.ledger_path() == Path('E:/raw/manifests/jsoc-guard/requests.log')
+    monkeypatch.delenv('HELIODATA_ROOT_RAW')
+    assert guard.ledger_path() == Path('D:/raw/manifests/jsoc-guard/requests.log')

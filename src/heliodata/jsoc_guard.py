@@ -20,8 +20,9 @@ malformed" under these processes, which stopped collection on 2026-11-09.) If th
 be used, the same limits apply to this process alone, from memory: the guard neither stops
 collection nor lets requests through unlimited.
 
-This file uses only the standard library. Other repositories keep an identical copy, so
-they share the same ledger; change them together.
+This file uses only the standard library. Since 2026-12-08 the HELIODATA copy keeps its ledger at
+D:/raw/manifests/jsoc-guard/requests.log; copies in other repositories that still use
+%LOCALAPPDATA%/jsoc-guard count separately unless JSOC_GUARD_LEDGER points them here.
 """
 from contextlib import contextmanager
 import hashlib
@@ -59,7 +60,8 @@ def ledger_path():
     override = os.environ.get('JSOC_GUARD_LEDGER')
     if override:
         return Path(override)
-    return Path(os.environ.get('LOCALAPPDATA') or Path.home())/'jsoc-guard'/'requests.log'
+    # HELIODATA keeps its ledger with the collection state under the raw archive (AGENTS.md: where HELIODATA works).
+    return Path(os.environ.get('HELIODATA_ROOT_RAW') or 'D:/raw')/'manifests'/'jsoc-guard'/'requests.log'
 
 
 def mark_nrt():
