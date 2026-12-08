@@ -10,7 +10,7 @@
 - PHOMAP은 카탈로그를 읽기 전용으로 조회해 `D:/raw`를 읽기만 한다. HTML 현황 페이지, PHOMAP Site, MERONA EUV 뷰어는 없다.
 - `aa8ffbaa`, `PHOMAP NRT` 워크스페이스, 예약 `6c44c104`는 정리됐다.
 
-## 할 일 (25/43)
+## 할 일 (26/44)
 
 - [x] **1. 수집 코드 이식** (3/3)
   - [x] GitHub heliodata를 origin으로, 옛 코드는 `reference/heliodata-v0`로 (`f30e8e3`)
@@ -46,11 +46,12 @@
   - [ ] AISFM Anti-Hale: 다운로드 실행 없음, 필요한 자료 없음, 다운로드 코드 삭제만 남음 (재현 끝난 뒤, 12-09 08:00까지)
   - [ ] 받은 목록 중 카탈로그에 없는 자료를 HELIODATA 수집기에 넣기
 
-- [ ] **7. AISFM Next가 쓰던 자료를 HELIODATA로** (0/4, 저장 위치 결정 기다림)
+- [ ] **7. AISFM Next가 쓰던 자료를 HELIODATA로** (1/5, 저장 위치 결정 기다림)
   - [ ] 이미 받은 `E:/sdo`(AIA·HMI 2010~2025, 하루 2회)와 `E:/sdo_pointing`을 그 자리에서 등록 (junction `D:/raw/e-sdo`, `D:/raw/series/jsoc/aia-master-pointing`과 분류 규칙 `1439965`, 다음 카탈로그 동기화 확인 기다림)
   - [ ] 새 수집기: PHI L2 bmag·binc·bazi·bamb·icnt, PHI LL02 icnt, MDI fd_M_96m, EIT L1 171·195·304, STEREO-B EUVI 195, LASCO C2·C3
   - [ ] JPL Horizons 관측자 위치 조회
-  - [ ] AISFM Next에 받는 방법 알리기
+  - [x] 카탈로그 묶음(`sets`) 기능과 조회 방법을 AISFM Next에 알림 (`db2634c`)
+  - [ ] AISFM 4.1 학습·검증·시험 원본 목록(TSV)을 받아 `aisfm-4.1-*` 묶음으로 등록 (AISFM Next가 목록 작성 중)
 
 - [ ] **8. MERONA가 쓰던 자료를 HELIODATA로** (1/4)
   - [x] 작은 자료 수집기 `heliodata.series`(`bfa5a88`, `df53d0e`): Kp, Dst 324개월, SWPC 실시간, Horizons, TS05 입력, OMNI 사건 달 받음(415개, 198 MB). 3시간마다 `HELIODATA Series` 작업으로 갱신
