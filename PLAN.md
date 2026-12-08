@@ -10,7 +10,7 @@
 - PHOMAP은 카탈로그를 읽기 전용으로 조회해 `D:/raw`를 읽기만 한다. HTML 현황 페이지, PHOMAP Site, MERONA EUV 뷰어는 없다.
 - `aa8ffbaa`, `PHOMAP NRT` 워크스페이스, 예약 `6c44c104`는 정리됐다.
 
-## 할 일 (31/44)
+## 할 일 (32/44)
 
 - [x] **1. 수집 코드 이식** (3/3)
   - [x] GitHub heliodata를 origin으로, 옛 코드는 `reference/heliodata-v0`로 (`f30e8e3`)
@@ -40,10 +40,10 @@
   - [x] 옛 prep 기본값 `F:/phomap` 의존 없애기 (`81cb871`)
   - [x] JSOC 요청 장부를 `D:/raw/manifests/jsoc-guard`로 옮기기 (`0b278be`, 17:32부터 새 장부에 기록)
   - [x] 시험 383개 통과, 수집기·Raw Catalog 재시작 뒤 9개 모두 복귀 (17:34)
-- [ ] **6. 다른 프로젝트의 수집을 HELIODATA로** (0/4, 12-09 08:00까지)
+- [ ] **6. 다른 프로젝트의 수집을 HELIODATA로** (3/4, 12-09 08:00까지)
   - [x] MERONA: 다운로드 코드·jsoc_guard 제거, 카탈로그 읽기로 전환 (MERONA `b8cc83ec`, `045be8ec`), 필요한 자료 목록 받음 (8번)
   - [x] AISFM Next: 다운로드 실행 없음, 필요한 자료 목록 받음 (7번)
-  - [ ] AISFM Anti-Hale: 다운로드 실행 없음, 필요한 자료 없음, 다운로드 코드 삭제만 남음 (사용자 결정으로 Antigravity `69eec0b5`가 진행, 전체 재현 확인 뒤, 12-09 08:00까지)
+  - [x] AISFM Anti-Hale: 다운로드 코드 전부 삭제, provider 호출 0건, 오프라인 전체 재현이 기존 결과와 바이트 일치 (Antigravity `69eec0b5`, Anti-Hale `851e463`, 12-09 03:25)
   - [ ] 받은 목록 중 카탈로그에 없는 자료를 HELIODATA 수집기에 넣기
 
 - [ ] **7. AISFM Next가 쓰던 자료를 HELIODATA로** (3/5, 새 자료는 F:에 저장, F: 여유 1,826 GB)
