@@ -9,7 +9,7 @@
 - PHOMAP은 카탈로그를 읽기 전용으로 조회해 `D:/raw`를 읽기만 한다. HTML 현황 페이지, PHOMAP Site, MERONA EUV 뷰어는 없다.
 - `aa8ffbaa`, `PHOMAP NRT` 워크스페이스, 예약 `6c44c104`는 정리됐다.
 
-## 할 일 (14/19)
+## 할 일 (16/19)
 
 - [x] **1. 수집 코드 이식** (3/3)
   - [x] GitHub heliodata를 origin으로, 옛 코드는 `reference/heliodata-v0`로 (`f30e8e3`)
@@ -19,7 +19,7 @@
   - [x] HELIODATA NRT 워크스페이스·상주 에이전트 생성
   - [x] 상주 에이전트 heartbeat `90b3abb4` 등록
   - [x] `aa8ffbaa`의 heartbeat `c076aa33` 삭제
-- [ ] **3. 예약 작업 전환** (8/10)
+- [x] **3. 예약 작업 전환** (10/10)
   - [x] PHI-FDT, EUI-FSI, STEREO-A EUVI, SDO HMI (15:17~15:26)
   - [x] SDO AIA, HMI maps, GONG maps, ADAPT maps (15:27~15:29)
   - [x] NRT 1~8 각 첫 주기 확인
@@ -28,8 +28,8 @@
   - [x] PHOMAP 쪽 11개 작업 Disabled
   - [x] PHOMAP에 1~8 전환 알림
   - [x] PHOMAP Site 정지 (PHOMAP, 15:10)
-  - [ ] 16:00 상태 보고와 상주 에이전트 첫 보고 확인 (16:00 기다림)
-  - [ ] Raw Catalog 동기화 기록, HMI maps 실제 목록 조회 확인 (16:10 이후)
+  - [x] 상태 보고 16:00·17:00 저장, 상주 에이전트 17:00 보고 확인
+  - [x] Raw Catalog 동기화(16:31~16:38), HMI maps 목록 조회(17:19) 확인
 - [ ] **4. 정리** (0/3)
   - [ ] `aa8ffbaa`·`PHOMAP NRT` 워크스페이스 archive, 예약 `6c44c104` 삭제
   - [ ] MERONA EUV 뷰어 종료 (MERONA 세션에 요청)
