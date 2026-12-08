@@ -10,7 +10,7 @@
 - PHOMAP은 카탈로그를 읽기 전용으로 조회해 `D:/raw`를 읽기만 한다. HTML 현황 페이지, PHOMAP Site, MERONA EUV 뷰어는 없다.
 - `aa8ffbaa`, `PHOMAP NRT` 워크스페이스, 예약 `6c44c104`는 정리됐다.
 
-## 할 일 (21/27)
+## 할 일 (22/27)
 
 - [x] **1. 수집 코드 이식** (3/3)
   - [x] GitHub heliodata를 origin으로, 옛 코드는 `reference/heliodata-v0`로 (`f30e8e3`)
@@ -31,9 +31,9 @@
   - [x] PHOMAP Site 정지 (PHOMAP, 15:10)
   - [x] 상태 보고 16:00·17:00 저장, 상주 에이전트 17:00 보고 확인
   - [x] Raw Catalog 동기화(16:31~16:38), HMI maps 목록 조회(17:19) 확인
-- [ ] **4. 정리** (1/3)
+- [ ] **4. 정리** (2/3)
   - [x] `aa8ffbaa`·`PHOMAP NRT` 워크스페이스 archive, 예약 `6c44c104` 삭제 (17:36)
-  - [ ] MERONA EUV 뷰어 종료 (MERONA 세션에 요청함, 답 기다림)
+  - [x] MERONA EUV 뷰어 종료 (실행 중 아님, 8770 포트 닫힘, MERONA 확인 17:4x)
   - [ ] phomap 수집 코드·예약 작업 삭제 확인 (PHOMAP 세션이 진행, 21:10 예약)
 - [x] **5. 다루는 곳 맞추기** (4/4)
   - [x] 임시 산출물 기본값 `H:/phomap` → `H:/heliodata` (`81cb871`)
@@ -41,7 +41,7 @@
   - [x] JSOC 요청 장부를 `D:/raw/manifests/jsoc-guard`로 옮기기 (`0b278be`, 17:32부터 새 장부에 기록)
   - [x] 시험 383개 통과, 수집기·Raw Catalog 재시작 뒤 9개 모두 복귀 (17:34)
 - [ ] **6. 다른 프로젝트의 수집을 HELIODATA로** (0/4, 12-09 08:00까지)
-  - [ ] MERONA: 수집 코드 중지·제거, 필요한 자료 목록 받기 (요청함)
+  - [ ] MERONA: 뷰어·phomap 의존 코드 7개 파일 제거, 다운로드 코드를 카탈로그 읽기로 (MERONA 세션이 사용자 답 기다림)
   - [ ] AISFM Next: 같은 요청 (요청함)
   - [ ] AISFM Anti-Hale: 같은 요청 (요청함)
   - [ ] 받은 목록 중 카탈로그에 없는 자료를 HELIODATA 수집기에 넣기
