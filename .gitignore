@@ -27,3 +27,8 @@ __pycache__/
 *.sqlite
 *.sqlite3
 *.duckdb
+
+# Build artifacts
+build/
+dist/
+*.egg-info/
