@@ -105,11 +105,15 @@ def store(root: Path, relative: str, data: bytes) -> str:
 def collect(items: Iterator[Item], root: Path | None = None, progress=print, fetch=get) -> dict:
     root = Path(root or archive_root())
     counts = {"new": 0, "replaced": 0, "held": 0, "skipped": 0, "failed": 0}
+    limited: set[str] = set()  # hosts that answered 429 in this run: asked nothing more until the next run
     for item in items:
+        urls = (item.url,) if isinstance(item.url, str) else item.url
+        if any(urlsplit(url).netloc in limited for url in urls):
+            counts["skipped"] += 1
+            continue
         if not due(root / item.target, item):
             counts["skipped"] += 1
             continue
-        urls = (item.url,) if isinstance(item.url, str) else item.url
         for index, url in enumerate(urls):
             try:
                 data = fetch(url)
@@ -118,6 +122,11 @@ def collect(items: Iterator[Item], root: Path | None = None, progress=print, fet
                 counts[store(root, item.target, data)] += 1
                 break
             except (OSError, ValueError) as exc:
+                if isinstance(exc, HTTPError) and exc.code == 429:
+                    limited.add(urlsplit(url).netloc)
+                    counts["failed"] += 1
+                    progress(f"rate limited by {urlsplit(url).netloc}; its remaining items wait for the next run")
+                    break
                 if index == len(urls) - 1:
                     counts["failed"] += 1
                     progress(f"failed {url}: {type(exc).__name__}: {exc}")

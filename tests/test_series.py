@@ -119,3 +119,21 @@ def test_a_set_finds_its_members_by_path_now_and_by_sha256_after_moves(tmp_path)
         db.execute("UPDATE sets SET path=NULL")
     assert [row["observation"] for row in raw_catalog.find(root, member_of="aisfm-4.1-train")] == ["193"]
     assert raw_catalog.find(root, member_of="other") == []
+
+
+def test_a_rate_limit_stops_that_host_for_the_rest_of_the_run(tmp_path):
+    from urllib.error import HTTPError
+
+    calls = []
+
+    def fetch(url):
+        calls.append(url)
+        if "limited" in url:
+            raise HTTPError(url, 429, "Too Many Requests", {}, None)
+        return b"ok"
+
+    items = [series.Item(f"https://limited.example/{n}", f"series/p/{n}.json") for n in range(3)]
+    items.append(series.Item("https://other.example/x", "series/q/x.json"))
+    counts = series.collect(items, tmp_path, fetch=fetch, progress=lambda line: None)
+    assert calls == ["https://limited.example/0", "https://other.example/x"]
+    assert counts["failed"] == 1 and counts["skipped"] == 2 and counts["new"] == 1
