@@ -32,3 +32,6 @@ __pycache__/
 build/
 dist/
 *.egg-info/
+
+# Compiled scheduled-task launcher (scripts/task-runtime.ps1)
+.services-runtime/
