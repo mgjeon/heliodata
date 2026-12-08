@@ -12,7 +12,7 @@ PHOMAP이 하던 데이터 수집(NRT, SCI, 보유 카탈로그, `D:/raw`)과 `a
 - [ ] 2. Paseo에 `HELIODATA NRT` 워크스페이스와 상주 에이전트를 만들고, 매시 보고를 `aa8ffbaa`에게서 넘겨받는다.
 - [ ] 3. 예약 작업을 PHOMAP에서 HELIODATA로 하나씩 옮긴다: NRT 수집기 1~8, Raw Catalog, status report.
   - 한 작업씩: PHOMAP 작업 Disable → 프로세스 정지 → `scripts\install-collectors.ps1 -Only <서비스>` → 다음 주기 확인. 문제가 있으면 되돌린다.
-- [ ] 4. 하루 지켜본 뒤 phomap의 수집 코드·예약 작업, `aa8ffbaa`, `PHOMAP NRT` 워크스페이스를 정리한다.
+- [ ] 4. 3단계가 끝나면 바로 phomap의 수집 코드·예약 작업, `aa8ffbaa`, `PHOMAP NRT` 워크스페이스를 정리한다. phomap 수집 코드를 불러 쓰는 곳(PHOMAP Site, MERONA EUV 뷰어)은 지우기 전에 heliodata 조회로 바꾼다.
 
 ## 결정 대기
 
