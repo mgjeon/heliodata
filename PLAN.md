@@ -54,8 +54,8 @@
   - [ ] AISFM 4.1 fold별 원본 목록 TSV 9개(f1·f2·f3 × train·val·test, SHA-256 포함)를 받아 `aisfm-4.1-f<n>-<쓰임>` 묶음으로 등록 (01시 전후 TSV 받을 예정)
 
 - [ ] **8. MERONA가 쓰던 자료를 HELIODATA로** (1/4)
-  - [x] 작은 자료 수집기 `heliodata.series`(`bfa5a88`, `df53d0e`): Kp, Dst 324개월, SWPC 실시간, Horizons, TS05 입력, OMNI 사건 달 받음(415개, 198 MB). 3시간마다 `HELIODATA Series` 작업으로 갱신
-  - [ ] DONKI CMEAnalysis (api.nasa.gov 공개 키 하루 한도 초과로 429, 한도가 풀린 뒤 다시), Gaia DR3 별 목록(일식 날짜별)
+  - [x] 작은 자료 수집기 `heliodata.series`(`bfa5a88`, `df53d0e`, `a10ed1a`): Kp, Dst 324개월, SWPC 실시간, Horizons, TS05 입력, OMNI 사건 달 받음(415개, 198 MB). 정기 갱신은 없앰: NRT 밖 자료는 필요할 때 받음
+  - [ ] DONKI CMEAnalysis 과거 연도 한 번 채우기(공개 키 한도가 풀린 뒤), Gaia DR3 별 목록(MERONA가 필요할 때 일식 날짜별)
   - [ ] 큰 자료(저장 위치 결정 기다림): 현장 관측 CDF(PSP, STEREO-A, ACE, SolO), GONG mrbqs·mrmqs, STEREO COR1·COR2(COR1 pB 편광 3장 묶음 2007~현재 포함, 우선 2017-08-20~09-11과 2024-07 전후)와 LASCO C2·C3, WSA-ENLIL(NODD·NCEI), CCMC iSWA WSA, 일식 영상
   - [ ] MERONA에 받는 방법 알리기
 

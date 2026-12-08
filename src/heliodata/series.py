@@ -252,7 +252,8 @@ PRODUCTS: dict[str, tuple[Callable[[date, date], Iterator[Item]], date]] = {
     "horizons": (horizons, date(2010, 1, 1)),
     "ts05": (ts05, date(2010, 1, 1)),
 }
-# The regular update. OMNI HRO over 2010- (about 7 GB) waits for a storage decision; fetch it explicitly by period.
+# What `update` fetches when a project needs these products (no schedule: only NRT follows the providers continuously).
+# OMNI HRO over 2010- (about 7 GB) is fetched by period on request.
 UPDATE = ("kp", "dst", "rtsw", "donki-cme", "horizons", "ts05")
 
 
