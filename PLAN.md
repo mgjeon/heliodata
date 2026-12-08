@@ -10,7 +10,7 @@
 - PHOMAP은 카탈로그를 읽기 전용으로 조회해 `D:/raw`를 읽기만 한다. HTML 현황 페이지, PHOMAP Site, MERONA EUV 뷰어는 없다.
 - `aa8ffbaa`, `PHOMAP NRT` 워크스페이스, 예약 `6c44c104`는 정리됐다.
 
-## 할 일 (30/44)
+## 할 일 (31/44)
 
 - [x] **1. 수집 코드 이식** (3/3)
   - [x] GitHub heliodata를 origin으로, 옛 코드는 `reference/heliodata-v0`로 (`f30e8e3`)
@@ -51,7 +51,7 @@
   - [ ] 새 수집기: PHI L2 bmag·binc·bazi·bamb·icnt, PHI LL02 icnt, MDI fd_M_96m, EIT L1 171·195·304, STEREO-B EUVI 195, LASCO C2·C3
   - [ ] JPL Horizons 관측자 위치 조회
   - [x] 카탈로그 묶음(`sets`) 기능과 조회 방법을 AISFM Next에 알림 (`db2634c`)
-  - [x] AISFM 4.1 fold별 원본 목록(`H:/aisfm-next/sets-20261209/out`, f1·f2·f3 × train·val·test)을 `aisfm-4.1-f<n>-<쓰임>` 묶음 9개(304,370개)와 `aisfm-next-preprocess-sdo-inputs`(101,260개)로 등록, 모두 카탈로그 경로와 연결 (12-09 01:40). 서로 다른 원본 101,260개 중 무작위 300개(3.36 GB) SHA-256이 TSV와 모두 일치 (02:0x). TSV는 AISFM Next가 `G:/aisfm-next/provenance/heliodata-sets-20261209/`로 옮김
+  - [x] AISFM 4.1 fold별 원본 목록(`H:/aisfm-next/sets-20261209/out`, f1·f2·f3 × train·val·test)을 `aisfm-4.1-f<n>-<쓰임>` 묶음 9개(304,370개)와 `aisfm-next-preprocess-sdo-inputs`(101,260개)로 등록, 모두 카탈로그 경로와 연결 (12-09 01:40). 서로 다른 원본 101,260개 중 무작위 300개(3.36 GB) SHA-256이 TSV와 모두 일치 (02:0x). TSV는 `G:/aisfm-next/provenance/heliodata-sets-20261209/`로 옮겨짐(확인)
 
 - [ ] **8. MERONA가 쓰던 자료를 HELIODATA로** (1/4)
   - [x] 작은 자료 수집기 `heliodata.series`(`bfa5a88`, `df53d0e`, `a10ed1a`): Kp, Dst 324개월, SWPC 실시간, Horizons, TS05 입력, OMNI 사건 달 받음(415개, 198 MB). 정기 갱신은 없앰: NRT 밖 자료는 필요할 때 받음
@@ -59,8 +59,8 @@
   - [ ] 큰 자료(저장 위치 결정 기다림): 현장 관측 CDF(PSP, STEREO-A, ACE, SolO), GONG mrbqs·mrmqs, STEREO COR1·COR2(COR1 pB 편광 3장 묶음 2007~현재 포함, 우선 2017-08-20~09-11과 2024-07 전후)와 LASCO C2·C3, WSA-ENLIL(NODD·NCEI), CCMC iSWA WSA, 일식 영상
   - [ ] MERONA에 받는 방법 알리기
 
-- [ ] **9. 드라이브 역할 정리: D·E·F는 데이터, G는 프로젝트 산출물, H는 임시 산출물** (1/4)
-  - [ ] AISFM Next: `F:/aisfm-next`(213.6 GB), `E:/sdo_preprocess`(375 GB)를 G:로 (22:56 복사 시작, 01시 전후 대조·전환 예정)
+- [ ] **9. 드라이브 역할 정리: D·E·F는 데이터, G는 프로젝트 산출물, H는 임시 산출물** (2/4)
+  - [x] AISFM Next: `F:/aisfm-next` 31,827개(229.4 GB)와 `E:/sdo_preprocess` 111,218개(402.6 GB)를 G:로, SHA-256 대조 뒤 원본 삭제 (AISFM Next `ebff623`, 12-09 02시대, E:에 `sdo`·`sdo_pointing`만 남음 확인)
   - [x] AISFM Anti-Hale: `F:/aisfm-antihale` 11,860개(89.6 GB)를 G:로, 전수 SHA-256 대조 뒤 원본 삭제 (Anti-Hale `b84b966`)
   - [ ] PHOMAP: `F:/phomap` 삭제 (PHOMAP 계획)
   - [ ] D·E·F에 HELIODATA 밖 폴더가 남지 않았는지 확인
