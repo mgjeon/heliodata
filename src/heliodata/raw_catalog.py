@@ -62,7 +62,13 @@ CREATE INDEX IF NOT EXISTS files_kind_day ON files (instrument, observation, str
 CREATE INDEX IF NOT EXISTS files_name ON files (name);
 CREATE TABLE IF NOT EXISTS syncs (started REAL PRIMARY KEY, seconds REAL, files INTEGER, added INTEGER, changed INTEGER,
   removed INTEGER);
+CREATE INDEX IF NOT EXISTS files_sha256 ON files (sha256);
+CREATE TABLE IF NOT EXISTS sets (name TEXT NOT NULL, original TEXT NOT NULL, sha256 TEXT, path TEXT, note TEXT,
+  PRIMARY KEY (name, original));
+CREATE INDEX IF NOT EXISTS sets_sha256 ON sets (sha256);
 """
+# A set names the originals one piece of work used (for example the AISFM 4.1 training inputs). Members are found by
+# SHA-256, so they survive moves and de-duplication, and by catalogue path until their SHA-256 is known.
 # Observation times carried by provider file names (UTC). JSOC names (series.recnum.segment) carry none: day only.
 NAME_TIMES = (
     (re.compile(r"_(\d{8}T\d{6})"), "%Y%m%dT%H%M%S"),          # Solar Orbiter EUI, PHI
@@ -269,7 +275,7 @@ def register(paths, root: Path | None = None, db_path: Path | None = None, sourc
 
 def find(root: Path | None = None, db_path: Path | None = None, *, spacecraft=None, instrument=None, observation=None,
          stream=None, release=None, provider=None, status="current", start=None, stop=None, name=None, kind="observation",
-         limit=None) -> list[dict]:
+         limit=None, member_of: str | None = None) -> list[dict]:
     """Catalogue rows matching every given condition, oldest first. `observation` may use SQL LIKE wildcards; `start` and
     `stop` (datetime or ISO text, UTC) bound the observation time, half-open [start, stop), falling back to the UTC day for
     names without a time."""
@@ -283,6 +289,10 @@ def find(root: Path | None = None, db_path: Path | None = None, *, spacecraft=No
     if observation is not None:
         clauses.append("observation LIKE ?")
         values.append(observation)
+    if member_of is not None:
+        clauses.append("(sha256 IN (SELECT sha256 FROM sets WHERE name=? AND sha256 IS NOT NULL)"
+                       " OR path IN (SELECT path FROM sets WHERE name=? AND path IS NOT NULL))")
+        values += [member_of, member_of]
     for bound, op, day_op in ((start, ">=", ">="), (stop, "<", "<=")):
         if bound is None:
             continue
@@ -296,6 +306,14 @@ def find(root: Path | None = None, db_path: Path | None = None, *, spacecraft=No
     with closing(sqlite3.connect((db_path or database(root)).as_uri() + "?mode=ro", uri=True)) as db:
         db.row_factory = sqlite3.Row
         return [dict(row) for row in db.execute(query, values)]
+
+
+def add_to_set(name: str, members, root: Path | None = None, db_path: Path | None = None, note: str | None = None) -> int:
+    """Record the members of a set: (original path, SHA-256 or None, catalogue path or None) triples."""
+    rows = [(name, original, sha256, path, note) for original, sha256, path in members]
+    with closing(connect(db_path or database(_root(root)))) as db, db:
+        db.executemany("INSERT OR REPLACE INTO sets VALUES (?, ?, ?, ?, ?)", rows)
+    return len(rows)
 
 
 def held(names, root: Path | None = None, db_path: Path | None = None) -> set[str]:

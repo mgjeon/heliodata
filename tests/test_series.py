@@ -100,3 +100,22 @@ def test_catalog_lists_e_sdo_steps_maps_and_pointing():
     assert raw_catalog.describe(None, "e-sdo/map/CR2097/mr.json", 10, 1.0) is None
     pointing = raw_catalog.describe(None, "series/jsoc/aia-master-pointing/20110101/pointing.ecsv", 10, 1.0)
     assert pointing[2] == "series" and pointing[6:8] == ("aia-master-pointing", "jsoc") and pointing[11] == "2011-01-01"
+
+
+def test_a_set_finds_its_members_by_path_now_and_by_sha256_after_moves(tmp_path):
+    root = tmp_path / "raw"
+    for relative in ("e-sdo/disk/20110101_000000/aia_171.fits", "e-sdo/disk/20110101_000000/aia_193.fits"):
+        (root / relative).parent.mkdir(parents=True, exist_ok=True)
+        (root / relative).write_bytes(b"x" * 30000)
+    raw_catalog.sync(root, progress=lambda line: None)
+    raw_catalog.add_to_set("aisfm-4.1-train", [("E:/sdo/disk/20110101_000000/aia_171.fits", "abc",
+                                                "e-sdo/disk/20110101_000000/aia_171.fits")], root)
+    found = raw_catalog.find(root, member_of="aisfm-4.1-train")
+    assert [row["path"] for row in found] == ["e-sdo/disk/20110101_000000/aia_171.fits"]
+    # The same bytes held elsewhere (the copy that stays after de-duplication) are found by SHA-256.
+    import sqlite3
+    with sqlite3.connect(raw_catalog.database(root)) as db:
+        db.execute("UPDATE files SET sha256='abc' WHERE path LIKE '%aia_193.fits'")
+        db.execute("UPDATE sets SET path=NULL")
+    assert [row["observation"] for row in raw_catalog.find(root, member_of="aisfm-4.1-train")] == ["193"]
+    assert raw_catalog.find(root, member_of="other") == []
