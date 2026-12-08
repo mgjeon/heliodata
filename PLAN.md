@@ -51,7 +51,7 @@
   - [ ] 새 수집기: PHI L2 bmag·binc·bazi·bamb·icnt, PHI LL02 icnt, MDI fd_M_96m, EIT L1 171·195·304, STEREO-B EUVI 195, LASCO C2·C3
   - [ ] JPL Horizons 관측자 위치 조회
   - [x] 카탈로그 묶음(`sets`) 기능과 조회 방법을 AISFM Next에 알림 (`db2634c`)
-  - [x] AISFM 4.1 fold별 원본 목록(`H:/aisfm-next/sets-20261209/out`, f1·f2·f3 × train·val·test)을 `aisfm-4.1-f<n>-<쓰임>` 묶음 9개(304,370개)와 `aisfm-next-preprocess-sdo-inputs`(101,260개)로 등록, 모두 카탈로그 경로와 연결 (12-09 01:40). 카탈로그에 이 파일들의 SHA-256이 없어 SHA 표본 대조는 E: 복사가 끝난 뒤
+  - [x] AISFM 4.1 fold별 원본 목록(`H:/aisfm-next/sets-20261209/out`, f1·f2·f3 × train·val·test)을 `aisfm-4.1-f<n>-<쓰임>` 묶음 9개(304,370개)와 `aisfm-next-preprocess-sdo-inputs`(101,260개)로 등록, 모두 카탈로그 경로와 연결 (12-09 01:40). 서로 다른 원본 101,260개 중 무작위 300개(3.36 GB) SHA-256이 TSV와 모두 일치 (02:0x). TSV는 AISFM Next가 `G:/aisfm-next/provenance/heliodata-sets-20261209/`로 옮김
 
 - [ ] **8. MERONA가 쓰던 자료를 HELIODATA로** (1/4)
   - [x] 작은 자료 수집기 `heliodata.series`(`bfa5a88`, `df53d0e`, `a10ed1a`): Kp, Dst 324개월, SWPC 실시간, Horizons, TS05 입력, OMNI 사건 달 받음(415개, 198 MB). 정기 갱신은 없앰: NRT 밖 자료는 필요할 때 받음
