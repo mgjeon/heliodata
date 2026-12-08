@@ -10,7 +10,7 @@
 - PHOMAP은 카탈로그를 읽기 전용으로 조회해 `D:/raw`를 읽기만 한다. HTML 현황 페이지, PHOMAP Site, MERONA EUV 뷰어는 없다.
 - `aa8ffbaa`, `PHOMAP NRT` 워크스페이스, 예약 `6c44c104`는 정리됐다.
 
-## 할 일 (16/22)
+## 할 일 (21/29)
 
 - [x] **1. 수집 코드 이식** (3/3)
   - [x] GitHub heliodata를 origin으로, 옛 코드는 `reference/heliodata-v0`로 (`f30e8e3`)
@@ -31,18 +31,25 @@
   - [x] PHOMAP Site 정지 (PHOMAP, 15:10)
   - [x] 상태 보고 16:00·17:00 저장, 상주 에이전트 17:00 보고 확인
   - [x] Raw Catalog 동기화(16:31~16:38), HMI maps 목록 조회(17:19) 확인
-- [ ] **4. 정리** (0/3)
-  - [ ] `aa8ffbaa`·`PHOMAP NRT` 워크스페이스 archive, 예약 `6c44c104` 삭제
-  - [ ] MERONA EUV 뷰어 종료 (MERONA 세션에 요청)
+- [ ] **4. 정리** (1/3)
+  - [x] `aa8ffbaa`·`PHOMAP NRT` 워크스페이스 archive, 예약 `6c44c104` 삭제 (17:36)
+  - [ ] MERONA EUV 뷰어 종료 (MERONA 세션에 요청함, 답 기다림)
   - [ ] phomap 수집 코드·예약 작업 삭제 확인 (PHOMAP 세션이 진행, 21:10 예약)
-- [ ] **5. 다루는 곳 맞추기** (0/3)
-  - [ ] 임시 산출물 기본값 `H:/phomap` → `H:/heliodata` (`roots.py` scratch)
-  - [ ] 옛 prep 기본값 `F:/phomap`(`nrt_archive`) 의존 없애기
-  - [ ] 시험과 실제 수집기로 확인
+- [x] **5. 다루는 곳 맞추기** (4/4)
+  - [x] 임시 산출물 기본값 `H:/phomap` → `H:/heliodata` (`81cb871`)
+  - [x] 옛 prep 기본값 `F:/phomap` 의존 없애기 (`81cb871`)
+  - [x] JSOC 요청 장부를 `D:/raw/manifests/jsoc-guard`로 옮기기 (`0b278be`, 17:32부터 새 장부에 기록)
+  - [x] 시험 383개 통과, 수집기·Raw Catalog 재시작 뒤 9개 모두 복귀 (17:34)
+- [ ] **6. 다른 프로젝트의 수집을 HELIODATA로** (0/4, 12-09 08:00까지)
+  - [ ] MERONA: 수집 코드 중지·제거, 필요한 자료 목록 받기 (요청함)
+  - [ ] AISFM Next: 같은 요청 (요청함)
+  - [ ] AISFM Anti-Hale: 같은 요청 (요청함)
+  - [ ] 받은 목록 중 카탈로그에 없는 자료를 HELIODATA 수집기에 넣기
 
-## 사용자 승인이 필요한 것 (3/4)
+## 사용자 승인이 필요한 것 (4/5)
 
 - [x] 수집 전환 시작: 승인되어 3번 진행 (12-08)
 - [x] 전환 직후 정리, PHOMAP Site·MERONA EUV 뷰어 종료: 승인되어 4번 진행 (12-08)
 - [x] phomap 수집 코드 정리안: 승인되어 PHOMAP이 목록 재확인 없이 진행 (12-08)
-- [ ] JSOC 요청 장부 `%LOCALAPPDATA%/jsoc-guard`(여러 프로젝트가 함께 쓰는 PC 전체 장부)를 범위 예외로 둘지: 승인하면 지금처럼 쓰고, 아니면 옮기기를 5번에 넣는다
+- [x] JSOC 요청 장부: 예외로 두지 않고 옮김 (12-08)
+- [ ] sswm(현재 세션 없음)의 수집 코드(`python/swfsswl/acquire.py` 등)를 HELIODATA가 직접 정리해도 되는지: 승인하면 HELIODATA가 sswm 쪽을 고치고, 아니면 sswm 세션을 새로 띄워 맡긴다
