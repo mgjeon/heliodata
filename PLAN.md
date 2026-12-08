@@ -47,7 +47,7 @@
   - [ ] 받은 목록 중 카탈로그에 없는 자료를 HELIODATA 수집기에 넣기
 
 - [ ] **7. AISFM Next가 쓰던 자료를 HELIODATA로** (0/4, 저장 위치 결정 기다림)
-  - [ ] 이미 받은 `E:/sdo`(AIA·HMI 2011~2025, 하루 2회)와 `E:/sdo_pointing`을 HELIODATA에 등록
+  - [ ] 이미 받은 `E:/sdo`(AIA·HMI 2010~2025, 하루 2회)와 `E:/sdo_pointing`을 그 자리에서 등록 (junction `D:/raw/e-sdo`, `D:/raw/series/jsoc/aia-master-pointing`과 분류 규칙 `1439965`, 다음 카탈로그 동기화 확인 기다림)
   - [ ] 새 수집기: PHI L2 bmag·binc·bazi·bamb·icnt, PHI LL02 icnt, MDI fd_M_96m, EIT L1 171·195·304, STEREO-B EUVI 195, LASCO C2·C3
   - [ ] JPL Horizons 관측자 위치 조회
   - [ ] AISFM Next에 받는 방법 알리기
