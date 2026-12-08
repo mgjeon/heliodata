@@ -742,7 +742,8 @@ class EUI(Product):
 
     def refresh(self):
         self.catalogued = catalogued('EUI')
-        if not retained_due(self):
+        # done() holds by the catalogue when it was read; the observation store is only the fallback (as EUVI, PHI).
+        if self.catalogued is not None or not retained_due(self):
             return
         records = self.store.query(self.start, datetime.now(timezone.utc), source='EUI', stream='nrt')
         self.retained = {u.rsplit('/', 1)[-1] for r in records if Path(r['file']).is_file() for u in r.get('urls', [])}

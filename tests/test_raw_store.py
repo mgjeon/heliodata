@@ -141,3 +141,23 @@ def test_eui_is_withdrawn_only_when_every_url_answers_404(tmp_path, monkeypatch)
         with pytest.raises(HTTPError) as error:
             product.download("EUI304", "a.fits", {"urls": urls})
         assert error.value.code == code and product.unavailable(error.value) == (code == 404)
+
+
+def test_eui_reads_its_own_records_only_without_the_catalogue(monkeypatch):
+    from heliodata import nrt_products
+    from heliodata.nrt_products import EUI
+
+    class Store:
+        calls = 0
+        def query(self, *args, **kwargs):
+            Store.calls += 1
+            return []
+
+    product = EUI.__new__(EUI)
+    product.store, product.start = Store(), None
+    monkeypatch.setattr(nrt_products, "catalogued", lambda instrument: {"a.fits"})
+    product.refresh()
+    assert Store.calls == 0
+    monkeypatch.setattr(nrt_products, "catalogued", lambda instrument: None)
+    product.refresh()
+    assert Store.calls == 1
