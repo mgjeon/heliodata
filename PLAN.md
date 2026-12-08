@@ -15,9 +15,9 @@ PHOMAP이 하던 데이터 수집(NRT, SCI, 보유 카탈로그, `D:/raw`)과 `a
   - status report는 HTML 단계 없이 등록한다(phomap 폴더에 의존하지 않는다).
 - [ ] 4. 3단계가 끝나면 바로 phomap의 수집 코드·예약 작업, `aa8ffbaa`, `PHOMAP NRT` 워크스페이스를 정리한다. phomap 수집 코드를 불러 쓰는 PHOMAP Site와 MERONA EUV 뷰어는 옮기지 않고 종료한다(PHOMAP Site는 12-08 15:10에 멈췄고, `\PHOMAP Site` 작업 삭제만 남았다).
 
-## 결정 대기
+## 사용자 결정 (2026-12-08, PHOMAP 세션에서)
 
-- 2·3단계 시작 승인 (운영 중인 수집을 건드린다)
-- PHOMAP 지도 입력 방식: `raw-catalog.sqlite3`를 읽기 전용으로 조회해 `D:/raw`를 제자리에서 읽기(권장, PHOMAP도 같은 안) 또는 `G:/phomap`으로 복사
-- HTML 현황 페이지(NRT HTML 보고, SCI 모니터링 페이지): HELIODATA로 옮기기 또는 없애기
-- 상주 에이전트 모델: `codex-worker` (권장)
+- 2·3단계 시작 승인.
+- PHOMAP 지도 입력: `raw-catalog.sqlite3`를 읽기 전용으로 조회해 `D:/raw`를 제자리에서 읽는다. 표의 열과 뜻을 바꿀 때는 PHOMAP에 먼저 알린다.
+- HTML 현황 페이지(NRT HTML 보고, SCI 모니터링 페이지)는 없앤다. PHOMAP이 전환 뒤 지운다.
+- 상주 에이전트: `codex-worker`.
