@@ -1,0 +1,22 @@
+"""Bounded immediate retries; persistent acquisition owners retry later cycles."""
+import time
+import sqlite3
+from urllib.error import HTTPError,URLError
+
+
+def transient(exc):
+    if isinstance(exc,sqlite3.OperationalError) and str(exc) in ('database is locked','database table is locked'):return True
+    if isinstance(exc,RuntimeError) and str(exc).startswith('Another PHOMAP prepare-'):return True
+    if isinstance(exc,HTTPError):return exc.code in (408,429) or exc.code>=500
+    # requests' HTTPError is an OSError: a 404 or 403 must not be asked for again here either.
+    status=getattr(getattr(exc,'response',None),'status_code',None)
+    if status is not None:return status in (408,429) or status>=500
+    return isinstance(exc,(URLError,TimeoutError,ConnectionError,OSError))
+
+
+def retry_network(operation,*,attempts=4,delay=1):
+    for index in range(attempts):
+        try:return operation()
+        except Exception as exc:
+            if not transient(exc) or index==attempts-1:raise
+            time.sleep(min(delay*2**index,15))

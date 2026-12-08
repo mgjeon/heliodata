@@ -1,0 +1,33 @@
+[project]
+name = "heliodata"
+version = "0.2.0"
+description = "HELIODATA: unified collection of public heliophysics data (NRT and archive originals, catalogs, model outputs)"
+requires-python = ">=3.14"
+dependencies = [
+  "astropy>=6.0",
+  "numpy>=1.26",
+  "requests>=2.32",
+  "sunpy>=6.0",
+  "rawarchive",
+]
+
+[dependency-groups]
+dev = ["pytest>=8.0"]
+
+[tool.uv.sources]
+# The D:/raw placement rules, shared with MERONA (C:/codes/merona/packages/rawarchive).
+rawarchive = { path = "../merona/packages/rawarchive", editable = true }
+
+[build-system]
+requires = ["hatchling>=1.25"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/heliodata"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+
+[tool.uv]
+# The versions the PHOMAP collectors ran with when the code moved here (phomap uv.lock, 2026-12-08).
+constraint-dependencies = ["astropy==8.0.1", "numpy==2.5.2", "sunpy==8.0.0", "requests==2.34.2"]
