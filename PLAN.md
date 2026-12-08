@@ -10,7 +10,7 @@
 - PHOMAP은 카탈로그를 읽기 전용으로 조회해 `D:/raw`를 읽기만 한다. HTML 현황 페이지, PHOMAP Site, MERONA EUV 뷰어는 없다.
 - `aa8ffbaa`, `PHOMAP NRT` 워크스페이스, 예약 `6c44c104`는 정리됐다.
 
-## 할 일 (24/34)
+## 할 일 (25/35)
 
 - [x] **1. 수집 코드 이식** (3/3)
   - [x] GitHub heliodata를 origin으로, 옛 코드는 `reference/heliodata-v0`로 (`f30e8e3`)
@@ -34,7 +34,7 @@
 - [ ] **4. 정리** (2/3)
   - [x] `aa8ffbaa`·`PHOMAP NRT` 워크스페이스 archive, 예약 `6c44c104` 삭제 (17:36)
   - [x] MERONA EUV 뷰어 종료 (실행 중 아님, 8770 포트 닫힘, MERONA 확인 17:4x)
-  - [ ] phomap 수집 코드·예약 작업 삭제 확인 (PHOMAP 세션이 진행, 21:10 예약)
+  - [ ] phomap 수집 코드 삭제 확인 (PHOMAP 예약 작업 11개 등록 삭제는 21:30 확인, 수집 코드는 phomap main에 아직 있음)
 - [x] **5. 다루는 곳 맞추기** (4/4)
   - [x] 임시 산출물 기본값 `H:/phomap` → `H:/heliodata` (`81cb871`)
   - [x] 옛 prep 기본값 `F:/phomap` 의존 없애기 (`81cb871`)
@@ -52,8 +52,9 @@
   - [ ] JPL Horizons 관측자 위치 조회
   - [ ] AISFM Next에 받는 방법 알리기
 
-- [ ] **8. MERONA가 쓰던 자료를 HELIODATA로** (0/3)
-  - [ ] 작은 자료부터 수집기 추가(`D:/raw`): Kp(GFZ), Dst(WDC Kyoto), OMNI HRO 1·5분(CDAWeb), SWPC RTSW 7일(JSON), JPL Horizons 위치, Tsyganenko TS05 입력, DONKI CMEAnalysis(JSON), Gaia DR3 별 목록(일식 날짜별)
+- [ ] **8. MERONA가 쓰던 자료를 HELIODATA로** (1/4)
+  - [x] 작은 자료 수집기 `heliodata.series`(`bfa5a88`, `df53d0e`): Kp, Dst 324개월, SWPC 실시간, Horizons, TS05 입력, OMNI 사건 달 받음(415개, 198 MB). 3시간마다 `HELIODATA Series` 작업으로 갱신
+  - [ ] DONKI CMEAnalysis (공개 키 한도 초과로 실패, 23:30 다시), Gaia DR3 별 목록(일식 날짜별)
   - [ ] 큰 자료(저장 위치 결정 기다림): 현장 관측 CDF(PSP, STEREO-A, ACE, SolO), GONG mrbqs·mrmqs, STEREO COR1·COR2(COR1 pB 편광 3장 묶음 2007~현재 포함, 우선 2017-08-20~09-11과 2024-07 전후)와 LASCO C2·C3, WSA-ENLIL(NODD·NCEI), CCMC iSWA WSA, 일식 영상
   - [ ] MERONA에 받는 방법 알리기
 
