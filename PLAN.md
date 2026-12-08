@@ -51,7 +51,7 @@
   - [ ] 새 수집기: PHI L2 bmag·binc·bazi·bamb·icnt, PHI LL02 icnt, MDI fd_M_96m, EIT L1 171·195·304, STEREO-B EUVI 195, LASCO C2·C3
   - [ ] JPL Horizons 관측자 위치 조회
   - [x] 카탈로그 묶음(`sets`) 기능과 조회 방법을 AISFM Next에 알림 (`db2634c`)
-  - [ ] AISFM 4.1 학습·검증·시험 원본 목록(TSV)을 받아 `aisfm-4.1-*` 묶음으로 등록 (AISFM Next가 목록 작성 중)
+  - [ ] AISFM 4.1 fold별 원본 목록 TSV 9개(f1·f2·f3 × train·val·test, SHA-256 포함)를 받아 `aisfm-4.1-f<n>-<쓰임>` 묶음으로 등록 (01시 전후 TSV 받을 예정)
 
 - [ ] **8. MERONA가 쓰던 자료를 HELIODATA로** (1/4)
   - [x] 작은 자료 수집기 `heliodata.series`(`bfa5a88`, `df53d0e`): Kp, Dst 324개월, SWPC 실시간, Horizons, TS05 입력, OMNI 사건 달 받음(415개, 198 MB). 3시간마다 `HELIODATA Series` 작업으로 갱신
