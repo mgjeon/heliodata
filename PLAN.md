@@ -10,7 +10,7 @@
 - PHOMAP은 카탈로그를 읽기 전용으로 조회해 `D:/raw`를 읽기만 한다. HTML 현황 페이지, PHOMAP Site, MERONA EUV 뷰어는 없다.
 - `aa8ffbaa`, `PHOMAP NRT` 워크스페이스, 예약 `6c44c104`는 정리됐다.
 
-## 할 일 (23/31)
+## 할 일 (24/34)
 
 - [x] **1. 수집 코드 이식** (3/3)
   - [x] GitHub heliodata를 origin으로, 옛 코드는 `reference/heliodata-v0`로 (`f30e8e3`)
@@ -41,7 +41,7 @@
   - [x] JSOC 요청 장부를 `D:/raw/manifests/jsoc-guard`로 옮기기 (`0b278be`, 17:32부터 새 장부에 기록)
   - [x] 시험 383개 통과, 수집기·Raw Catalog 재시작 뒤 9개 모두 복귀 (17:34)
 - [ ] **6. 다른 프로젝트의 수집을 HELIODATA로** (0/4, 12-09 08:00까지)
-  - [ ] MERONA: 뷰어 삭제·phomap 호출 제거·지침 반영 끝(MERONA `671c7a81`). 남은 직접 다운로드 코드(JSOC, ADAPT/GONG, 지자기 상류 자료)를 오늘 밤 정리 중
+  - [x] MERONA: 다운로드 코드·jsoc_guard 제거, 카탈로그 읽기로 전환 (MERONA `b8cc83ec`, `045be8ec`), 필요한 자료 목록 받음 (8번)
   - [x] AISFM Next: 다운로드 실행 없음, 필요한 자료 목록 받음 (7번)
   - [ ] AISFM Anti-Hale: 다운로드 실행 없음, 필요한 자료 없음, 다운로드 코드 삭제만 남음 (재현 끝난 뒤, 12-09 08:00까지)
   - [ ] 받은 목록 중 카탈로그에 없는 자료를 HELIODATA 수집기에 넣기
@@ -51,6 +51,11 @@
   - [ ] 새 수집기: PHI L2 bmag·binc·bazi·bamb·icnt, PHI LL02 icnt, MDI fd_M_96m, EIT L1 171·195·304, STEREO-B EUVI 195, LASCO C2·C3
   - [ ] JPL Horizons 관측자 위치 조회
   - [ ] AISFM Next에 받는 방법 알리기
+
+- [ ] **8. MERONA가 쓰던 자료를 HELIODATA로** (0/3)
+  - [ ] 작은 자료부터 수집기 추가(`D:/raw`): Kp(GFZ), Dst(WDC Kyoto), OMNI HRO 1·5분(CDAWeb), SWPC RTSW 7일(JSON), JPL Horizons 위치, Tsyganenko TS05 입력
+  - [ ] 큰 자료(저장 위치 결정 기다림): 현장 관측 CDF(PSP, STEREO-A, ACE, SolO), GONG mrbqs·mrmqs, STEREO COR1·COR2와 LASCO C2·C3, WSA-ENLIL(NODD·NCEI), CCMC iSWA WSA, 일식 영상
+  - [ ] MERONA에 받는 방법 알리기
 
 ## 사용자 승인이 필요한 것 (5/7)
 
