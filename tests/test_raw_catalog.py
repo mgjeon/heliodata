@@ -371,7 +371,7 @@ def test_watch_requires_time_for_sync_and_uses_previous_duration(
             assert catalog.find(tmp_path, name=held.name)[0]["sha256"]
             assert (tmp_path / raw_overview.OUTPUT).is_file()
             with closing(sqlite3.connect(catalog.database(tmp_path))) as db:
-                assert db.execute("SELECT COUNT(*) FROM syncs").fetchone() == (4 if now.hour == 10 else 8,)
+                assert db.execute("SELECT COUNT(*) FROM syncs").fetchone() == (len(catalog.TOPS) if now.hour == 10 else 2 * len(catalog.TOPS),)
         now = next(next_cycle, None)
         if now is None:
             raise KeyboardInterrupt
@@ -434,7 +434,7 @@ def test_watch_resumes_committed_tops_and_keeps_last_complete_duration(tmp_path,
         else:
             assert names == {"new-nrt.fts"}
             assert len(written) == len(enriched) == 2
-            assert scanned == [*catalog.TOPS, "sci", "nrt", "nrt", "map", "superseded"]
+            assert scanned == [*catalog.TOPS, "sci", "nrt", *catalog.TOPS[1:]]
             raise KeyboardInterrupt
 
     monkeypatch.setattr(sys, "argv", ["raw_catalog", "watch", "--root", str(tmp_path)])

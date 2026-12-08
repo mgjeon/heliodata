@@ -1,0 +1,71 @@
+from datetime import date
+
+import pytest
+
+from heliodata import raw_catalog, series
+
+
+def test_store_writes_once_keeps_old_bytes_as_a_variant(tmp_path):
+    relative = "series/gfz/kp/Kp.txt"
+    assert series.store(tmp_path, relative, b"one") == "new"
+    assert series.store(tmp_path, relative, b"one") == "held"
+    assert series.store(tmp_path, relative, b"two") == "replaced"
+    assert (tmp_path / relative).read_bytes() == b"two"
+    variants = list((tmp_path / "superseded/series/gfz/kp/variants").rglob("Kp.txt"))
+    assert [v.read_bytes() for v in variants] == [b"one"]
+    assert variants[0].parent.name == series.sha256(b"one")[:12]
+
+
+def test_collect_tries_fallback_urls_and_skips_settled_files(tmp_path):
+    calls = []
+
+    def fetch(url):
+        calls.append(url)
+        if url.endswith("final"):
+            raise OSError("404")
+        return b"(PROVISIONAL) data" if url.endswith("provisional") else b"(FINAL) data"
+
+    item = series.Item(("a/final", "a/provisional"), "series/kyoto/dst/2026/dst_202611.txt", 24.0, None, series.dst_final)
+    assert series.collect([item], tmp_path, fetch=fetch)["new"] == 1
+    assert calls == ["a/final", "a/provisional"]
+    # Not final yet and due again: checked on the next update.
+    (tmp_path / item.target).write_bytes(b"(FINAL) data")
+    assert series.collect([item], tmp_path, fetch=fetch)["skipped"] == 1
+
+
+def test_collect_counts_a_failure_without_stopping(tmp_path, capsys):
+    def fetch(url):
+        raise OSError("down")
+
+    items = [series.Item("x", "series/p/a.txt"), series.Item("y", "series/p/b.txt")]
+    assert series.collect(items, tmp_path, fetch=fetch)["failed"] == 2
+    assert "failed x" in capsys.readouterr().out
+
+
+def test_dst_page_gives_the_wdc_table():
+    page = (b"<html><pre class='data'>\n<!-- part -->\n   WDC for Geomagnetism, Kyoto\n"
+            b"   Hourly Equatorial Dst Values (FINAL)\nDAY\n 1  -5\n</pre></html>")
+    text = series.dst_text(page)
+    assert text.startswith(b"WDC for Geomagnetism") and b"<!--" not in text and b"(FINAL)" in text
+    with pytest.raises(ValueError):
+        series.dst_text(b"<html>no table</html>")
+
+
+def test_products_cover_months_years_and_start_dates():
+    months = list(series.months(date(2017, 11, 15), date(2018, 2, 1)))
+    assert months == [date(2017, 11, 1), date(2017, 12, 1), date(2018, 1, 1)]
+    omni = list(series.items("omni-hro-1min", date(2017, 7, 1), date(2017, 8, 1)))
+    assert [i.target for i in omni] == ["series/spdf/omni-hro-1min/2017/omni_hro_1min_20170701_v01.cdf"]
+    donki = list(series.items("donki-cme", date(2024, 1, 1), date(2026, 1, 1)))
+    assert [i.target.rsplit("_", 1)[-1] for i in donki] == ["2024.json", "2025.json"]
+    psp = [i for i in series.items("horizons", date(2017, 1, 1), date(2019, 1, 1)) if "/psp/" in i.target]
+    assert [i.target.rsplit("_", 1)[-1] for i in psp] == ["2018.txt"] and "START_TIME='2018-08-13'" in psp[0].url
+
+
+def test_catalog_lists_series_files_with_provider_product_and_day():
+    row = raw_catalog.describe(None, "series/spdf/omni-hro-1min/2017/omni_hro_1min_20170701_v01.cdf", 10, 1.0)
+    assert row[2:4] == ("series", "series") and row[6:8] == ("omni-hro-1min", "spdf")
+    assert row[9] == "current" and row[11] == "2017-07-01"
+    old = raw_catalog.describe(None, "superseded/series/gfz/kp/variants/abcdef012345/Kp_ap_since_1932.txt", 10, 1.0)
+    assert old[2] == "series" and old[9] == "superseded" and old[10] == 1 and old[11] is None
+    assert raw_catalog.describe(None, "nrt/notes/readme.txt", 10, 1.0) is None

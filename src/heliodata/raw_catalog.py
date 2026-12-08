@@ -47,7 +47,7 @@ def _root(root=None) -> Path:
     from . import raw_moves
 
     return Path(root) if root is not None else Path(raw_moves.ARCHIVE)
-TOPS = ("sci", "nrt", "map", "superseded")
+TOPS = ("sci", "nrt", "map", "series", "superseded")
 OBSERVATION = (".fits", ".fts", ".fits.gz", ".fts.gz", ".fit", ".fz")
 UNFINISHED = (".part", ".tmp", ".incomplete")
 TINY_BYTES = 20_000  # smaller than any image this archive keeps (a FITS header alone, or a stub)
@@ -117,6 +117,8 @@ def describe(root: Path, relative: str, size: int, mtime: float) -> tuple | None
     name = relative.rsplit("/", 1)[-1]
     lowered = name.lower()
     unfinished = any(tag in lowered for tag in UNFINISHED)
+    if relative.startswith(("series/", "superseded/series/")):
+        return _describe_series(relative, name, unfinished, size, mtime)
     if not unfinished and not lowered.endswith(OBSERVATION):
         return None
     row = classify(relative.split("/variants/")[0] + "/" + name if "/variants/" in relative else relative)
@@ -128,6 +130,24 @@ def describe(root: Path, relative: str, size: int, mtime: float) -> tuple | None
     return (relative, name, "unfinished" if unfinished else "observation", row["stream"], row["spacecraft"], row["instrument"],
             row["observation"], row["provider"], row["release"], row["status"], int("/variants/" in relative), day,
             name_time(name), size, mtime, None, None, time.time())
+
+
+def _describe_series(relative: str, name: str, unfinished: bool, size: int, mtime: float) -> tuple:
+    """A non-image product of heliodata.series: series/<provider>/<product>/..., kind 'series'."""
+    superseded = relative.startswith("superseded/")
+    parts = relative.split("/")[1 if superseded else 0:]
+    provider, product = (parts[1], parts[2]) if len(parts) > 3 else (parts[1] if len(parts) > 2 else None, None)
+    stamp = re.search(r"(?<!\d)(\d{4})(\d{2})(\d{2})?(?!\d)", name)
+    day = None
+    if stamp:
+        try:
+            day = datetime(int(stamp.group(1)), int(stamp.group(2)), int(stamp.group(3) or 1)).date().isoformat()
+        except ValueError:
+            day = None
+    kind = "unfinished" if unfinished else "series"
+    return (relative, name, kind, "series", None, None, product, provider, None,
+            "superseded" if superseded else "current", int("/variants/" in relative), day, None, size, mtime, None, None,
+            time.time())
 
 
 class _SyncInterrupted(Exception):
