@@ -4,12 +4,13 @@
 
 ## 다 끝난 뒤의 모습
 
+- HELIODATA가 다루는 곳은 `C:/codes/heliodata`(코드), `D:/raw`(관측 원본과 카탈로그), `H:/heliodata`(임시 산출물), 공용 잠금 `C:/codes/resource/locks`뿐이다.
 - HELIODATA가 데이터 수집(NRT, SCI, 보유 카탈로그, `D:/raw`)을 모두 맡는다. 예약 작업 `HELIODATA NRT 1~8`, `HELIODATA Raw Catalog`, `HELIODATA NRT status report`가 heliodata 코드로 돈다.
 - Paseo `HELIODATA NRT` 워크스페이스의 상주 에이전트(`4e4c467e`, heartbeat `90b3abb4`)가 매시 보고와 NRT 운영을 맡는다.
 - PHOMAP은 카탈로그를 읽기 전용으로 조회해 `D:/raw`를 읽기만 한다. HTML 현황 페이지, PHOMAP Site, MERONA EUV 뷰어는 없다.
 - `aa8ffbaa`, `PHOMAP NRT` 워크스페이스, 예약 `6c44c104`는 정리됐다.
 
-## 할 일 (16/19)
+## 할 일 (16/22)
 
 - [x] **1. 수집 코드 이식** (3/3)
   - [x] GitHub heliodata를 origin으로, 옛 코드는 `reference/heliodata-v0`로 (`f30e8e3`)
@@ -34,9 +35,14 @@
   - [ ] `aa8ffbaa`·`PHOMAP NRT` 워크스페이스 archive, 예약 `6c44c104` 삭제
   - [ ] MERONA EUV 뷰어 종료 (MERONA 세션에 요청)
   - [ ] phomap 수집 코드·예약 작업 삭제 확인 (PHOMAP 세션이 진행, 21:10 예약)
+- [ ] **5. 다루는 곳 맞추기** (0/3)
+  - [ ] 임시 산출물 기본값 `H:/phomap` → `H:/heliodata` (`roots.py` scratch)
+  - [ ] 옛 prep 기본값 `F:/phomap`(`nrt_archive`) 의존 없애기
+  - [ ] 시험과 실제 수집기로 확인
 
-## 사용자 승인이 필요한 것 (3/3)
+## 사용자 승인이 필요한 것 (3/4)
 
 - [x] 수집 전환 시작: 승인되어 3번 진행 (12-08)
 - [x] 전환 직후 정리, PHOMAP Site·MERONA EUV 뷰어 종료: 승인되어 4번 진행 (12-08)
 - [x] phomap 수집 코드 정리안: 승인되어 PHOMAP이 목록 재확인 없이 진행 (12-08)
+- [ ] JSOC 요청 장부 `%LOCALAPPDATA%/jsoc-guard`(여러 프로젝트가 함께 쓰는 PC 전체 장부)를 범위 예외로 둘지: 승인하면 지금처럼 쓰고, 아니면 옮기기를 5번에 넣는다
