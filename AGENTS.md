@@ -14,7 +14,7 @@
 
 ## 안전 지침
 
-- HELIODATA가 다루는 곳은 `C:/codes/heliodata`(코드), `D:/raw`(관측 원본과 카탈로그), `H:/heliodata`(임시 산출물), 공용 잠금 `C:/codes/resource/locks`뿐이다.
+- HELIODATA가 다루는 곳은 `C:/codes/heliodata`(코드), 데이터 전용 드라이브 `D:`·`E:`·`F:`(관측 원본과 카탈로그), `H:/heliodata`(임시 산출물), 공용 잠금 `C:/codes/resource/locks`뿐이다.
 - 수집한 자료와 DB는 사용자 확인 없이 지우거나, 덮어쓰거나, 옮기지 않는다. 옮길 때도 사본이 원본과 같다는 것을 확인하기 전에는 원본을 지우지 않는다. provider가 오래된 NRT 자료를 내리면 다시 받을 수 없다.
 - 운영 중인 수집이 끊기지 않게 한다. 수집기를 멈췄으면 같은 작업 안에서 다시 켠다. 같은 자료의 수집기를 두 개 동시에 돌리지 않는다.
 - provider의 요청 제한(간격, 횟수)을 지킨다. 차단되면 그 provider의 수집이 모두 멈춘다.

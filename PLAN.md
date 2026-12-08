@@ -4,13 +4,13 @@
 
 ## 다 끝난 뒤의 모습
 
-- HELIODATA가 다루는 곳은 `C:/codes/heliodata`(코드), `D:/raw`(관측 원본과 카탈로그), `H:/heliodata`(임시 산출물), 공용 잠금 `C:/codes/resource/locks`뿐이다.
+- HELIODATA가 다루는 곳은 `C:/codes/heliodata`(코드), 데이터 전용 드라이브 `D:`·`E:`·`F:`(관측 원본과 카탈로그), `H:/heliodata`(임시 산출물), 공용 잠금 `C:/codes/resource/locks`뿐이다.
 - HELIODATA가 데이터 수집(NRT, SCI, 보유 카탈로그, `D:/raw`)을 모두 맡는다. 예약 작업 `HELIODATA NRT 1~8`, `HELIODATA Raw Catalog`, `HELIODATA NRT status report`가 heliodata 코드로 돈다.
 - Paseo `HELIODATA NRT` 워크스페이스의 상주 에이전트(`4e4c467e`, heartbeat `90b3abb4`)가 매시 보고와 NRT 운영을 맡는다.
 - PHOMAP은 카탈로그를 읽기 전용으로 조회해 `D:/raw`를 읽기만 한다. HTML 현황 페이지, PHOMAP Site, MERONA EUV 뷰어는 없다.
 - `aa8ffbaa`, `PHOMAP NRT` 워크스페이스, 예약 `6c44c104`는 정리됐다.
 
-## 할 일 (25/35)
+## 할 일 (25/39)
 
 - [x] **1. 수집 코드 이식** (3/3)
   - [x] GitHub heliodata를 origin으로, 옛 코드는 `reference/heliodata-v0`로 (`f30e8e3`)
@@ -58,12 +58,18 @@
   - [ ] 큰 자료(저장 위치 결정 기다림): 현장 관측 CDF(PSP, STEREO-A, ACE, SolO), GONG mrbqs·mrmqs, STEREO COR1·COR2(COR1 pB 편광 3장 묶음 2007~현재 포함, 우선 2017-08-20~09-11과 2024-07 전후)와 LASCO C2·C3, WSA-ENLIL(NODD·NCEI), CCMC iSWA WSA, 일식 영상
   - [ ] MERONA에 받는 방법 알리기
 
-## 사용자 승인이 필요한 것 (5/7)
+- [ ] **9. 드라이브 역할 정리: D·E·F는 데이터, G는 프로젝트 산출물, H는 임시 산출물** (0/4)
+  - [ ] AISFM Next: `F:/aisfm-next`, `E:/sdo_preprocess`를 G:로 (요청)
+  - [ ] AISFM Anti-Hale: `F:/aisfm-antihale`를 G:로, 재현이 끝난 뒤 (요청)
+  - [ ] PHOMAP: `F:/phomap` 삭제 (PHOMAP 계획)
+  - [ ] D·E·F에 HELIODATA 밖 폴더가 남지 않았는지 확인
+
+## 사용자 승인이 필요한 것 (7/7)
 
 - [x] 수집 전환 시작: 승인되어 3번 진행 (12-08)
 - [x] 전환 직후 정리, PHOMAP Site·MERONA EUV 뷰어 종료: 승인되어 4번 진행 (12-08)
 - [x] phomap 수집 코드 정리안: 승인되어 PHOMAP이 목록 재확인 없이 진행 (12-08)
 - [x] JSOC 요청 장부: 예외로 두지 않고 옮김 (12-08)
 - [x] server75·sswm: 원격 서버 관리용이라 수집 대상 아님. 로컬 예약 작업 `FDL Solar Wind Tailnet Proxy`는 삭제 (12-08)
-- [ ] `E:/sdo`·`E:/sdo_pointing`을 HELIODATA 다루는 곳에 넣고 그 자리에 등록할지: 승인하면 7번 첫 단계를 오늘 밤 진행한다(D: 여유 338 GB라 옮기기는 불가)
-- [ ] 7번 새 수집기 자료의 저장 드라이브(D: 여유 9.1%): 승인하면 수집기를 등록하고 내려받기를 시작한다
+- [x] `E:/sdo`·`E:/sdo_pointing`: 옮기지 않고 그 자리에서 등록 (12-08)
+- [x] 저장 드라이브: D·E·F를 데이터 전용으로, 큰 자료는 E:/F:에 (12-08). F:의 프로젝트 폴더는 G:로, 50 MB/s보다 빠르게 옮겨도 됨
