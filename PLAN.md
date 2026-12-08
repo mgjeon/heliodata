@@ -10,7 +10,7 @@
 - PHOMAP은 카탈로그를 읽기 전용으로 조회해 `D:/raw`를 읽기만 한다. HTML 현황 페이지, PHOMAP Site, MERONA EUV 뷰어는 없다.
 - `aa8ffbaa`, `PHOMAP NRT` 워크스페이스, 예약 `6c44c104`는 정리됐다.
 
-## 할 일 (28/44)
+## 할 일 (30/44)
 
 - [x] **1. 수집 코드 이식** (3/3)
   - [x] GitHub heliodata를 origin으로, 옛 코드는 `reference/heliodata-v0`로 (`f30e8e3`)
@@ -43,15 +43,15 @@
 - [ ] **6. 다른 프로젝트의 수집을 HELIODATA로** (0/4, 12-09 08:00까지)
   - [x] MERONA: 다운로드 코드·jsoc_guard 제거, 카탈로그 읽기로 전환 (MERONA `b8cc83ec`, `045be8ec`), 필요한 자료 목록 받음 (8번)
   - [x] AISFM Next: 다운로드 실행 없음, 필요한 자료 목록 받음 (7번)
-  - [ ] AISFM Anti-Hale: 다운로드 실행 없음, 필요한 자료 없음, 다운로드 코드 삭제만 남음 (재현 끝난 뒤, 12-09 08:00까지)
+  - [ ] AISFM Anti-Hale: 다운로드 실행 없음, 필요한 자료 없음, 다운로드 코드 삭제만 남음 (사용자 결정으로 Antigravity `69eec0b5`가 진행, 전체 재현 확인 뒤, 12-09 08:00까지)
   - [ ] 받은 목록 중 카탈로그에 없는 자료를 HELIODATA 수집기에 넣기
 
-- [ ] **7. AISFM Next가 쓰던 자료를 HELIODATA로** (1/5, 저장 위치 결정 기다림)
-  - [ ] 이미 받은 `E:/sdo`(AIA·HMI 2010~2025, 하루 2회)와 `E:/sdo_pointing`을 그 자리에서 등록 (junction `D:/raw/e-sdo`, `D:/raw/series/jsoc/aia-master-pointing`과 분류 규칙 `1439965`, 다음 카탈로그 동기화 확인 기다림)
+- [ ] **7. AISFM Next가 쓰던 자료를 HELIODATA로** (3/5)
+  - [x] 이미 받은 `E:/sdo`(AIA·HMI 2010~2025, 하루 2회)와 `E:/sdo_pointing`을 그 자리에서 등록 (junction `D:/raw/e-sdo`, `D:/raw/series/jsoc/aia-master-pointing`과 분류 규칙 `1439965`, 카탈로그에 e-sdo 103,444개·series 17,455개 확인 12-09 01:40)
   - [ ] 새 수집기: PHI L2 bmag·binc·bazi·bamb·icnt, PHI LL02 icnt, MDI fd_M_96m, EIT L1 171·195·304, STEREO-B EUVI 195, LASCO C2·C3
   - [ ] JPL Horizons 관측자 위치 조회
   - [x] 카탈로그 묶음(`sets`) 기능과 조회 방법을 AISFM Next에 알림 (`db2634c`)
-  - [ ] AISFM 4.1 fold별 원본 목록 TSV 9개(f1·f2·f3 × train·val·test, SHA-256 포함)를 받아 `aisfm-4.1-f<n>-<쓰임>` 묶음으로 등록 (01시 전후 TSV 받을 예정)
+  - [x] AISFM 4.1 fold별 원본 목록(`H:/aisfm-next/sets-20261209/out`, f1·f2·f3 × train·val·test)을 `aisfm-4.1-f<n>-<쓰임>` 묶음 9개(304,370개)와 `aisfm-next-preprocess-sdo-inputs`(101,260개)로 등록, 모두 카탈로그 경로와 연결 (12-09 01:40). 카탈로그에 이 파일들의 SHA-256이 없어 SHA 표본 대조는 E: 복사가 끝난 뒤
 
 - [ ] **8. MERONA가 쓰던 자료를 HELIODATA로** (1/4)
   - [x] 작은 자료 수집기 `heliodata.series`(`bfa5a88`, `df53d0e`, `a10ed1a`): Kp, Dst 324개월, SWPC 실시간, Horizons, TS05 입력, OMNI 사건 달 받음(415개, 198 MB). 정기 갱신은 없앰: NRT 밖 자료는 필요할 때 받음
