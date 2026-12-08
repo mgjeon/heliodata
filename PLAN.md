@@ -18,3 +18,9 @@
 - [ ] 16:10 이후 Raw Catalog 동기화 기록, HMI maps 실제 목록 조회 확인
 - [ ] PHOMAP에 status report 전환 알림(10/10)
 - [ ] 정리: phomap 수집 코드·예약 작업(PHOMAP 세션), `aa8ffbaa`·`PHOMAP NRT` 워크스페이스 archive, 예약 `6c44c104` 삭제, MERONA EUV 뷰어 종료
+
+## 사용자 승인이 필요한 것
+
+- [x] 수집 전환 시작 (12-08, PHOMAP 세션에서 승인)
+- [x] 전환 직후 정리, PHOMAP Site·MERONA EUV 뷰어 종료 (12-08)
+- [ ] phomap에서 지울 수집 코드·예약 작업 목록 (PHOMAP 세션이 목록을 올린다)
