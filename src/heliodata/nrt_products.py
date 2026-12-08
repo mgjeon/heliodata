@@ -777,6 +777,10 @@ class EUI(Product):
                 row = db.execute('SELECT payload FROM eui_files WHERE name=?', (name,)).fetchone()
                 saved = json.loads(row[0]) if row else {}
                 saved['urls'] = list(dict.fromkeys([url+name]+saved.get('urls', [])))
+                # Discovery history: when each name was first and last seen in a rolling feed.
+                stamp = datetime.now(timezone.utc).timestamp()
+                saved.setdefault('first_listed', stamp)
+                saved['last_listed'] = stamp
                 if name in modified:
                     saved['modified'] = max(saved.get('modified', ''), modified[name])
                     # A file held before re-issues were tracked: its own header DATE tells whether the listed time is
@@ -798,7 +802,9 @@ class EUI(Product):
                 continue
             saved = saved_of.get(name, {})
             out.append(('EUI174' if 'fsi174' in name else 'EUI304', name, epoch.timestamp(),
-                        dict(urls=urls, modified=saved.get('modified'), delivered_modified=saved.get('delivered_modified')), False))
+                        dict(urls=urls, modified=saved.get('modified'), delivered_modified=saved.get('delivered_modified'),
+                             first_listed=saved.get('first_listed'), last_listed=saved.get('last_listed'),
+                             in_feed=scope != 'discovered'), False))
         return out
 
     def done(self, key, item, payload):
@@ -848,7 +854,8 @@ class EUI(Product):
                 failures.append(exc)
             finally:
                 part.unlink(missing_ok=True)
-        raise failures[-1]
+        # Withdrawn only when every URL answered 404; any other failure is retried.
+        raise next((e for e in failures if http_status(e) != 404), failures[-1])
 
     def unavailable(self, error):
         # A rolling feed that no longer serves a file cannot be fetched later.

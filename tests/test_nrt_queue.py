@@ -141,3 +141,37 @@ def test_open_scope_is_not_relisted_before_its_wait(tmp_path):
     run.list_once()
     run.list_once()
     assert product.listed.count('recent') == 1
+
+
+def test_a_withdrawn_feed_file_stays_counted_and_returns_only_from_a_current_feed(tmp_path, monkeypatch):
+    import heliodata.nrt_queue as module
+    from urllib.error import HTTPError
+    monkeypatch.setattr(module.time, 'time', lambda: NOW.timestamp())
+
+    class Feed(Fake):
+        def unavailable(self, error):
+            return getattr(error, 'code', None) == 404
+        def download(self, key, item, payload):
+            raise HTTPError(item, 404, 'Not Found', {}, None)
+
+    run = runner(tmp_path, Feed())
+    run.queue.add('A', 'gone', NOW.timestamp()-3*86400, {}, 'pending')
+    run.download_once()
+    assert run.queue.progress()['A'] == {**run.queue.progress()['A'], 'withdrawn': 1, 'total': 1, 'failed': 0}
+    run.queue.add('A', 'gone', NOW.timestamp()-3*86400, {'in_feed': False}, 'pending')  # the discovery history: no retry
+    run.queue.add('A', 'gone', NOW.timestamp()-3*86400, {}, 'absent')  # still counted
+    assert run.queue.next(('A',), NOW.timestamp()) is None
+    run.queue.add('A', 'gone', NOW.timestamp()-3*86400, {'in_feed': True}, 'pending')  # listed again by a feed
+    assert run.queue.next(('A',), NOW.timestamp())[1] == 'gone'
+
+
+def test_older_files_still_in_a_feed_come_first_oldest_first(tmp_path):
+    queue, now = Queue(tmp_path/'queue.sqlite3'), NOW.timestamp()
+    queue.add('A', 'recent', now-3600, {}, 'pending')
+    queue.add('A', 'history', now-2*86400, {}, 'pending')
+    queue.add('A', 'feed-young', now-3*86400, {'last_listed': now-60}, 'pending')
+    queue.add('A', 'feed-old', now-6*86400, {'last_listed': now-60}, 'pending')
+    order = []
+    while (row := queue.next(('A',), now)):
+        order.append(row[1]); queue.finish('A', row[1], 'done')
+    assert order == ['recent', 'feed-old', 'feed-young', 'history']

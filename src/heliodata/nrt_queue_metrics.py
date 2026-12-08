@@ -141,14 +141,14 @@ def progress(db, products=None):
     value = {}
     for product in (None,) if products is None else products:
         scopes = dict(scope_times(db, product=product))
-        value.update((key, dict(done=0, total=0, absent=0, failed=0, last_download=None,
+        value.update((key, dict(done=0, total=0, absent=0, failed=0, withdrawn=0, last_download=None,
                                 updated=None, listed=listed)) for key, listed in scopes.items())
         for key, state, count, _, updated, _ in item_summaries(db, product=product):
-            row = value.setdefault(key, dict(done=0, total=0, absent=0, failed=0, last_download=None,
+            row = value.setdefault(key, dict(done=0, total=0, absent=0, failed=0, withdrawn=0, last_download=None,
                                              updated=None, listed=None))
             if state != 'absent':
                 row['total'] += count
-            if state in ('done', 'absent', 'failed'):
+            if state in ('done', 'absent', 'failed', 'withdrawn'):
                 row[state] += count
             if state == 'done':
                 row['last_download'] = updated

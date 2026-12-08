@@ -122,3 +122,22 @@ def test_eui_listing_times_and_reissue_detection(tmp_path, monkeypatch):
     assert not product.done("EUI304", "a.fits", {"modified": "2026-11-17 06:14", "delivered_modified": "2026-11-17 00:46"})
     assert product.done("EUI304", "a.fits", {"modified": "2026-11-17 06:14", "delivered_modified": "2026-11-17 06:14"})
     assert not product.done("EUI304", "b.fits", {})
+
+
+def test_eui_is_withdrawn_only_when_every_url_answers_404(tmp_path, monkeypatch):
+    from urllib.error import HTTPError
+    import pytest
+    from heliodata import network_retry, sidc_feed
+    from heliodata.nrt_products import EUI
+
+    def request(url):
+        raise HTTPError(url, 404 if "gone" in url else 503, "x", {}, None)
+
+    monkeypatch.setattr(sidc_feed, "request", request)
+    monkeypatch.setattr(network_retry, "retry_network", lambda fn: fn())
+    product = EUI.__new__(EUI)
+    product.downloads = tmp_path
+    for urls, code in ((["https://a/busy", "https://b/gone"], 503), (["https://a/gone", "https://b/gone"], 404)):
+        with pytest.raises(HTTPError) as error:
+            product.download("EUI304", "a.fits", {"urls": urls})
+        assert error.value.code == code and product.unavailable(error.value) == (code == 404)

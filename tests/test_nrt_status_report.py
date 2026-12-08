@@ -132,7 +132,7 @@ def test_saved_report_keeps_table_and_json_line(tmp_path):
                             source_newest=3600., source_checked=7080., source_delay=3480.,
                             recent_downloads=2, recent_delay_median=4400.)])
     text = report.table(value, 7200.)
-    assert '| SDO · HMI LOS | 3 / 5 | 1 | 1 | 58분 | 2분 전 | 2.0시간 전 | 2 | 1.2시간 | - | ✅ | 수집 중 |' in text
+    assert '| SDO · HMI LOS | 3 / 5 | 1 | 1 | 0 | 58분 | 2분 전 | 2.0시간 전 | 2 | 1.2시간 | - | ✅ | 수집 중 |' in text
     target = report.save(tmp_path, value, text)
     assert target == tmp_path/'manifests/operations/status-reports/202610/20261028T0100Z.md'
     assert target.read_text(encoding='utf-8') == text

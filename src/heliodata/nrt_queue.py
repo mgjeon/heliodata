@@ -9,7 +9,12 @@ Downloading takes each product's pending candidates newest first. Every
 transfer runs at arbiter priority ``priority_for(source, recent)`` so, across
 all collector processes, observations within one day of now come first in
 product order (PHI-FDT > EUI-FSI > EUVI > HMI > AIA), then all older ones in
-the same order. Progress per product is done / listed (absent excluded).
+the same order. Progress per product is done / listed (absent excluded; withdrawn kept).
+A listed file the provider then no longer serves (HTTP 404/410, JSOC NoDataDirectory: found, then
+inaccessible) is withdrawn: still counted, unlike a slot a listing itself reports empty (absent), and
+pending again only when a current listing shows it, not from a discovery history (payload
+``in_feed`` false). Among older candidates, files still in a feed come first, oldest first,
+as they leave the feed soonest.
 Listing requests go before every download (``listing_requests``), so a
 collector's listing is not starved by another collector's backlog, and each
 listing request has a whole-request time limit.
@@ -92,7 +97,8 @@ def checked_root(root, *, new=False):
 
 QUEUE = queue_path(roots().collection("nrt"))
 RECENT_SECONDS = 86400
-STATES = ('pending', 'done', 'failed', 'absent')
+STATES = ('pending', 'done', 'failed', 'absent', 'withdrawn')
+IN_FEED_SECONDS = 6*3600  # a payload last_listed this recently is still in its rolling feed
 STATUS_RETRY_SECONDS = (0.05, 0.1, 0.2, 0.5, 1, 2)
 
 
@@ -143,8 +149,11 @@ class Queue:
                     db.execute('INSERT INTO items (product,item,observed,payload,state,updated) VALUES (?,?,?,?,?,?)',
                                (product, item, observed, json.dumps(payload), state, time.time()))
                 elif row[0] != 'done':
-                    # A later listing may promote an absent slot or settle a pending one as done.
-                    new = state if state == 'done' or row[0] == 'absent' else row[0]
+                    # A later listing may promote an absent slot or settle a pending one as done; a withdrawn file
+                    # is pending again only when a current feed lists it (not from the discovery history).
+                    new = (state if state == 'done' or row[0] == 'absent' else
+                           state if row[0] == 'withdrawn' and state == 'pending' and (payload or {}).get('in_feed', True)
+                           else row[0])
                     db.execute('UPDATE items SET observed=?, payload=?, state=?, updated=? WHERE product=? AND item=?',
                                (observed, json.dumps(payload), new, time.time(), product, item))
                 elif state == 'pending':
@@ -158,11 +167,15 @@ class Queue:
             raise
 
     def next(self, products, now):
-        """Next due candidate of these products: within one day first, then newest first."""
+        """Next due candidate of these products: within one day first (newest first), then files still in a rolling
+        feed (oldest first: they leave it soonest), then the rest newest first."""
         marks = ','.join('?'*len(products))
+        feed = "coalesce(json_extract(payload,'$.last_listed'),0)>=?"
         row = self.db().execute(
             f"SELECT product, item, observed, payload FROM items WHERE product IN ({marks}) AND state IN ('pending','failed') "
-            "AND next_try<=? ORDER BY (observed>=?) DESC, observed DESC LIMIT 1", (*products, now, now-RECENT_SECONDS)).fetchone()
+            f"AND next_try<=? ORDER BY (observed>=?) DESC, ({feed}) DESC, "
+            f"CASE WHEN observed<? AND {feed} THEN observed ELSE -observed END LIMIT 1",
+            (*products, now, now-RECENT_SECONDS, now-IN_FEED_SECONDS, now-RECENT_SECONDS, now-IN_FEED_SECONDS)).fetchone()
         return row and (row[0], row[1], row[2], json.loads(row[3]))
 
     def finish(self, product, item, state, error=None):
@@ -328,7 +341,7 @@ class Runner:
                 self.state['downloaded'] += 1
             self.report(phase='collecting', activity=None, last_download=utc_now().isoformat())
         except Exception as exc:
-            state = 'absent' if self.product.unavailable(exc) else 'failed'
+            state = 'withdrawn' if self.product.unavailable(exc) else 'failed'
             self.queue.finish(key, item, state, f'{type(exc).__name__}: {exc}')
             if state == 'failed':
                 self.error('download', exc, product=key, candidate=item)
