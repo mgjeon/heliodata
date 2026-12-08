@@ -1,0 +1,29 @@
+# Secrets and local settings
+.env
+.claude/settings.local.json
+
+# Python environments and caches
+.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+
+# Downloaded data
+*.fits
+*.fits.gz
+*.fts
+*.fit
+*.fz
+*.cdf
+*.nc
+*.h5
+*.hdf5
+*.jp2
+
+# Local databases
+*.db
+*.sqlite
+*.sqlite3
+*.duckdb
