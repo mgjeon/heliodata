@@ -59,8 +59,8 @@
   - [ ] MERONA에 받는 방법 알리기
 
 - [ ] **9. 드라이브 역할 정리: D·E·F는 데이터, G는 프로젝트 산출물, H는 임시 산출물** (0/4)
-  - [ ] AISFM Next: `F:/aisfm-next`, `E:/sdo_preprocess`를 G:로 (요청)
-  - [ ] AISFM Anti-Hale: `F:/aisfm-antihale`를 G:로, 재현이 끝난 뒤 (요청)
+  - [ ] AISFM Next: `F:/aisfm-next`(213.6 GB), `E:/sdo_preprocess`(375 GB)를 G:로 (22:56 복사 시작, 01시 전후 대조·전환 예정)
+  - [ ] AISFM Anti-Hale: `F:/aisfm-antihale`(약 89 GB)를 G:로 (재현 끝남, 복사 중)
   - [ ] PHOMAP: `F:/phomap` 삭제 (PHOMAP 계획)
   - [ ] D·E·F에 HELIODATA 밖 폴더가 남지 않았는지 확인
 
