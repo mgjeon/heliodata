@@ -43,7 +43,7 @@
 - [ ] **6. 다른 프로젝트의 수집을 HELIODATA로** (3/4, 12-09 08:00까지)
   - [x] MERONA: 다운로드 코드·jsoc_guard 제거, 카탈로그 읽기로 전환 (MERONA `b8cc83ec`, `045be8ec`), 필요한 자료 목록 받음 (8번)
   - [x] AISFM Next: 다운로드 실행 없음, 필요한 자료 목록 받음 (7번)
-  - [x] AISFM Anti-Hale: 다운로드 코드 전부 삭제, provider 호출 0건, 오프라인 전체 재현이 기존 결과와 바이트 일치 (Antigravity `69eec0b5`, Anti-Hale `851e463`, 12-09 03:25)
+  - [x] AISFM Anti-Hale: 다운로드 코드 전부 삭제, provider 호출 0건, 오프라인 전체 재현이 기존 결과와 바이트 일치 (Antigravity `69eec0b5`, Anti-Hale `851e463`·`4b4b4c6`, 12-09 03:25, 남은 parfive·JSOC 보조 함수까지 제거)
   - [ ] 받은 목록 중 카탈로그에 없는 자료를 HELIODATA 수집기에 넣기
 
 - [ ] **7. AISFM Next가 쓰던 자료를 HELIODATA로** (3/5, 새 자료는 F:에 저장, F: 여유 1,826 GB)
