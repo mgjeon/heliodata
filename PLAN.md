@@ -46,10 +46,10 @@
   - [ ] AISFM Anti-Hale: 다운로드 실행 없음, 필요한 자료 없음, 다운로드 코드 삭제만 남음 (재현 끝난 뒤, 12-09 08:00까지)
   - [ ] 받은 목록 중 카탈로그에 없는 자료를 HELIODATA 수집기에 넣기
 
-## 사용자 승인이 필요한 것 (4/5)
+## 사용자 승인이 필요한 것 (5/5)
 
 - [x] 수집 전환 시작: 승인되어 3번 진행 (12-08)
 - [x] 전환 직후 정리, PHOMAP Site·MERONA EUV 뷰어 종료: 승인되어 4번 진행 (12-08)
 - [x] phomap 수집 코드 정리안: 승인되어 PHOMAP이 목록 재확인 없이 진행 (12-08)
 - [x] JSOC 요청 장부: 예외로 두지 않고 옮김 (12-08)
-- [ ] sswm(현재 세션 없음)의 수집 코드(`python/swfsswl/acquire.py` 등)를 HELIODATA가 직접 정리해도 되는지: 승인하면 HELIODATA가 sswm 쪽을 고치고, 아니면 sswm 세션을 새로 띄워 맡긴다
+- [x] server75·sswm: 원격 서버 관리용이라 수집 대상 아님. 로컬 예약 작업 `FDL Solar Wind Tailnet Proxy`는 삭제 (12-08)
