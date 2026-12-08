@@ -1,23 +1,20 @@
-# PLAN: HELIODATA가 데이터 수집을 넘겨받기
+# PLAN
 
-이 파일은 계획이며 지침이 아니다. 모든 단계가 끝나면 지운다.
+## 다 끝난 뒤의 모습
 
-## 목표
+- HELIODATA가 PHOMAP의 데이터 수집(NRT, SCI, 보유 카탈로그, `D:/raw`)을 모두 맡고, 예약 작업 `HELIODATA NRT 1~8`, `HELIODATA Raw Catalog`, `HELIODATA NRT status report`가 heliodata 코드로 돈다.
+- Paseo `HELIODATA NRT` 워크스페이스의 상주 에이전트(`4e4c467e`, heartbeat `90b3abb4`)가 매시 보고와 NRT 운영을 맡는다.
+- PHOMAP은 `raw-catalog.sqlite3`를 읽기 전용으로 조회해 `D:/raw`를 제자리에서 읽는다. HTML 현황 페이지, PHOMAP Site, MERONA EUV 뷰어는 없다.
+- phomap의 수집 코드·예약 작업, `aa8ffbaa`, `PHOMAP NRT` 워크스페이스, 예약 `6c44c104`는 정리됐다.
 
-PHOMAP이 하던 데이터 수집(NRT, SCI, 보유 카탈로그, `D:/raw`)과 `aa8ffbaa`의 NRT 운영(매시 보고, 장애 대응)을 HELIODATA가 맡는다.
+## 할일
 
-## 단계
-
-- [x] 1. 수집 코드를 heliodata로 이식한다. (`6123765`, 시험 380개 통과)
-- [ ] 2. Paseo에 `HELIODATA NRT` 워크스페이스와 상주 에이전트를 만들고, 매시 보고를 `aa8ffbaa`에게서 넘겨받는다.
-- [ ] 3. 예약 작업을 PHOMAP에서 HELIODATA로 하나씩 옮긴다: NRT 수집기 1~8, Raw Catalog, status report.
-  - 한 작업씩: PHOMAP 작업 Disable → 프로세스 정지 → `scripts\install-collectors.ps1 -Only <서비스>` → 다음 주기 확인. 문제가 있으면 되돌린다. 옮길 때마다 PHOMAP 세션에 알린다.
-  - status report는 HTML 단계 없이 등록한다(phomap 폴더에 의존하지 않는다).
-- [ ] 4. 3단계가 끝나면 바로 phomap의 수집 코드·예약 작업, `aa8ffbaa`, `PHOMAP NRT` 워크스페이스를 정리한다. phomap 수집 코드를 불러 쓰는 PHOMAP Site와 MERONA EUV 뷰어는 옮기지 않고 종료한다(PHOMAP Site는 12-08 15:10에 멈췄고, `\PHOMAP Site` 작업 삭제만 남았다).
-
-## 사용자 결정 (2026-12-08, PHOMAP 세션에서)
-
-- 2·3단계 시작 승인.
-- PHOMAP 지도 입력: `raw-catalog.sqlite3`를 읽기 전용으로 조회해 `D:/raw`를 제자리에서 읽는다. 표의 열과 뜻을 바꿀 때는 PHOMAP에 먼저 알린다.
-- HTML 현황 페이지(NRT HTML 보고, SCI 모니터링 페이지)는 없앤다. PHOMAP이 전환 뒤 지운다.
-- 상주 에이전트: `codex-worker`.
+- [x] 수집 코드를 heliodata로 이식 (`6123765`, 시험 380개 통과)
+- [x] HELIODATA NRT 워크스페이스·상주 에이전트 생성, 매시 보고 heartbeat 전환 (`aa8ffbaa`의 `c076aa33` 삭제)
+- [x] NRT 수집기 1~8 전환 (12-08 15:17~15:29, 서비스마다 첫 주기 확인)
+- [x] Raw Catalog 전환 (15:30)
+- [x] status report 전환, HTML 없이 등록 (15:46, 점검 스크립트 `6be69d6`)
+- [ ] 16:00 정각 상태 보고와 상주 에이전트 첫 보고 확인
+- [ ] 16:10 이후 Raw Catalog 동기화 기록, HMI maps 실제 목록 조회 확인
+- [ ] PHOMAP에 status report 전환 알림(10/10)
+- [ ] 정리: phomap 수집 코드·예약 작업(PHOMAP 세션), `aa8ffbaa`·`PHOMAP NRT` 워크스페이스 archive, 예약 `6c44c104` 삭제, MERONA EUV 뷰어 종료
