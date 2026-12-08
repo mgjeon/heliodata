@@ -7,7 +7,6 @@ import json
 from pathlib import Path
 
 SCHEMA = 'phomap-layout-v4'
-DEFAULT_ROOT = Path('F:/phomap')
 
 
 def enabled(root):

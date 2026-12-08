@@ -17,8 +17,7 @@ from typing import Literal
 REPOSITORY = Path(__file__).resolve().parents[2]
 DEFAULT_ROOTS = {
     "raw": "D:/raw",        # canonical originals and collection state (manifests/phomap/{nrt,sci})
-    "prep": "F:/phomap",    # PHOMAP product root; the legacy NRT observation store lives under it
-    "scratch": "H:/phomap", # disposable lookup caches
+    "scratch": "H:/heliodata", # disposable lookup caches (AGENTS.md: where HELIODATA works)
 }
 
 
@@ -30,7 +29,6 @@ def collection_state_root(archive: Path) -> Path:
 @dataclass(frozen=True)
 class Roots:
     raw: Path
-    prep: Path
     scratch: Path
 
     @property

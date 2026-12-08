@@ -18,9 +18,10 @@ OBSERVED = datetime(2026, 10, 1, 0, 15, 1, tzinfo=timezone.utc)
 def test_default_archive_uses_configured_root_and_explicit_root_wins(tmp_path, monkeypatch):
     from heliodata import roots
 
-    monkeypatch.setenv('HELIODATA_ROOT_PREP', str(tmp_path/'configured'))
+    monkeypatch.setenv('HELIODATA_ROOT_RAW', str(tmp_path/'raw'))
     roots.roots.cache_clear()
-    assert RawNRTArchive().base == (tmp_path/'configured').resolve()
+    state = (tmp_path/'raw/manifests/phomap/nrt').resolve()
+    assert RawNRTArchive().base in (state, state/'nrt')
     assert RawNRTArchive(tmp_path/'explicit').base == (tmp_path/'explicit').resolve()
 
 

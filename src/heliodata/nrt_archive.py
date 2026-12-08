@@ -49,7 +49,7 @@ class RawNRTArchive:
     """
     def __init__(self, base=None, *, min_time='2026-10-01T00:00:00Z', canonical=None):
         from .data_roots import observation_root
-        self.base = observation_root(roots().prep.resolve() if base is None else base,'nrt')
+        self.base = observation_root(roots().collection('nrt').resolve() if base is None else base,'nrt')
         from .observation_store import ObservationStore, canonical_root
         self.shared = canonical_root(self.base) if canonical is None else bool(canonical)
         self.store = ObservationStore(self.base) if self.shared else None
