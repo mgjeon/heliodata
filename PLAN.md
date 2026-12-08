@@ -54,7 +54,7 @@
 
 - [ ] **8. MERONA가 쓰던 자료를 HELIODATA로** (0/3)
   - [ ] 작은 자료부터 수집기 추가(`D:/raw`): Kp(GFZ), Dst(WDC Kyoto), OMNI HRO 1·5분(CDAWeb), SWPC RTSW 7일(JSON), JPL Horizons 위치, Tsyganenko TS05 입력
-  - [ ] 큰 자료(저장 위치 결정 기다림): 현장 관측 CDF(PSP, STEREO-A, ACE, SolO), GONG mrbqs·mrmqs, STEREO COR1·COR2와 LASCO C2·C3, WSA-ENLIL(NODD·NCEI), CCMC iSWA WSA, 일식 영상
+  - [ ] 큰 자료(저장 위치 결정 기다림): 현장 관측 CDF(PSP, STEREO-A, ACE, SolO), GONG mrbqs·mrmqs, STEREO COR1·COR2(COR1 pB 편광 3장 묶음 2007~현재 포함, 우선 2017-08-20~09-11과 2024-07 전후)와 LASCO C2·C3, WSA-ENLIL(NODD·NCEI), CCMC iSWA WSA, 일식 영상
   - [ ] MERONA에 받는 방법 알리기
 
 ## 사용자 승인이 필요한 것 (5/7)
