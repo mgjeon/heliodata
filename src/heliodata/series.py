@@ -22,6 +22,7 @@ from dataclasses import dataclass
 from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
 from typing import Callable, Iterator
+from urllib.error import HTTPError
 from urllib.parse import urlsplit
 from urllib.request import Request, urlopen
 
@@ -62,6 +63,9 @@ def get(url: str, timeout: float = 120, tries: int = 3, sleep=time.sleep, opener
         try:
             with opener(Request(url, headers={"User-Agent": USER_AGENT}), timeout=timeout) as response:
                 return response.read()
+        except HTTPError as exc:
+            if exc.code < 500 or attempt == tries - 1:  # a refusal (404, 429 rate limit) is not retried at once
+                raise
         except OSError:
             if attempt == tries - 1:
                 raise

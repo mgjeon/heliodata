@@ -69,3 +69,21 @@ def test_catalog_lists_series_files_with_provider_product_and_day():
     old = raw_catalog.describe(None, "superseded/series/gfz/kp/variants/abcdef012345/Kp_ap_since_1932.txt", 10, 1.0)
     assert old[2] == "series" and old[9] == "superseded" and old[10] == 1 and old[11] is None
     assert raw_catalog.describe(None, "nrt/notes/readme.txt", 10, 1.0) is None
+
+
+def test_a_refusal_is_not_retried_but_a_server_error_is():
+    from urllib.error import HTTPError
+
+    calls = []
+
+    def opener(code):
+        def open_(request, timeout):
+            calls.append(code)
+            raise HTTPError(request.full_url, code, "x", {}, None)
+        return open_
+
+    for code, tries in ((429, 1), (503, 3)):
+        calls.clear()
+        with pytest.raises(HTTPError):
+            series.get(f"https://example.invalid/{code}", sleep=lambda s: None, opener=opener(code))
+        assert len(calls) == tries
