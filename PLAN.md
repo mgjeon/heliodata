@@ -10,7 +10,7 @@
 - PHOMAP은 카탈로그를 읽기 전용으로 조회해 `D:/raw`를 읽기만 한다. HTML 현황 페이지, PHOMAP Site, MERONA EUV 뷰어는 없다.
 - `aa8ffbaa`, `PHOMAP NRT` 워크스페이스, 예약 `6c44c104`는 정리됐다.
 
-## 할 일 (25/39)
+## 할 일 (25/43)
 
 - [x] **1. 수집 코드 이식** (3/3)
   - [x] GitHub heliodata를 origin으로, 옛 코드는 `reference/heliodata-v0`로 (`f30e8e3`)
@@ -64,7 +64,13 @@
   - [ ] PHOMAP: `F:/phomap` 삭제 (PHOMAP 계획)
   - [ ] D·E·F에 HELIODATA 밖 폴더가 남지 않았는지 확인
 
-## 사용자 승인이 필요한 것 (7/7)
+- [ ] **10. D: 정리** (0/4)
+  - [ ] 카탈로그 밖 폴더(`D:/raw/archive`, `index`, `legacy`)와 `superseded`, 휴지통의 내용·용량 조사
+  - [ ] 중복 찾기: 같은 원본이 두 곳에 있는 경우(예: `D:/raw/sci`·`map`과 `E:/sdo`의 SDO·HMI synoptic)
+  - [ ] 지울 목록과 근거를 만들어 승인받기
+  - [ ] 승인된 것만 지우고 전후 파일 수·용량 대조, D: 여유 확인
+
+## 사용자 승인이 필요한 것 (7/8)
 
 - [x] 수집 전환 시작: 승인되어 3번 진행 (12-08)
 - [x] 전환 직후 정리, PHOMAP Site·MERONA EUV 뷰어 종료: 승인되어 4번 진행 (12-08)
@@ -73,3 +79,4 @@
 - [x] server75·sswm: 원격 서버 관리용이라 수집 대상 아님. 로컬 예약 작업 `FDL Solar Wind Tailnet Proxy`는 삭제 (12-08)
 - [x] `E:/sdo`·`E:/sdo_pointing`: 옮기지 않고 그 자리에서 등록 (12-08)
 - [x] 저장 드라이브: D·E·F를 데이터 전용으로, 큰 자료는 E:/F:에 (12-08). F:의 프로젝트 폴더는 G:로, 50 MB/s보다 빠르게 옮겨도 됨
+- [ ] D: 정리 목록(10번): 승인하면 목록의 항목만 지운다
