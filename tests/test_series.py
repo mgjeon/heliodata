@@ -87,3 +87,16 @@ def test_a_refusal_is_not_retried_but_a_server_error_is():
         with pytest.raises(HTTPError):
             series.get(f"https://example.invalid/{code}", sleep=lambda s: None, opener=opener(code))
         assert len(calls) == tries
+
+
+def test_catalog_lists_e_sdo_steps_maps_and_pointing():
+    row = raw_catalog.describe(None, "e-sdo/disk/20101022_120000/aia_171.fits", 10, 1.0)
+    assert row[2:8] == ("observation", "sci", "SDO", "AIA", "171", "JSOC")
+    assert row[11] == "2010-10-22" and row[12] == 1287748800.0
+    hmi = raw_catalog.describe(None, "e-sdo/disk/20101022_120000/hmi_conf_disambig.fits", 10, 1.0)
+    assert hmi[5:7] == ("HMI", "conf_disambig")
+    rotation = raw_catalog.describe(None, "e-sdo/map/CR2097/mr_polfil.fits", 10, 1.0)
+    assert rotation[5:9] == ("HMI", "synoptic-mr-polfil", "JSOC", "CR2097")
+    assert raw_catalog.describe(None, "e-sdo/map/CR2097/mr.json", 10, 1.0) is None
+    pointing = raw_catalog.describe(None, "series/jsoc/aia-master-pointing/20110101/pointing.ecsv", 10, 1.0)
+    assert pointing[2] == "series" and pointing[6:8] == ("aia-master-pointing", "jsoc") and pointing[11] == "2011-01-01"

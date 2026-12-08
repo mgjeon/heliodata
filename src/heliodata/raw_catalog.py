@@ -47,7 +47,8 @@ def _root(root=None) -> Path:
     from . import raw_moves
 
     return Path(root) if root is not None else Path(raw_moves.ARCHIVE)
-TOPS = ("sci", "nrt", "map", "series", "superseded")
+TOPS = ("sci", "nrt", "map", "series", "e-sdo", "superseded")
+# e-sdo: a junction to E:/sdo, the AIA and HMI science set AISFM Next fetched (12 h steps, 2010-2025), kept in place.
 OBSERVATION = (".fits", ".fts", ".fits.gz", ".fts.gz", ".fit", ".fz")
 UNFINISHED = (".part", ".tmp", ".incomplete")
 TINY_BYTES = 20_000  # smaller than any image this archive keeps (a FITS header alone, or a stub)
@@ -119,6 +120,8 @@ def describe(root: Path, relative: str, size: int, mtime: float) -> tuple | None
     unfinished = any(tag in lowered for tag in UNFINISHED)
     if relative.startswith(("series/", "superseded/series/")):
         return _describe_series(relative, name, unfinished, size, mtime)
+    if relative.startswith("e-sdo/"):
+        return _describe_e_sdo(relative, name, unfinished, size, mtime)
     if not unfinished and not lowered.endswith(OBSERVATION):
         return None
     row = classify(relative.split("/variants/")[0] + "/" + name if "/variants/" in relative else relative)
@@ -137,7 +140,8 @@ def _describe_series(relative: str, name: str, unfinished: bool, size: int, mtim
     superseded = relative.startswith("superseded/")
     parts = relative.split("/")[1 if superseded else 0:]
     provider, product = (parts[1], parts[2]) if len(parts) > 3 else (parts[1] if len(parts) > 2 else None, None)
-    stamp = re.search(r"(?<!\d)(\d{4})(\d{2})(\d{2})?(?!\d)", name)
+    stamp = (re.search(r"(?<!\d)(\d{4})(\d{2})(\d{2})?(?!\d)", name)
+             or re.search(r"(?<!\d)(\d{4})(\d{2})(\d{2})?(?!\d)", relative.rsplit("/", 1)[0]))
     day = None
     if stamp:
         try:
@@ -148,6 +152,28 @@ def _describe_series(relative: str, name: str, unfinished: bool, size: int, mtim
     return (relative, name, kind, "series", None, None, product, provider, None,
             "superseded" if superseded else "current", int("/variants/" in relative), day, None, size, mtime, None, None,
             time.time())
+
+
+E_SDO_STEP = re.compile(r"^e-sdo/disk/(\d{8})_(\d{6})/(aia|hmi)_([a-z0-9_]+)\.fits$")
+E_SDO_MAP = re.compile(r"^e-sdo/map/CR(\d+)/(mr|mr_polfil)\.fits$")
+
+
+def _describe_e_sdo(relative: str, name: str, unfinished: bool, size: int, mtime: float) -> tuple | None:
+    """E:/sdo held in place: disk/<YYYYMMDD_HHMMSS>/<aia|hmi>_<channel>.fits and map/CR<n>/<mr|mr_polfil>.fits."""
+    if unfinished:
+        return (relative, name, "unfinished", "sci", "SDO", None, None, "JSOC", None, "current", 0, None, None, size,
+                mtime, None, None, time.time())
+    step = E_SDO_STEP.match(relative)
+    if step:
+        moment = datetime.strptime(step.group(1) + step.group(2), "%Y%m%d%H%M%S").replace(tzinfo=UTC)
+        return (relative, name, "observation", "sci", "SDO", step.group(3).upper(), step.group(4), "JSOC", None, "current",
+                0, moment.date().isoformat(), moment.timestamp(), size, mtime, None, None, time.time())
+    rotation = E_SDO_MAP.match(relative)
+    if rotation:
+        observation = "synoptic-" + rotation.group(2).replace("_", "-")
+        return (relative, name, "observation", "sci", "SDO", "HMI", observation, "JSOC", f"CR{rotation.group(1)}",
+                "current", 0, None, None, size, mtime, None, None, time.time())
+    return None
 
 
 class _SyncInterrupted(Exception):
