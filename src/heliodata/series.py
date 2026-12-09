@@ -261,11 +261,27 @@ def _horizons_text(data: bytes) -> bytes:
     return data
 
 
+def zip_only(data: bytes) -> bytes:
+    """A zip archive that opens, else ValueError: the TS05 site answers a missing year with an HTML page (2026 was stored as
+    such on 2026-12-08), and its own 2024 archive is cut short (central directory missing, checked 2026-12-10)."""
+    import io
+    import zipfile
+
+    try:
+        with zipfile.ZipFile(io.BytesIO(data)) as archive:
+            if archive.testzip() is not None:
+                raise ValueError("zip member fails its CRC")
+    except zipfile.BadZipFile as exc:
+        raise ValueError(f"not a valid zip archive: {exc}") from exc
+    return data
+
+
 def ts05(start: date, stop: date) -> Iterator[Item]:
     base = "https://geo.phys.spbu.ru/~tsyganenko/TS05_data_and_stuff"
     for year in range(max(start.year, 2010), stop.year + (stop > date(stop.year, 1, 1))):
         name = f"{year}_OMNI_5m_with_TS05_variables.zip"
-        yield Item(f"{base}/{name}", f"series/tsyganenko/ts05-input/{name}", 24.0 * 30 if year >= _today().year - 1 else None)
+        yield Item(f"{base}/{name}", f"series/tsyganenko/ts05-input/{name}", 24.0 * 30 if year >= _today().year - 1 else None,
+                   extract=zip_only)
 
 
 # ---- MERONA chain-comparison request (user approval 2026-12-09, PLAN 2): fixed periods, kept on F: (f-raw/series/...) ------

@@ -186,3 +186,20 @@ def test_merona_chain_products_list_the_asked_periods_on_f(monkeypatch):
     assert solo == ["f-raw/series/spdf/coho1hr-solo/2021/solo_coho1hr_merged_mag_plasma_20210901_v01.cdf"]
     row = raw_catalog.describe(None, wsa[0].target, 1000, 1.0)
     assert row[2:4] == ("series", "series") and row[6:8] == ("wsa", "ccmc")
+
+
+def test_ts05_keeps_only_archives_that_open():
+    import io
+    import zipfile
+
+    import pytest
+
+    from heliodata import series
+
+    good = io.BytesIO()
+    with zipfile.ZipFile(good, "w") as archive:
+        archive.writestr("2025_OMNI_5m_with_TS05_variables.dat", "x")
+    assert series.zip_only(good.getvalue()) == good.getvalue()
+    for bad in (b"<!doctype html><html></html>", good.getvalue()[:-30] + b"\0" * 30):
+        with pytest.raises(ValueError):
+            series.zip_only(bad)
