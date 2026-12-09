@@ -84,8 +84,15 @@ NAME_TIMES = (
 )
 
 
+# The catalogue of the canonical archive lives on an SSD (user approval 2026-12-10, board A37): on the D: USB disk every
+# lookup competed with the NRT collectors. Its rows still name D:/raw paths. Another root (tests) keeps it under its manifests/.
+CATALOGUE = Path("E:/raw/manifests/raw-catalog.sqlite3")
+
+
 def database(root: Path | None = None) -> Path:
     root = _root(root)
+    if root == ARCHIVE:
+        return CATALOGUE
     return root / "manifests" / "raw-catalog.sqlite3"
 
 
