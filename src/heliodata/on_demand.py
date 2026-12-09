@@ -32,6 +32,7 @@ MERONA chain-comparison request (2026-12-09, PLAN 2):
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import re
 import sqlite3
@@ -215,6 +216,9 @@ def save_records(root: Path, series: str = PHASEMAPS, keys: str = PHASEMAP_LIST_
     partial = target.with_name(target.name + ".part")
     partial.write_bytes(body)
     partial.replace(target)
+    from . import raw_catalog
+
+    raw_catalog.register([target], root, source=url, sha256=hashlib.sha256(body).hexdigest())
     return target
 
 
