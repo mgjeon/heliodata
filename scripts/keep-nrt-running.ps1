@@ -13,8 +13,9 @@ $quotedRoot='"'+$Root+'"'
 # Each collector lists its products completely and downloads through the shared
 # queue (heliodata.nrt_queue); priorities live in heliodata.nrt_bandwidth.
 $arguments=if ($Service -eq 'raw-catalog') {
-    # The D:/raw holdings catalogue: incremental sync every 5 minutes (heliodata.raw_catalog).
-    @('-m','heliodata.raw_catalog','watch','--interval','300')
+    # The D:/raw holdings catalogue, kept current from file-system change notifications on D:/raw, E:/raw and F:/raw
+    # (heliodata.raw_watch; it replaced the five-minute full walk on 2026-12-09).
+    @('-m','heliodata.raw_watch','watch')
 } else {
     @('-m','heliodata.nrt_products',$Service,'--root',$quotedRoot,'--watch','--interval','300')
 }

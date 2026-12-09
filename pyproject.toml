@@ -10,6 +10,7 @@ dependencies = [
   "sunpy>=6.0",
   "rawarchive",
   "pandas>=3.0",
+  "watchdog>=6",
 ]
 
 [dependency-groups]
