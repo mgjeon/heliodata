@@ -10,7 +10,7 @@
 - PHOMAP은 카탈로그를 읽기 전용으로 조회해 `D:/raw`를 읽기만 한다. HTML 현황 페이지, PHOMAP Site, MERONA EUV 뷰어는 없다.
 - `aa8ffbaa`, `PHOMAP NRT` 워크스페이스, 예약 `6c44c104`는 정리됐다.
 
-## 할 일 (37/49)
+## 할 일 (38/49)
 
 - [x] **1. 수집 코드 이식** (3/3)
   - [x] GitHub heliodata를 origin으로, 옛 코드는 `reference/heliodata-v0`로 (`f30e8e3`)
@@ -69,10 +69,10 @@
   - [x] PHOMAP: `F:/phomap`을 G:로 SHA-256 전수 대조 뒤 사용자가 삭제 (PHOMAP 알림 12-09)
   - [x] D·E·F에 HELIODATA 밖 폴더가 남지 않았는지 확인 (D: `raw`, E: `sdo`·`sdo_pointing`, F: 비어 있음, 12-09)
 
-- [ ] **10. D: 정리** (2/5, 조사 산출물 `H:/heliodata/d-cleanup-20261209/`)
+- [ ] **10. D: 정리** (3/5, 조사 산출물 `H:/heliodata/d-cleanup-20261209/`)
   - [x] 카탈로그 밖 폴더 조사: `legacy` 160.4 GB(PHOMAP·solres·heliodb·MERONA 캐시와 contact EUI), `archive/zenodo` 10.9 GB, `index`(silso, 빈 옛 카탈로그), 휴지통 129 B (12-09)
   - [x] 승인된 legacy·index 9,312개(100.69 GB) 삭제, contact EUI V00 19,408개(59.73 GB)만 남음(전후 파일 수·용량 대조). D: 여유 360 → 455 GB(11.4%) (12-09, `delete_log.tsv`)
-  - [ ] superseded 67.4 GB 처리(사용자 결정 기다림): 같은 이름 재발행(EUI·HMI NRT, 헤더만 다름)과 PHI 이전 처리판
+  - [x] superseded 11,794개(67.37 GB) 삭제, 같은 이름 재발행은 이제 최신 것만 남김(`773aa68`, 사용자 결정 12-09). NRT 수집기 8개 12:41 새 코드로 재시작. D: 여유 522 GB(13.1%)
   - [ ] D:·E: SDO 겹침 66.5 GB(데이터 같고 헤더 서식만 다름): 카탈로그 분류를 맞춘 뒤 D: 사본 정리
   - [ ] `archive/zenodo`·`index/silso`·`sci/psp`(.cdf) 카탈로그 등재(MERONA 요청)
 
