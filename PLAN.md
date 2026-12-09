@@ -21,7 +21,7 @@
   - [ ] 작은 자료(1 GB 이하): OMNI2 1시간 2019~2026, COHO1HR(STEREO-A 2019~2026, PSP 2021·2024-07, SolO 2021-09~10·2024-07), Richardson–Cane ICME·Helio4Cast ICMECAT, iSWA wsa-enlil-cone timeline 2019-09~10, Reading `Time-dependent_solar_wind` `data/` 15개
   - [ ] 카탈로그 등재 확인과 MERONA에 경로(kind·provider·observation) 알림
 - [ ] **3. D:·E: SDO 겹침 정리** (0/3, D: 여유 522 GB, 13.1%)
-  - [ ] 카탈로그 분류 맞추기: `E:/sdo`(e-sdo) 행도 JSOC 계열 이름(`M_720s`, `B_720s`, `lev1_euv_12s/<파장>`, synoptic)으로 찾히게 해, D: 사본을 지워도 조회와 "이미 보유" 판단이 바뀌지 않게 한다
+  - [ ] 카탈로그 분류 맞추기: `E:/sdo`(e-sdo) 행도 JSOC 계열 이름(`M_720s`, `B_720s`, `lev1_euv_12s/<파장>`, synoptic)으로 찾히게 해, D: 사본을 지워도 조회와 "이미 보유" 판단이 바뀌지 않게 한다. 주의(12-09 확인): 동기화는 바뀐 파일만 다시 분류하므로 분류 열만 고치는 기능이 필요하다. 지우기 전에 이름만 바꾸면 PHOMAP `input_holdings.hmi_los_records`가 D:·E: 두 행을 함께 읽어 중복되고, PHOMAP `hipft_map`은 파일 이름 `hmi.M_720s.%`로 걸러 E: 파일(`hmi_los.fits`, 헤더 서식도 다름)을 못 찾는다. 분류 변경과 D: 삭제를 함께 하고 PHOMAP과 먼저 맞춘다
   - [ ] 겹치는 D: 사본 목록(SDO 4,420쌍 61.1 GB, synoptic 432쌍 5.4 GB, 데이터 블록 같고 헤더 서식만 다름; polfil 1쌍은 데이터도 다름)과 근거를 만들어 승인받기
   - [ ] 승인된 것만 지우고 전후 파일 수·용량·SHA 대조
 - [ ] **4. AISFM Next 남은 자료** (0/3, AISFM Next가 사용자와 범위를 정해 승인받은 뒤에만 받는다)
