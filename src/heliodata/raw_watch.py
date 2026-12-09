@@ -34,7 +34,7 @@ from . import raw_catalog
 
 QUIET_SECONDS = 5.0
 FLUSH_SECONDS = 10.0
-OVERVIEW_SECONDS = 300.0
+OVERVIEW_SECONDS = 3600.0  # the overview page aggregates all ~660,000 rows: hourly, in its own thread
 HEARTBEAT_SECONDS = 60.0
 CATCH_UP_AFTER_SECONDS = 3600.0
 # (watched folder, catalogue prefix). D:/raw itself: the junctions f-raw, f-nrt and e-sdo are reparse points the D: watch
@@ -160,7 +160,7 @@ def watch(root: Path = raw_catalog.ARCHIVE, roots=ROOTS) -> None:
     if last is None or time.time() - last > CATCH_UP_AFTER_SECONDS:
         say(f"down since {last and datetime.fromtimestamp(last, UTC).isoformat(timespec='seconds')}: catch-up walk")
         say(f"catch-up: {raw_catalog.sync(root, progress=say)}")
-    changed_since_overview, next_overview, next_beat = True, 0.0, 0.0
+    changed_since_overview, next_overview, next_beat, publisher = True, 0.0, 0.0, None
     try:
         while True:
             time.sleep(FLUSH_SECONDS)
@@ -181,8 +181,10 @@ def watch(root: Path = raw_catalog.ARCHIVE, roots=ROOTS) -> None:
                 except sqlite3.Error as exc:
                     say(f"heartbeat failed: {exc}")
                 next_beat = now + HEARTBEAT_SECONDS
-            if changed_since_overview and now >= next_overview:
-                publish(root)
+            if changed_since_overview and now >= next_overview and not (publisher and publisher.is_alive()):
+                # Its own thread, so a slow aggregation never holds back applying changes.
+                publisher = threading.Thread(target=publish, args=(root,), name="overview", daemon=True)
+                publisher.start()
                 changed_since_overview, next_overview = False, now + OVERVIEW_SECONDS
             if not observer.is_alive():
                 raise RuntimeError("file-system watcher stopped")
