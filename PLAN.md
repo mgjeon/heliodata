@@ -10,7 +10,7 @@
 - PHOMAP은 카탈로그를 읽기 전용으로 조회해 `D:/raw`를 읽기만 한다. HTML 현황 페이지, PHOMAP Site, MERONA EUV 뷰어는 없다.
 - `aa8ffbaa`, `PHOMAP NRT` 워크스페이스, 예약 `6c44c104`는 정리됐다.
 
-## 할 일 (38/49)
+## 할 일 (39/50)
 
 - [x] **1. 수집 코드 이식** (3/3)
   - [x] GitHub heliodata를 origin으로, 옛 코드는 `reference/heliodata-v0`로 (`f30e8e3`)
@@ -46,7 +46,7 @@
   - [x] AISFM Anti-Hale: 다운로드 코드 전부 삭제, provider 호출 0건, 오프라인 전체 재현이 기존 결과와 바이트 일치 (Antigravity `69eec0b5`, Anti-Hale `851e463`·`4b4b4c6`, 12-09 03:25, 남은 parfive·JSOC 보조 함수까지 제거)
   - [ ] 받은 목록 중 카탈로그에 없는 자료를 HELIODATA 수집기에 넣기
 
-- [ ] **7. AISFM Next가 쓰던 자료를 HELIODATA로** (4/9, 새 자료는 F:에 저장, F: 여유 1,826 GB)
+- [ ] **7. AISFM Next가 쓰던 자료를 HELIODATA로** (5/10, 새 자료는 F:에 저장, F: 여유 1,826 GB)
   - [x] 이미 받은 `E:/sdo`(AIA·HMI 2010~2025, 하루 2회)와 `E:/sdo_pointing`을 그 자리에서 등록 (junction `D:/raw/e-sdo`, `D:/raw/series/jsoc/aia-master-pointing`과 분류 규칙 `1439965`, 카탈로그에 e-sdo 103,444개·series 17,455개 확인 12-09 01:40)
   - [x] 공통 수집기 `heliodata.on_demand`(목록 → `sci_fetch`로 받기, 카탈로그에 이미 있는 이름은 건너뜀)와 `D:/raw/f-raw` → `F:/raw` junction, 카탈로그가 f-raw를 같은 규칙으로 분류 (`a351339`, 명세는 AISFM Next 회신 12-09)
   - [ ] MDI `mdi.fd_M_96m_lev182` 2010-04-30~2011-04-11 5,205건: 160건(237 MB, 2010-04-30~05-11) 받은 뒤 12-09 AISFM Next 요청으로 멈춤. 다시 받기는 사용자 승인 뒤 (`python -m heliodata.on_demand fetch --keys MDI --rate-mb 5 --until-complete`, 이어받기 됨)
@@ -54,6 +54,7 @@
   - [ ] PHI LL02 icnt: SOAR(코드 있음, SOAR 기다림), MPS `PHI_LL`(아직 없음)
   - [ ] EIT L1 171·195·304(VSO), STEREO-B EUVI 195(SSC), LASCO C2·C3 2012-03-08 한 장면
   - [ ] JPL Horizons 관측자 위치 조회
+  - [x] AISFM Next가 직접 받았던 G:/aisfm-next/download FITS 97개를 F:/raw에 provider 이름으로 등록(95개 복사, EUI 2개는 이미 보유), G:·F:·카탈로그 SHA 전수 일치. 목록 `D:/raw/manifests/imports/aisfm-next-20261209/placed.tsv`, AISFM Next에 알림 (12-09 13:0x). G: 사본 삭제는 AISFM Next가 함
   - [x] 카탈로그 묶음(`sets`) 기능과 조회 방법을 AISFM Next에 알림 (`db2634c`)
   - [x] AISFM 4.1 fold별 원본 목록(`H:/aisfm-next/sets-20261209/out`, f1·f2·f3 × train·val·test)을 `aisfm-4.1-f<n>-<쓰임>` 묶음 9개(304,370개)와 `aisfm-next-preprocess-sdo-inputs`(101,260개)로 등록, 모두 카탈로그 경로와 연결 (12-09 01:40). 서로 다른 원본 101,260개 중 무작위 300개(3.36 GB) SHA-256이 TSV와 모두 일치 (02:0x). TSV는 `G:/aisfm-next/provenance/heliodata-sets-20261209/`로 옮겨짐(확인)
 
