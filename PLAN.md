@@ -1,5 +1,5 @@
 # PLAN
-진행 중인 작업 계획. 지침이 아니며, 끝나면 지운다. (2026-12-09 19:15 KST 기준)
+진행 중인 작업 계획. 지침이 아니며, 끝나면 지운다. (2026-12-09 19:25 KST 기준)
 주 세션: HELIODATA 주 세션 e8d25740-03e1-41f5-aa4a-b9ec004d613c
 
 목표: 다른 프로젝트가 요청하고 사용자가 HELIODATA에서 승인한 자료가 모두 카탈로그에 있고 요청한 세션에 경로를 알렸다. D:와 E:에 같은 SDO 관측이 두 벌 있지 않다. NRT 수집은 끊김 없이 돈다.
@@ -8,7 +8,7 @@
    - [x] `archive`·`index`·`legacy`는 남기고 빈 `superseded` 삭제
    - [x] `manifests` 정리 후보 확인: `phomap/sci`·`phomap/nrt/sta`는 상태 보고가 읽어 남김
    - [x] `sidc-eui/metadata.zip` 삭제
-   - [ ] ▶ D:의 `map/`·`nrt/`를 F:/hot에 복사(NRT 운영 중, `manifests`는 루트 판별 위험으로 D:에 남김) — 주 세션 e8d25740, 17:30→약 00:30, 진행 55/507 GB (11 %), 로그 `F:/hot/.move-20261209/`
+   - [ ] ▶ D:의 `map/`·`nrt/`를 F:/hot에 복사(NRT 운영 중, `manifests`는 루트 판별 위험으로 D:에 남김) — 독립 프로세스(scripts/move_to_ssd.py, 매시 :58~:10 쉼), 17:30→약 02:00, 진행 75/507 GB (15 %), 로그 `F:/hot/.move-20261209/`
    - [x] junction 너머 경로를 NRT 쓰기 검사가 받아들이게 고치고 시험 루트에서 리허설
    - [ ] NRT·카탈로그 멈춤, 바뀐 것만 다시 복사, junction 전환, 재시작, 다음 수집·정각 보고 확인
    - [ ] D: 옛 폴더 삭제와 전후 파일 수·용량 대조
@@ -40,7 +40,7 @@
    - [x] JPL Horizons SDO 2010-05-01~2026-12-08 시간별 벡터 연 1파일, 카탈로그 경로 알림
    - [ ] HMI 2022-03-08 07:00 TAI hmi.S_720s 24세그먼트·hmi.B_720s 27세그먼트를 새 JSOC 방식으로, 경로 알림 (기다림: 2번 일원화)
    - [ ] HMI phasemaps_extended: 2022-03-02·2020-10 레코드의 phases 4개와 레코드 목록 1,499개 (기다림: 2번 일원화)
-   - [ ] PHI-FDT L2 20220308T070009 bmag·binc·bazi·icnt·stokes 공개 여부와 크기 확인, 받기 (기다림: SOAR가 VPN 출구도 끊음, 사용자가 그 터널의 VPN 서버·나라 바꾸기)
+   - [ ] PHI-FDT L2 20220308T070009 bmag·binc·bazi·icnt·stokes 공개 여부와 크기 확인, 받기 (기다림: SOAR가 JSOC 터널 출구도 끊음. 터널은 NordVPN 앱과 따로 도는 OpenVPN이라 그 설정 위치 찾기)
    - [ ] PHI L2 bmag·binc·bazi·bamb·icnt 2022~ (기다림: AISFM Next 범위)
    - [ ] PHI LL02 icnt (기다림: AISFM Next 범위)
    - [ ] EIT·STEREO-B EUVI·LASCO 한 장면, 수집기 만들기 (기다림: AISFM Next 범위)
