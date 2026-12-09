@@ -61,9 +61,10 @@ def get(url: str, timeout: float = 120, tries: int = 3, sleep=time.sleep, opener
             sleep(wait)
         _last_request[host] = time.monotonic()
         try:
-            with opener(Request(url, headers={"User-Agent": USER_AGENT}), timeout=timeout) as response:
+            with opener(Request(with_key(url), headers={"User-Agent": USER_AGENT}), timeout=timeout) as response:
                 return response.read()
         except HTTPError as exc:
+            exc.url = exc.filename = url  # never carry a personal key onwards
             if exc.code < 500 or attempt == tries - 1:  # a refusal (404, 429 rate limit) is not retried at once
                 raise
         except OSError:
@@ -191,6 +192,26 @@ def rtsw(start: date, stop: date) -> Iterator[Item]:
 
 
 DONKI_KEY = "DEMO_KEY"  # the public demonstration key of api.nasa.gov: 30 requests an hour, 50 a day
+
+
+def nasa_key() -> str | None:
+    """A personal api.nasa.gov key from NASA_API_KEY (process, else the Windows user environment); never stored."""
+    key = os.environ.get("NASA_API_KEY")
+    if key or os.name != "nt":
+        return key
+    import winreg
+    try:
+        with winreg.OpenKey(winreg.HKEY_CURRENT_USER, "Environment") as env:
+            return winreg.QueryValueEx(env, "NASA_API_KEY")[0] or None
+    except OSError:
+        return None
+
+
+def with_key(url: str) -> str:
+    """The URL actually requested: api.nasa.gov gets the personal key when one is set. Items, logs and errors keep
+    the DEMO_KEY form, so the key is never written anywhere."""
+    key = urlsplit(url).netloc == "api.nasa.gov" and "api_key=DEMO_KEY" in url and nasa_key()
+    return url.replace("api_key=DEMO_KEY", f"api_key={key}") if key else url
 
 
 def donki_cme(start: date, stop: date) -> Iterator[Item]:

@@ -137,3 +137,21 @@ def test_a_rate_limit_stops_that_host_for_the_rest_of_the_run(tmp_path):
     counts = series.collect(items, tmp_path, fetch=fetch, progress=lambda line: None)
     assert calls == ["https://limited.example/0", "https://other.example/x"]
     assert counts["failed"] == 1 and counts["skipped"] == 2 and counts["new"] == 1
+
+
+def test_a_personal_nasa_key_is_used_but_never_shown(monkeypatch):
+    from urllib.error import HTTPError
+
+    monkeypatch.setenv("NASA_API_KEY", "secret123")
+    seen = []
+
+    def opener(request, timeout):
+        seen.append(request.full_url)
+        raise HTTPError(request.full_url, 400, "Bad Request", {}, None)
+
+    url = "https://api.nasa.gov/DONKI/CMEAnalysis?startDate=2017-01-01&api_key=DEMO_KEY"
+    with pytest.raises(HTTPError) as error:
+        series.get(url, sleep=lambda s: None, opener=opener)
+    assert seen == [url.replace("DEMO_KEY", "secret123")]
+    assert "secret123" not in f"{error.value} {error.value.url} {error.value.filename}"
+    assert series.with_key("https://other.example/x?api_key=DEMO_KEY").endswith("DEMO_KEY")
