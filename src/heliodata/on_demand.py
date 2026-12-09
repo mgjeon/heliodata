@@ -13,6 +13,11 @@ Products (AISFM Next request, 2026-12-09; PLAN 7):
                                        whose blos is held in a release folder (R3 and R4 process the same 2024 observations)
     PHI-LL02-icnt-soar                 SOAR PHI-FDT LL02 icnt, every version
     MDI                                JSOC mdi.fd_M_96m_lev182, every record of 2010-04-30 .. 2011-04-11 (QUALITY kept)
+    HMI-S_720s, HMI-B_720s             JSOC hmi.S_720s (24 Stokes segments) and hmi.B_720s (27 segments) at 2022.03.08_07:00:00_TAI
+    HMI-phasemaps                      JSOC hmi.phasemaps_extended phases of FSN_REC 203545043 and 180343843, HCAMID 2 and 3
+    records                            the hmi.phasemaps_extended record list (FSN_REC, T_REC, HCAMID): `records`, a JSON file
+                                       under f-raw/series/jsoc/
+    The JSOC files carry their record's M=1 keywords written as the old SOLRES export did (heliodata.jsoc), not a JSOC export.
 
 MERONA chain-comparison request (2026-12-09, PLAN 2):
 
@@ -22,6 +27,7 @@ MERONA chain-comparison request (2026-12-09, PLAN 2):
     uv run --locked --no-sync python -m heliodata.on_demand list --only MDI
     uv run --locked --no-sync python -m heliodata.on_demand fetch --keys MDI --rate-mb 5
     uv run --locked --no-sync python -m heliodata.on_demand status
+    uv run --locked --no-sync python -m heliodata.on_demand records
 """
 from __future__ import annotations
 
@@ -43,6 +49,12 @@ PHI_START = datetime(2022, 1, 1, tzinfo=UTC)
 MDI_SERIES, MDI_SEGMENT = "mdi.fd_M_96m_lev182", "data"
 MDI_SPAN = (datetime(2010, 4, 30, tzinfo=UTC), datetime(2011, 4, 12, tzinfo=UTC))  # the SDO overlap until MDI ended
 PHI_NAME = re.compile(r"^solo_(?P<level>L2|LL02)_phi-fdt-(?P<product>[a-z]+)_(?P<time>\d{8}T\d{6})_V(?P<version>\d+)")
+# AISFM Next request (user approval 2026-12-09, PLAN 5)
+HMI_MOMENT = "2022.03.08_07:00:00_TAI"
+HMI_MOMENT_SERIES = {"HMI-S_720s": "hmi.S_720s", "HMI-B_720s": "hmi.B_720s"}
+PHASEMAPS, PHASEMAP_SEGMENT = "hmi.phasemaps_extended", "phases"
+PHASEMAP_RECORDS = ((203545043, 2), (203545043, 3), (180343843, 2), (180343843, 3))  # (FSN_REC, HCAMID)
+PHASEMAP_LIST_KEYS = "FSN_REC,T_REC,HCAMID"
 # MERONA chain-comparison request (user approval 2026-12-09, PLAN 2)
 GONG_ZQS_SPAN = (datetime(2019, 8, 18, tzinfo=UTC), datetime(2019, 11, 1, tzinfo=UTC))
 ADAPT_GONG_NOON_SPAN = (datetime(2020, 1, 1, tzinfo=UTC), datetime(2021, 1, 1, tzinfo=UTC))
@@ -152,6 +164,59 @@ def list_mdi(first: datetime, stop: datetime, scope: str) -> tuple[list[dict], s
     return items, f"{len(items)} records" + (f", {missing} without a time" if missing else "")
 
 
+def _jsoc_on_f(key: str, series: str, row: dict, segment: str, scope: str, **source) -> dict:
+    from . import jsoc
+
+    observed = jsoc._parse_jsoc_tai_utc(row.get("T_OBS", "")) or jsoc._parse_jsoc_tai_utc(row.get("T_REC", ""))
+    item = sci_archive._jsoc_item(key, series, row["*recnum*"], segment, row["T_REC"], observed, scope)
+    item["target"] = on_f(PurePosixPath(item["target"]))
+    item["source"].update(source)
+    return item
+
+
+def list_hmi_moment(key: str, scope: str) -> tuple[list[dict], str]:
+    """Every FITS segment of every record of the series at HMI_MOMENT."""
+    from . import jsoc
+
+    series = HMI_MOMENT_SERIES[key]
+    segments = [s["name"] for s in jsoc.series_struct(series)["segments"] if s.get("protocol") == "fits"]
+    rows = sci_archive._rows(f"{series}[{HMI_MOMENT}]", "T_REC,T_OBS,*recnum*")
+    items = [_jsoc_on_f(key, series, row, segment, scope) for row in rows for segment in segments]
+    return items, f"{len(rows)} records, {len(items)} segments"
+
+
+def list_phasemaps(scope: str) -> tuple[list[dict], str]:
+    """The phases segment of each PHASEMAP_RECORDS record, each listed by its own record number."""
+    items = []
+    for fsn, camera in PHASEMAP_RECORDS:
+        for row in sci_archive._rows(f"{PHASEMAPS}[{fsn}][][{camera}]", "FSN_REC,T_REC,HCAMID,*recnum*"):
+            items.append(_jsoc_on_f("HMI-phasemaps", PHASEMAPS, row, PHASEMAP_SEGMENT, scope, ds=f"{PHASEMAPS}[:#{row['*recnum*']}]"))
+    return items, f"{len(items)} of {len(PHASEMAP_RECORDS)} records"
+
+
+def save_records(root: Path, series: str = PHASEMAPS, keys: str = PHASEMAP_LIST_KEYS, now: datetime | None = None) -> Path:
+    """JSOC's rs_list reply of every record of `series` with `keys`, as served, to f-raw/series/jsoc/<series>/; never replaces a file."""
+    from urllib.request import Request, urlopen
+
+    from . import jsoc
+
+    now = now or datetime.now(UTC)
+    url = jsoc.jsoc_info_url({"op": "rs_list", "ds": f"{series}[]", "key": keys, "M": "1"})
+    target = ensure_f_raw(root) / "series" / "jsoc" / series / f"{series}.records.{keys.replace(',', '-')}.{now:%Y%m%dT%H%M%SZ}.json"
+    if target.exists():
+        raise FileExistsError(target)
+    with urlopen(Request(url, headers={"User-Agent": "HELIODATA"}), timeout=120) as response:
+        body = response.read()
+    payload = json.loads(body)
+    if int(payload.get("status", 0)) or not int(payload.get("count", 0)):
+        raise RuntimeError(f"JSOC list failed for {series}: {payload.get('error', payload)}")
+    target.parent.mkdir(parents=True, exist_ok=True)
+    partial = target.with_name(target.name + ".part")
+    partial.write_bytes(body)
+    partial.replace(target)
+    return target
+
+
 def list_gong_zqs(first: datetime, stop: datetime, scope: str) -> tuple[list[dict], str]:
     """NSO GONG hourly mrzqs maps of [first, stop) (heliodata.sci_archive.list_gong without the rotation maps)."""
     items = [item for item in sci_archive.list_gong(first, stop, scope)[0] if item["key"] == "gong-zqs"]
@@ -185,6 +250,9 @@ def scopes(only: set[str] | None = None, now: datetime | None = None) -> list[tu
                     lambda f=first, l=last, s=f"ll02-icnt:{first:%Y-%m}": list_ll02_icnt(f, l, s)))
     for first, last in months(*MDI_SPAN):
         out.append(("MDI", f"mdi:{first:%Y-%m}", lambda f=first, l=last, s=f"mdi:{first:%Y-%m}": list_mdi(f, l, s)))
+    for key in HMI_MOMENT_SERIES:
+        out.append((key, f"{key.lower()}:{HMI_MOMENT[:10]}", lambda k=key, s=f"{key.lower()}:{HMI_MOMENT[:10]}": list_hmi_moment(k, s)))
+    out.append(("HMI-phasemaps", "hmi-phasemaps:aisfm-next", lambda: list_phasemaps("hmi-phasemaps:aisfm-next")))
     for first, last in months(*GONG_ZQS_SPAN):
         out.append(("GONG-zqs", f"gong-zqs:{first:%Y-%m}", lambda f=first, l=last, s=f"gong-zqs:{first:%Y-%m}": list_gong_zqs(f, l, s)))
     # One listing: the provider's year folder.
@@ -203,8 +271,11 @@ def _catalogue_releases() -> dict:
 
 
 def _open(scope: str, now: datetime) -> bool:
-    """A month that may still grow (within two months of now)."""
-    month = datetime.strptime(scope.split(":", 1)[1], "%Y-%m").replace(tzinfo=UTC)
+    """A month that may still grow (within two months of now); a scope that is not a month never grows."""
+    try:
+        month = datetime.strptime(scope.split(":", 1)[1], "%Y-%m").replace(tzinfo=UTC)
+    except ValueError:
+        return False
     return now - month < timedelta(days=62)
 
 
@@ -298,12 +369,16 @@ def main(argv=None) -> int:
     fetch.add_argument("--rate-mb", type=float, default=5.0)
     fetch.add_argument("--until-complete", action="store_true")
     sub.add_parser("status")
+    sub.add_parser("records")
     args = parser.parse_args(argv)
     root = sci_archive.archive()
     path = database(root)
     if args.command == "list":
         print(json.dumps(refresh(path, only=set(args.only) if args.only else None, relist=args.relist)))
         print(f"held already: {mark_held(path)}")
+    elif args.command == "records":
+        print(save_records(root))
+        return 0
     elif args.command == "fetch":
         from . import sci_fetch
 

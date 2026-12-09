@@ -28,6 +28,15 @@ PRIMARY = {"hmi.M_720s": "T_REC, CAMERA", "aia.lev1_euv_12s": "T_REC, WAVELNTH",
            "hmi.mrdailysynframe_polfil_720s": "T_REC", "hmi.mrdailysynframe_polfil_720s_nrt": "T_REC",
            "hmi.Synoptic_Mr_720s": "CAR_ROT", "hmi.synoptic_mr_polfil_720s": "CAR_ROT",
            "mdi.fd_M_96m_lev182": "T_REC"}  # MDI: heliodata.on_demand
+
+
+def primary_keys(series: str) -> str:
+    """PRIMARYK of a series' files: PRIMARY, else JSOC's prime keys joined as the old SOLRES export wrote them."""
+    from . import jsoc
+
+    return PRIMARY.get(series) or ", ".join(jsoc.series_struct(series).get("primekeys", []))
+
+
 # A failed row is fetched again on every pass, however often it failed: only a source that keeps no such file (no_data) ends
 # its row, as `nofile`. Timeouts, dropped connections and short transfers are the network's, not the file's (2026-11-13: a
 # standby and an unstable link failed some hundred rows in an hour, and four tries would have dropped them from the plan).
@@ -76,7 +85,8 @@ def lane_of(row) -> str:
     return "soar" if source["kind"] == "soar" or host.endswith("esac.esa.int") else "stereo" if "stereo" in host else "http"
 
 
-JSOC_KEYS = {"HMI", "AIA304", "AIA193", "AIA171", "daily", "polfil", "polfil-nrt", "synoptic", "synoptic-polfil", "MDI"}
+JSOC_KEYS = {"HMI", "AIA304", "AIA193", "AIA171", "daily", "polfil", "polfil-nrt", "synoptic", "synoptic-polfil", "MDI",
+             "HMI-S_720s", "HMI-B_720s", "HMI-phasemaps"}  # the last three: heliodata.on_demand
 
 
 def key_lane(key: str) -> str:
@@ -148,6 +158,7 @@ def jsoc_groups(rows: list[tuple]) -> dict[tuple, list[tuple]]:
             continue
         wave = source["series"] == "aia.lev1_euv_12s" and row[0][3:]
         tag = source["t_rec"][:10] if not source["series"].lower().startswith("hmi.synoptic") else source["t_rec"]
+        tag = source.get("ds", tag)
         groups[(source["series"], source["segment"], wave or "", tag)].append(row)
     return groups
 
@@ -157,7 +168,10 @@ def list_group(series: str, segment: str, wave: str, rows: list[tuple]) -> dict[
     from . import jsoc
 
     t_recs = [json.loads(row[4])["t_rec"] for row in rows]
-    if series == "aia.lev1_euv_12s":
+    own = json.loads(rows[0][4]).get("ds")  # a record set of its own, for a series whose first prime key is not T_REC
+    if own:
+        ds = own
+    elif series == "aia.lev1_euv_12s":
         ds = f"{series}[{','.join(_aia_rec(t) for t in t_recs)}][{wave}]"
     elif series.lower().startswith("hmi.synoptic"):
         ds = f"{series}[{','.join(t_recs)}]"
@@ -512,7 +526,7 @@ def run(path: Path, rule: str, *, keys: tuple[str, ...] | None = None, rate_mb: 
             found = listed.get(source["recnum"])
             if found is None:
                 raise ValueError("record not in its group listing")
-            result = fetch_listed(source["series"], found, source["segment"], PRIMARY[source["series"]], source["recnum"], target)
+            result = fetch_listed(source["series"], found, source["segment"], primary_keys(source["series"]), source["recnum"], target)
             if result["status"] == "no file":
                 return None
             pace(target, started)

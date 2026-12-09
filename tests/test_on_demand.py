@@ -87,3 +87,30 @@ def test_merona_gong_and_adapt_rows_go_to_f(monkeypatch):
 def test_a_file_moved_to_f_counts_as_held_at_its_d_target():
     sizes = sci_archive.held_on_f({"f-raw/sci/sdo/hmi/M_720s/jsoc/2022/01/22/a.fits": 5, "sci/x.fits": 1, "f-raw/sci/x.fits": 9})
     assert sizes["sci/sdo/hmi/M_720s/jsoc/2022/01/22/a.fits"] == 5 and sizes["sci/x.fits"] == 1
+
+
+def test_aisfm_hmi_rows_list_every_fits_segment_and_phasemaps_their_own_record(monkeypatch):
+    from heliodata import jsoc, sci_fetch
+
+    monkeypatch.setitem(jsoc._SERIES_STRUCT, "hmi.b_720s", {"segments": [{"name": "inclination", "protocol": "fits"},
+                                                                        {"name": "field", "protocol": "fits"},
+                                                                        {"name": "linked", "protocol": "link"}]})
+    asked = []
+
+    def rows(ds, key):
+        asked.append(ds)
+        if ds.startswith("hmi.B_720s"):
+            return [{"T_REC": "2022.03.08_07:00:00_TAI", "T_OBS": "2022.03.08_07:00:00.123_TAI", "*recnum*": "123"}]
+        fsn = ds.split("[")[1].rstrip("]")
+        return [{"T_REC": "2022.03.02_00:00:00_TAI", "*recnum*": fsn[-3:], "FSN_REC": fsn}]
+
+    monkeypatch.setattr(on_demand.sci_archive, "_rows", rows)
+    items, _ = on_demand.list_hmi_moment("HMI-B_720s", "hmi-b_720s:2022.03.08")
+    assert [i["name"] for i in items] == ["hmi.B_720s.123.inclination.fits", "hmi.B_720s.123.field.fits"]
+    assert items[0]["target"] == "f-raw/sci/sdo/hmi/B_720s/jsoc/2022/03/08/hmi.B_720s.123.inclination.fits"
+    items, _ = on_demand.list_phasemaps("hmi-phasemaps:aisfm-next")
+    assert len(items) == 4 and items[0]["source"]["ds"] == "hmi.phasemaps_extended[:#043]"
+    assert asked[1:] == [f"hmi.phasemaps_extended[{f}][][{c}]" for f, c in on_demand.PHASEMAP_RECORDS]
+    row = ("HMI-phasemaps", items[0]["name"], items[0]["observed"], items[0]["target"], json.dumps(items[0]["source"]))
+    assert list(sci_fetch.jsoc_groups([row])) == [("hmi.phasemaps_extended", "phases", "", "hmi.phasemaps_extended[:#043]")]
+    assert not on_demand._open("hmi-phasemaps:aisfm-next", datetime.now(UTC))
