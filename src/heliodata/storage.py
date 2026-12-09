@@ -1,7 +1,9 @@
 """Single owner for raw data, products, models, execution records and views."""
 from __future__ import annotations
 
+import functools
 import json
+import os
 from pathlib import Path
 from dataclasses import dataclass
 from hashlib import sha256
@@ -44,6 +46,23 @@ def observation_mode(stream):
                             "eui-lastday", "eui-lastweek", "low-latency"} else "science"
 
 
+@functools.lru_cache(maxsize=4)
+def archive_junctions(archive: str) -> tuple[tuple[Path, Path], ...]:
+    """(alias, target) of every junction directly under the raw archive, read once per process."""
+    out = []
+    try:
+        entries = list(os.scandir(archive))
+    except OSError:
+        return ()
+    for entry in entries:
+        alias = Path(entry.path)
+        if alias.is_junction():
+            target = alias.resolve()
+            if target != alias and Path(target.anchor) != target:
+                out.append((alias, target))
+    return tuple(out)
+
+
 def contained(root, path):
     root, path = Path(root).resolve(), Path(path).resolve()
     if not path.is_relative_to(root):
@@ -51,6 +70,11 @@ def contained(root, path):
         from .raw_moves import ARCHIVE
         if path.is_relative_to(Path(ARCHIVE).resolve()) and Path(ARCHIVE).resolve() != Path(path.anchor):
             return path
+        # A top of the raw archive kept on another volume behind a junction (nrt/ and map/ on the SSD, user approval
+        # 2026-12-09) stays admissible under its archive path.
+        for alias, target in archive_junctions(str(ARCHIVE)):
+            if path.is_relative_to(target):
+                return alias / path.relative_to(target)
         from .data_roots import scope,product_root
         if scope(root) in {'science','nrt'} and path.is_relative_to(product_root(root)):
             return path
