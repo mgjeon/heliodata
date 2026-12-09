@@ -1,5 +1,5 @@
 # PLAN
-진행 중인 작업 계획. 지침이 아니며, 끝나면 지운다. (2026-12-09 18:35 KST 기준)
+진행 중인 작업 계획. 지침이 아니며, 끝나면 지운다. (2026-12-09 18:40 KST 기준)
 주 세션: HELIODATA 주 세션 5037af52-dfd4-4ca2-83c3-7c98a9a79bcb
 
 목표: 다른 프로젝트가 요청하고 사용자가 HELIODATA에서 승인한 자료가 모두 카탈로그에 있고 요청한 세션에 경로를 알렸다. D:와 E:에 같은 SDO 관측이 두 벌 있지 않다. NRT 수집은 끊김 없이 돈다.
@@ -36,10 +36,9 @@
    - [ ] SBCross Zenodo 22078280 목록 (승인 필요: Zenodo에서 받기 또는 MERONA 사본 대조 등재)
    - [ ] SBCross 실시간 판 연결 시험과 받기 (승인 필요)
    - [ ] 카탈로그 확인, MERONA에 경로 알림
-5. AISFM Next 남은 자료 (1/7)
+5. AISFM Next 남은 자료 (2/6)
    - [x] JPL Horizons SDO 2010-05-01~2026-12-08 시간별 벡터 연 1파일, 카탈로그 경로 알림
-   - [ ] ▶ JSOC HMI 2022-03-08 07:00 TAI hmi.S_720s 24개(260.9 MB)·hmi.B_720s 27개(354.1 MB), phasemaps_extended phases 4개(1.3 MB)와 레코드 목록 1개를 F:/raw에 받기 — 이 세션, 18:35→약 19:00, 0/56
-   - [ ] 카탈로그 확인, AISFM Next에 경로 알림
+   - [x] JSOC HMI 2022-03-08 07:00 S_720s·B_720s, phasemaps phases 4개와 레코드 목록을 F:/raw에 받고 카탈로그 등재, 경로 알림
    - [ ] PHI-FDT L2 20220308T070009 bmag·binc·bazi·icnt·stokes 공개 여부와 크기 확인, 받기 (기다림: SOAR가 JSOC 터널 출구도 끊음. 터널은 NordVPN 앱과 따로 도는 OpenVPN이라 그 설정 위치 찾기)
    - [ ] PHI L2 bmag·binc·bazi·bamb·icnt 2022~ (기다림: AISFM Next 범위)
    - [ ] PHI LL02 icnt (기다림: AISFM Next 범위)
