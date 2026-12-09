@@ -1,5 +1,5 @@
 # PLAN
-진행 중인 작업 계획. 지침이 아니며, 끝나면 지운다. (2026-12-09 17:45 KST 기준)
+진행 중인 작업 계획. 지침이 아니며, 끝나면 지운다. (2026-12-09 17:55 KST 기준)
 주 세션: HELIODATA 주 세션 e8d25740-03e1-41f5-aa4a-b9ec004d613c
 
 목표: 다른 프로젝트가 요청하고 사용자가 HELIODATA에서 승인한 자료가 모두 카탈로그에 있고 요청한 세션에 경로를 알렸다. D:와 E:에 같은 SDO 관측이 두 벌 있지 않다. NRT 수집은 끊김 없이 돈다.
@@ -35,8 +35,10 @@
    - [ ] SBCross Zenodo 22078280 목록 (승인 필요: Zenodo에서 받기 또는 MERONA 사본 대조 등재)
    - [ ] SBCross 실시간 판 연결 시험과 받기 (승인 필요)
    - [ ] 카탈로그 확인, MERONA에 경로 알림
-5. AISFM Next 남은 자료 (1/4)
+5. AISFM Next 남은 자료 (1/6)
    - [x] JPL Horizons SDO 2010-05-01~2026-12-08 시간별 벡터 연 1파일, 카탈로그 경로 알림
+   - [ ] HMI hmi.B_720s 2022-03-08 07:00 TAI 4개 세그먼트 (승인 필요)
+   - [ ] PHI-FDT L2 20220308T070009 bmag·binc·bazi·icnt·stokes 공개 여부와 크기 확인, 받기 (기다림: SOAR 연결 끊김 해결)
    - [ ] PHI L2 bmag·binc·bazi·bamb·icnt 2022~ (기다림: AISFM Next 범위)
    - [ ] PHI LL02 icnt (기다림: AISFM Next 범위)
    - [ ] EIT·STEREO-B EUVI·LASCO 한 장면, 수집기 만들기 (기다림: AISFM Next 범위)
