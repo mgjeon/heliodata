@@ -10,7 +10,7 @@
 - PHOMAP은 카탈로그를 읽기 전용으로 조회해 `D:/raw`를 읽기만 한다. HTML 현황 페이지, PHOMAP Site, MERONA EUV 뷰어는 없다.
 - `aa8ffbaa`, `PHOMAP NRT` 워크스페이스, 예약 `6c44c104`는 정리됐다.
 
-## 할 일 (42/52)
+## 할 일 (43/52)
 
 - [x] **1. 수집 코드 이식** (3/3)
   - [x] GitHub heliodata를 origin으로, 옛 코드는 `reference/heliodata-v0`로 (`f30e8e3`)
@@ -46,7 +46,7 @@
   - [x] AISFM Anti-Hale: 다운로드 코드 전부 삭제, provider 호출 0건, 오프라인 전체 재현이 기존 결과와 바이트 일치 (Antigravity `69eec0b5`, Anti-Hale `851e463`·`4b4b4c6`, 12-09 03:25, 남은 parfive·JSOC 보조 함수까지 제거)
   - [ ] 받은 목록 중 카탈로그에 없는 자료를 HELIODATA 수집기에 넣기
 
-- [ ] **7. AISFM Next가 쓰던 자료를 HELIODATA로** (5/10, 새 자료는 F:에 저장, F: 여유 1,826 GB)
+- [ ] **7. AISFM Next가 쓰던 자료를 HELIODATA로** (6/10, 새 자료는 F:에 저장, F: 여유 1,826 GB)
   - [x] 이미 받은 `E:/sdo`(AIA·HMI 2010~2025, 하루 2회)와 `E:/sdo_pointing`을 그 자리에서 등록 (junction `D:/raw/e-sdo`, `D:/raw/series/jsoc/aia-master-pointing`과 분류 규칙 `1439965`, 카탈로그에 e-sdo 103,444개·series 17,455개 확인 12-09 01:40)
   - [x] 공통 수집기 `heliodata.on_demand`(목록 → `sci_fetch`로 받기, 카탈로그에 이미 있는 이름은 건너뜀)와 `D:/raw/f-raw` → `F:/raw` junction, 카탈로그가 f-raw를 같은 규칙으로 분류 (`a351339`, 명세는 AISFM Next 회신 12-09)
   - [x] MDI `mdi.fd_M_96m_lev182`: 중지 전에 받은 160건(237 MB, 2010-04-30~05-11, F:/raw)만 남기고 더 받지 않음(사용자 결정 12-09, 이어받기 금지)
