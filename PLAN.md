@@ -10,7 +10,7 @@
 - PHOMAP은 카탈로그를 읽기 전용으로 조회해 `D:/raw`를 읽기만 한다. HTML 현황 페이지, PHOMAP Site, MERONA EUV 뷰어는 없다.
 - `aa8ffbaa`, `PHOMAP NRT` 워크스페이스, 예약 `6c44c104`는 정리됐다.
 
-## 할 일 (32/44)
+## 할 일 (34/44)
 
 - [x] **1. 수집 코드 이식** (3/3)
   - [x] GitHub heliodata를 origin으로, 옛 코드는 `reference/heliodata-v0`로 (`f30e8e3`)
@@ -59,11 +59,11 @@
   - [ ] 큰 자료(저장 위치 결정 기다림): 현장 관측 CDF(PSP, STEREO-A, ACE, SolO), GONG mrbqs·mrmqs, STEREO COR1·COR2(COR1 pB 편광 3장 묶음 2007~현재 포함, 우선 2017-08-20~09-11과 2024-07 전후)와 LASCO C2·C3, WSA-ENLIL(NODD·NCEI), CCMC iSWA WSA, 일식 영상
   - [ ] MERONA에 받는 방법 알리기
 
-- [ ] **9. 드라이브 역할 정리: D·E·F는 데이터, G는 프로젝트 산출물, H는 임시 산출물** (2/4)
+- [x] **9. 드라이브 역할 정리: D·E·F는 데이터, G는 프로젝트 산출물, H는 임시 산출물** (4/4)
   - [x] AISFM Next: `F:/aisfm-next` 31,827개(229.4 GB)와 `E:/sdo_preprocess` 111,218개(402.6 GB)를 G:로, SHA-256 대조 뒤 원본 삭제 (AISFM Next `ebff623`, 12-09 02시대, E:에 `sdo`·`sdo_pointing`만 남음 확인)
   - [x] AISFM Anti-Hale: `F:/aisfm-antihale` 11,860개(89.6 GB)를 G:로, 전수 SHA-256 대조 뒤 원본 삭제 (Anti-Hale `b84b966`)
-  - [ ] PHOMAP: `F:/phomap` 삭제 (PHOMAP 계획)
-  - [ ] D·E·F에 HELIODATA 밖 폴더가 남지 않았는지 확인
+  - [x] PHOMAP: `F:/phomap`을 G:로 SHA-256 전수 대조 뒤 사용자가 삭제 (PHOMAP 알림 12-09)
+  - [x] D·E·F에 HELIODATA 밖 폴더가 남지 않았는지 확인 (D: `raw`, E: `sdo`·`sdo_pointing`, F: 비어 있음, 12-09)
 
 - [ ] **10. D: 정리** (0/4)
   - [ ] 카탈로그 밖 폴더(`D:/raw/archive`, `index`, `legacy`)와 `superseded`, 휴지통의 내용·용량 조사
