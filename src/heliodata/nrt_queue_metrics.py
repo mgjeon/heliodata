@@ -146,7 +146,7 @@ def progress(db, products=None):
         for key, state, count, _, updated, _ in item_summaries(db, product=product):
             row = value.setdefault(key, dict(done=0, total=0, absent=0, failed=0, withdrawn=0, last_download=None,
                                              updated=None, listed=None))
-            if state != 'absent':
+            if state not in ('absent', 'withdrawn'):
                 row['total'] += count
             if state in ('done', 'absent', 'failed', 'withdrawn'):
                 row[state] += count

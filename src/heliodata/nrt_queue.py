@@ -9,10 +9,10 @@ Downloading takes each product's pending candidates newest first. Every
 transfer runs at arbiter priority ``priority_for(source, recent)`` so, across
 all collector processes, observations within one day of now come first in
 product order (PHI-FDT > EUI-FSI > EUVI > HMI > AIA), then all older ones in
-the same order. Progress per product is done / listed (absent excluded; withdrawn kept).
+the same order. Progress per product is done / listed (absent and withdrawn excluded).
 A listed file the provider then no longer serves (HTTP 404/410, JSOC NoDataDirectory: found, then
-inaccessible) is withdrawn: still counted, unlike a slot a listing itself reports empty (absent), and
-pending again only when a current listing shows it, not from a discovery history (payload
+inaccessible) is withdrawn: it can no longer be fetched, so like an empty slot (absent) it leaves the
+list, and is pending again only when a current listing shows it, not from a discovery history (payload
 ``in_feed`` false). Among older candidates, files still in a feed come first, oldest first,
 as they leave the feed soonest.
 Listing requests go before every download (``listing_requests``), so a

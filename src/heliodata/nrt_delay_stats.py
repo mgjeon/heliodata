@@ -121,7 +121,7 @@ def status_table(snapshot: dict, groups: dict = GROUPS, summary: dict | None = N
     utc = datetime.fromisoformat(snapshot['utc']).timestamp()
     rows = {row['id']: row for row in snapshot['rows']}
     delay = f' | 출처 지연 평균 ({days:g}일) | 출처 지연 중앙값 ({days:g}일)' if summary is not None else ''
-    lines = [f'| 묶음 | 자료 | 받음 / 목록 | 받은 최신 관측 | 출처 지연 | 수집 지연{delay} | 대기·실패·내려감 | 상태 |',
+    lines = [f'| 묶음 | 자료 | 받음 / 목록 | 받은 최신 관측 | 출처 지연 | 수집 지연{delay} | 대기·실패 | 상태 |',
              '|---|---|---|---|---|---|' + ('---|---|' if summary is not None else '') + '---|---|']
     for name, row in _grouped_rows(rows, groups):
         now = values(row, utc)
@@ -136,7 +136,7 @@ def status_table(snapshot: dict, groups: dict = GROUPS, summary: dict | None = N
             source = summary.get(row['id'], {}).get('source', {})
             cells = f" | {hours(source.get('mean'))} | {hours(source.get('median'))}"
         lines.append(f"| {name} | {label(row)} | {row.get('done', 0):,} / {row.get('listed', 0):,} | {age}{cells} "
-                     f"| {row.get('pending', 0)}·{row.get('failed', 0)}·{row.get('withdrawn', 0)} | {row.get('state', '-')} |")
+                     f"| {row.get('pending', 0)}·{row.get('failed', 0)} | {row.get('state', '-')} |")
     return '\n'.join(lines)
 
 

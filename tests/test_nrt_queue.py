@@ -143,7 +143,7 @@ def test_open_scope_is_not_relisted_before_its_wait(tmp_path):
     assert product.listed.count('recent') == 1
 
 
-def test_a_withdrawn_feed_file_stays_counted_and_returns_only_from_a_current_feed(tmp_path, monkeypatch):
+def test_a_withdrawn_feed_file_leaves_the_list_and_returns_only_from_a_current_feed(tmp_path, monkeypatch):
     import heliodata.nrt_queue as module
     from urllib.error import HTTPError
     monkeypatch.setattr(module.time, 'time', lambda: NOW.timestamp())
@@ -157,9 +157,9 @@ def test_a_withdrawn_feed_file_stays_counted_and_returns_only_from_a_current_fee
     run = runner(tmp_path, Feed())
     run.queue.add('A', 'gone', NOW.timestamp()-3*86400, {}, 'pending')
     run.download_once()
-    assert run.queue.progress()['A'] == {**run.queue.progress()['A'], 'withdrawn': 1, 'total': 1, 'failed': 0}
+    assert run.queue.progress()['A'] == {**run.queue.progress()['A'], 'withdrawn': 1, 'total': 0, 'failed': 0}
     run.queue.add('A', 'gone', NOW.timestamp()-3*86400, {'in_feed': False}, 'pending')  # the discovery history: no retry
-    run.queue.add('A', 'gone', NOW.timestamp()-3*86400, {}, 'absent')  # still counted
+    run.queue.add('A', 'gone', NOW.timestamp()-3*86400, {}, 'absent')  # stays withdrawn
     assert run.queue.next(('A',), NOW.timestamp()) is None
     run.queue.add('A', 'gone', NOW.timestamp()-3*86400, {'in_feed': True}, 'pending')  # listed again by a feed
     assert run.queue.next(('A',), NOW.timestamp())[1] == 'gone'

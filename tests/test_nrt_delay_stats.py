@@ -41,8 +41,8 @@ def test_the_status_table_follows_the_groups():
         {'id': 'hmi', 'label': 'SDO · HMI LOS', 'done': 5102, 'listed': 5103, 'pending': 1, 'failed': 0,
          'state': '수집 중', 'newest_observed': 1794531600 - 3600}]}
     lines = status_table(snap, groups={'Full disk': ('hmi',), 'Synoptic': ('gong-nqs',)}).splitlines()
-    assert lines[2:] == ['| Full disk | SDO · HMI LOS | 5,102 / 5,103 | 1.0시간 전 | - | - | 1·0·0 | 수집 중 |',
-                         '| Synoptic | GONG synoptic map (mrnqs, zero-point) | 7 / 7 | 3.0일 전 | - | - | 0·0·0 | 수집 중 |']
+    assert lines[2:] == ['| Full disk | SDO · HMI LOS | 5,102 / 5,103 | 1.0시간 전 | - | - | 1·0 | 수집 중 |',
+                         '| Synoptic | GONG synoptic map (mrnqs, zero-point) | 7 / 7 | 3.0일 전 | - | - | 0·0 | 수집 중 |']
 
 
 def test_the_report_puts_the_source_delay_beside_the_newest_observation():
@@ -52,8 +52,8 @@ def test_the_report_puts_the_source_delay_beside_the_newest_observation():
          'source_checked': 1794531600 - 2*3600}]}
     lines = status_table(snap, groups={'Full disk': ('aia171',)}, summary=summarize([snap])).splitlines()
     assert lines[0] == ('| 묶음 | 자료 | 받음 / 목록 | 받은 최신 관측 | 출처 지연 | 수집 지연 | 출처 지연 평균 (7일) '
-                        '| 출처 지연 중앙값 (7일) | 대기·실패·내려감 | 상태 |')
+                        '| 출처 지연 중앙값 (7일) | 대기·실패 | 상태 |')
     assert lines[1].count('---') == 10
     # 48 min held = 23 min at the source + 25 min not yet received; the listing is 2 h old, so it is shown.
     assert lines[2] == ('| Full disk | SDO · AIA 171 | 9 / 9 | 48분 전 | 23분 (확인 2.0시간 전) | 25분 | 23분 | 23분 '
-                        '| 0·0·0 | 수집 중 |')
+                        '| 0·0 | 수집 중 |')

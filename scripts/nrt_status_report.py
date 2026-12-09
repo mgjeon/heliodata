@@ -41,7 +41,7 @@ def queue_metrics(path, now):
                 recent = recent_delays(db, product, now-WINDOW)
                 if recent:
                     value.update(recent_downloads=len(recent), recent_delay_median=statistics.median(recent))
-            if state in ('done', 'pending', 'failed', 'withdrawn') and newest is not None:
+            if state in ('done', 'pending', 'failed') and newest is not None:
                 value['source_newest'] = max(value.get('source_newest', newest), newest)
             if state in ('pending', 'failed') and oldest is not None:
                 value['oldest_waiting'] = min(value.get('oldest_waiting', oldest), oldest)
@@ -51,7 +51,7 @@ def queue_metrics(path, now):
         for product, listed in scope_times(db, checked=True):
             out.setdefault(product, {})['source_checked'] = listed
     for value in out.values():
-        value['listed'] = sum(value.get(s, 0) for s in ('done', 'pending', 'failed', 'withdrawn'))
+        value['listed'] = sum(value.get(s, 0) for s in ('done', 'pending', 'failed'))
         if value.get('source_newest') is not None:
             value['source_delay'] = now-value['source_newest']
     return out
@@ -87,7 +87,7 @@ def snapshot(root, now, model=None, metrics=None, jsoc=None):
         m = metrics.get(key, {})
         rows.append(dict(id=row['id'], queue=key, label=row['label'], state=row['state'], active=bool(row.get('worker_active')),
                          done=m.get('done', 0), listed=m.get('listed', 0), pending=m.get('pending', 0),
-                         failed=m.get('failed', 0), absent=m.get('absent', 0), withdrawn=m.get('withdrawn', 0),
+                         failed=m.get('failed', 0), absent=m.get('absent', 0),
                          newest_observed=m.get('newest_observed'), last_download=m.get('last_download'),
                          source_newest=m.get('source_newest'), source_checked=m.get('source_checked'),
                          source_delay=m.get('source_delay'),
@@ -139,11 +139,11 @@ def table(value, now):
              *jsoc_lines(value.get('jsoc')),
              '',
              *health_lines(value.get('problems')),
-             '| 항목 | 받음 / 목록 | 대기 | 실패 | 내려감 | 출처 지연 (출처 최신 관측) | 출처 확인 | 받은 최신 관측 | 최근 1시간 받음 | '
+             '| 항목 | 받음 / 목록 | 대기 | 실패 | 출처 지연 (출처 최신 관측) | 출처 확인 | 받은 최신 관측 | 최근 1시간 받음 | '
              '관측→수집 지연 (최근 1시간 중앙값) | 가장 오래된 대기 | 수집기 | 상태 |',
-             '|---|---|---|---|---|---|---|---|---|---|---|---|---|']
+             '|---|---|---|---|---|---|---|---|---|---|---|---|']
     for r in value['rows']:
-        lines.append(f"| {r['label']} | {r['done']:,} / {r['listed']:,} | {r['pending']:,} | {r['failed']:,} | {r.get('withdrawn', 0):,} | "
+        lines.append(f"| {r['label']} | {r['done']:,} / {r['listed']:,} | {r['pending']:,} | {r['failed']:,} | "
                      f"{ago(r.get('source_delay'))} | "
                      f"{ago(now-r['source_checked']) + ' 전' if r.get('source_checked') is not None else '-'} | "
                      f"{ago(now-r['newest_observed']) + ' 전' if r['newest_observed'] is not None else '-'} | {r['recent_downloads']:,} | "
