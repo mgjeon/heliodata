@@ -30,3 +30,14 @@ def listing(hour):
 
 
 
+
+
+def test_retained_minutes_checks_a_held_receipt_once(tmp_path, monkeypatch):
+    receipt = tmp_path / 'matched' / '171' / 'AIA20261209_101200_0171.fits.json'
+    receipt.parent.mkdir(parents=True)
+    receipt.write_text('{}')
+    receipt.with_suffix('').write_bytes(b'x')
+    assert policy.retained_minutes(tmp_path)['171']
+    receipt.with_suffix('').unlink()
+    monkeypatch.setattr('heliodata.nrt_cutover.held', lambda *a, **k: (_ for _ in ()).throw(AssertionError('checked again')))
+    assert policy.retained_minutes(tmp_path)['171']

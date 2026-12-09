@@ -114,3 +114,10 @@ def test_aisfm_hmi_rows_list_every_segment_and_phasemaps_their_own_record(monkey
     row = ("HMI-phasemaps", items[0]["name"], items[0]["observed"], items[0]["target"], json.dumps(items[0]["source"]))
     assert list(sci_fetch.jsoc_groups([row])) == [("hmi.phasemaps_extended", "phases", "", "hmi.phasemaps_extended[:#043]")]
     assert not on_demand._open("hmi-phasemaps:aisfm-next", datetime.now(UTC))
+
+
+def test_f_nrt_files_are_classified_like_the_archive_root():
+    relative = "f-nrt/nrt/sdo/aia/synoptic/171/jsoc/2026/12/09/AIA20261209_101200_0171.fits"
+    row = raw_catalog.describe(None, relative, 30000, 1.0)
+    plain = raw_catalog.describe(None, relative[len("f-nrt/"):], 30000, 1.0)
+    assert row[0] == relative and row[1:-1] == plain[1:-1] and row[3] == "nrt"

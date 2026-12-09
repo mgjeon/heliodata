@@ -235,3 +235,17 @@ def test_an_original_rawarchive_moved_is_held(roots):
     log.parent.mkdir(parents=True)
     log.write_text(json.dumps({'source': str(old), 'target': str(new), 'outcome': 'renamed', 'dry_run': False}) + '\n', encoding='utf-8')
     assert nrt_cutover.held(old) and not nrt_cutover.held(nrt / 'elsewhere.fits')
+
+
+def test_new_nrt_originals_go_under_f_nrt_and_held_ones_stay_on_d(tmp_path, monkeypatch):
+    archive = tmp_path / 'raw'
+    monkeypatch.setattr(raw_moves, 'ARCHIVE', archive)
+    relative = 'nrt/sdo/aia/synoptic/171/jsoc/2026/12/09/AIA20261209_101200_0171.fits'
+    on_d = archive.joinpath(*relative.split('/'))
+    assert nrt_cutover.place(relative) == on_d  # no f-nrt junction: everything stays on D:
+    (archive / nrt_cutover.F_NRT).mkdir(parents=True)
+    assert nrt_cutover.place(relative) == archive / nrt_cutover.F_NRT / Path(*relative.split('/'))
+    on_d.parent.mkdir(parents=True)
+    on_d.write_bytes(b'held')
+    assert nrt_cutover.place(relative) == on_d
+    assert nrt_cutover.place('sci/sdo/x.fits') == archive / 'sci/sdo/x.fits'

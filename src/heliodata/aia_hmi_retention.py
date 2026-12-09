@@ -137,15 +137,25 @@ def slots(start, end, interval=SLOT_SECONDS):
     return [datetime.fromtimestamp(t, timezone.utc) for t in range(int(first), int(end.timestamp())+1, interval)]
 
 
+_RETAINED: dict[Path, set[str]] = {}
+
+
 def retained_minutes(root):
-    """UTC nominal minutes already preserved per channel, from filenames."""
+    """UTC nominal minutes already preserved per channel, from filenames.
+
+    A receipt found held once is remembered for the life of the process (an original is never removed while its collector runs),
+    so each cycle checks only receipts not yet confirmed instead of stat-ing every original again: some 25,000 per cycle stalled
+    the AIA collector for hours while another job read D: (2026-12-09)."""
     from .nrt_cutover import aia, held
     found = {c: set() for c in CHANNELS}
+    confirmed = _RETAINED.setdefault(Path(root), set())
     # An original may also be where rawarchive moved it or at its raw-archive path.
     for channel in CHANNELS:
         for receipt in (root/'matched'/channel).glob('*.fits.json'):
             match = NAME.fullmatch(receipt.name[:-5])
-            if match and (receipt.with_suffix('').exists() or held(receipt.with_suffix(''), canonical=aia(receipt.name[:-5]))):
+            if match and (receipt.name in confirmed or receipt.with_suffix('').exists()
+                          or held(receipt.with_suffix(''), canonical=aia(receipt.name[:-5]))):
+                confirmed.add(receipt.name)
                 nominal = datetime.strptime(match[1]+match[2], '%Y%m%d%H%M%S').replace(tzinfo=timezone.utc)
                 found[channel].add(int(nominal.timestamp()//60))
     return found

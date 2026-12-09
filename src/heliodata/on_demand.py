@@ -3,7 +3,8 @@
 Each product is listed from its provider into ``<raw>/manifests/on-demand/on-demand.sqlite3`` (the heliodata.sci_archive
 schema) and fetched by heliodata.sci_fetch.run, which gives every source its own lane, the JSOC guard, a byte rate and the raw
 catalogue registration. Targets are the canonical rawarchive layout under ``f-raw/`` (the junction ``<raw>/f-raw`` to
-``F:/raw``; user decision 2026-12-08: D:, E: and F: hold data, D: is nearly full), so the raw catalogue lists them like any
+``E:/raw``; user decisions 2026-12-08: D:, E: and F: hold data, D: is nearly full, and 2026-12-09: F: holds only NRT, requested
+data go to E:), so the raw catalogue lists them like any
 other original. A listed file the catalogue already holds under its own name (on D:, E: or F:) is marked held and never
 fetched again. File names stay the provider's.
 
@@ -333,7 +334,7 @@ def mark_held(path: Path, catalogue_path: Path | None = None) -> int:
     return changed
 
 
-def ensure_f_raw(root: Path, target: Path = Path("F:/raw")) -> Path:
+def ensure_f_raw(root: Path, target: Path = Path("E:/raw")) -> Path:
     """The junction <root>/f-raw to `target` (made once; an existing f-raw is left as it is)."""
     import subprocess
 
