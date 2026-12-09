@@ -52,7 +52,7 @@ TOPS = ("sci", "nrt", "map", "series", "archive", "index", "e-sdo", "f-raw", "su
 # f-raw: a junction to F:/raw, the same layout as the archive root for originals kept on F: (D: is nearly full; user decision
 # 2026-12-08: D:, E: and F: hold data). Its files are classified by the path below f-raw/ and keep the f-raw/ path.
 F_RAW = "f-raw/"
-OBSERVATION = (".fits", ".fts", ".fits.gz", ".fts.gz", ".fit", ".fz", ".cdf")
+OBSERVATION = (".fits", ".fts", ".fits.gz", ".fts.gz", ".fit", ".fz", ".cdf", ".nc")
 UNFINISHED = (".part", ".tmp", ".incomplete")
 TINY_BYTES = 20_000  # smaller than any image this archive keeps (a FITS header alone, or a stub)
 SCHEMA = """

@@ -506,3 +506,10 @@ def test_psp_cdf_zenodo_archive_and_silso_index_are_catalogued():
     assert silso[2] == "series" and silso[7] == "silso"
     enlil = catalog.describe(None, "f-raw/series/noaa-nodd/wsa-enlil/wsa_enlil.20260119_57874/tim.0001.nc", 9, 1.0)
     assert enlil[0].startswith("f-raw/") and enlil[2] == "series" and enlil[7] == "noaa-nodd" and enlil[6] == "wsa-enlil"
+
+
+def test_goes_netcdf_is_an_observation():
+    import heliodata.raw_catalog as catalog
+
+    row = catalog.describe(None, "sci/goes16/xrs/L2/avg1m/ncei/2024/05/08/dn_xrsf-l2-avg1m_g16_d20240508_v2-2-2.nc", 9, 1.0)
+    assert row[2] == "observation" and row[5] == "XRS" and row[11] == "2024-05-08"
