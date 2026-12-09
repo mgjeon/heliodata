@@ -47,12 +47,12 @@ def _root(root=None) -> Path:
     from . import raw_moves
 
     return Path(root) if root is not None else Path(raw_moves.ARCHIVE)
-TOPS = ("sci", "nrt", "map", "series", "e-sdo", "f-raw", "superseded")
+TOPS = ("sci", "nrt", "map", "series", "archive", "index", "e-sdo", "f-raw", "superseded")
 # e-sdo: a junction to E:/sdo, the AIA and HMI science set AISFM Next fetched (12 h steps, 2010-2025), kept in place.
 # f-raw: a junction to F:/raw, the same layout as the archive root for originals kept on F: (D: is nearly full; user decision
 # 2026-12-08: D:, E: and F: hold data). Its files are classified by the path below f-raw/ and keep the f-raw/ path.
 F_RAW = "f-raw/"
-OBSERVATION = (".fits", ".fts", ".fits.gz", ".fts.gz", ".fit", ".fz")
+OBSERVATION = (".fits", ".fts", ".fits.gz", ".fts.gz", ".fit", ".fz", ".cdf")
 UNFINISHED = (".part", ".tmp", ".incomplete")
 TINY_BYTES = 20_000  # smaller than any image this archive keeps (a FITS header alone, or a stub)
 SCHEMA = """
@@ -127,7 +127,9 @@ def describe(root: Path, relative: str, size: int, mtime: float) -> tuple | None
     name = relative.rsplit("/", 1)[-1]
     lowered = name.lower()
     unfinished = any(tag in lowered for tag in UNFINISHED)
-    if relative.startswith(("series/", "superseded/series/")):
+    # archive/<provider>/<record>/ (provider bundles such as Zenodo records) and index/<provider>/ (catalogue tables such as
+    # SILSO) are non-image products like series/ (MERONA request 2026-12-09).
+    if relative.startswith(("series/", "superseded/series/", "archive/", "index/")):
         return _describe_series(relative, name, unfinished, size, mtime)
     if relative.startswith("e-sdo/"):
         return _describe_e_sdo(relative, name, unfinished, size, mtime)

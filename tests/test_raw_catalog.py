@@ -493,3 +493,16 @@ def test_watch_rechecks_gate_after_aggregation_before_publication(tmp_path, monk
     assert "overview publication interrupted by disk gate" in capsys.readouterr().out
 
 
+
+
+def test_psp_cdf_zenodo_archive_and_silso_index_are_catalogued():
+    import heliodata.raw_catalog as catalog
+
+    psp = catalog.describe(None, "sci/psp/fields/L2/mag-rtn/spdf/2018/10/02/psp_fld_l2_mag_rtn_2018100200_v02.cdf", 9, 1.0)
+    assert psp[2] == "observation" and psp[4] == "Parker Solar Probe" and psp[5] == "FIELDS" and psp[11] == "2018-10-02"
+    zenodo = catalog.describe(None, "archive/zenodo/11205509/flow_files_conflow_1cr_340cut.tar.gz", 9, 1.0)
+    assert zenodo[2] == "series" and zenodo[7] == "zenodo" and zenodo[6] == "11205509" and zenodo[9] == "current"
+    silso = catalog.describe(None, "index/silso/SN_m_tot_V2.0.csv", 9, 1.0)
+    assert silso[2] == "series" and silso[7] == "silso"
+    enlil = catalog.describe(None, "f-raw/series/noaa-nodd/wsa-enlil/wsa_enlil.20260119_57874/tim.0001.nc", 9, 1.0)
+    assert enlil[0].startswith("f-raw/") and enlil[2] == "series" and enlil[7] == "noaa-nodd" and enlil[6] == "wsa-enlil"

@@ -30,7 +30,7 @@ from .raw_catalog import TINY_BYTES
 
 FIRST_DAY = date(2022, 1, 1)  # the overview spans 2022-01-01 00:00 UTC to now (user decision 2026-11-23)
 OUTPUT = Path("manifests/inventory/raw-overview.json")  # below the archive root
-SPACECRAFT = {"sdo": "SDO", "so": "Solar Orbiter", "sta": "STEREO-A"}
+SPACECRAFT = {"sdo": "SDO", "so": "Solar Orbiter", "sta": "STEREO-A", "psp": "Parker Solar Probe"}
 MAP_SOURCE = {"hmi": ("SDO", "HMI map"), "gong": ("GONG", "GONG map"), "adapt": ("ADAPT", "ADAPT map")}
 DAY = re.compile(r"^\d{4}$")
 CARRINGTON_EPOCH = date(1853, 11, 9)  # start of CR 1; rotations last 27.2753 days on average
