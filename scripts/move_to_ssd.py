@@ -55,6 +55,12 @@ def walk(root: Path):
                 yield Path(entry.path).relative_to(root).as_posix(), stat.st_size, stat.st_mtime_ns
 
 
+def wait_outside_hour_turn() -> None:
+    """No copy runs from :58 to :10, when the hourly NRT status report reads D: (it timed out at 09:00 UTC 2026-12-09)."""
+    while time.localtime().tm_min >= 58 or time.localtime().tm_min < 10:
+        time.sleep(20)
+
+
 def same(target: Path, size: int, mtime_ns: int) -> bool:
     try:
         stat = target.stat()
@@ -78,6 +84,8 @@ def mirror(top: str, final: bool, rate: float, log: Path, copy_one, totals: dict
             if same(target, size, mtime_ns):
                 state["skipped"] += 1
             else:
+                if not final:
+                    wait_outside_hour_turn()
                 try:
                     if target.exists():
                         target.unlink()  # an older copy of ours; the source changed since
