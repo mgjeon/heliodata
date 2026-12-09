@@ -233,7 +233,9 @@ HORIZONS_TARGETS = {"earth": ("399", date(2010, 1, 1)), "psp": ("-96", date(2018
                     "stereo-a": ("-234", date(2010, 1, 1)), "solo": ("-144", date(2020, 2, 11)),
                     "ace": ("-92", date(2010, 1, 1)),
                     # AISFM Next request 2026-12-09: SOHO, and STEREO-B until contact was lost (2014-10-01)
-                    "soho": ("-21", date(2010, 1, 1)), "stereo-b": ("-235", date(2010, 1, 1), date(2014, 10, 2))}
+                    "soho": ("-21", date(2010, 1, 1)), "stereo-b": ("-235", date(2010, 1, 1), date(2014, 10, 2)),
+                    # AISFM Next request, user approval 2026-12-09: SDO 2010-05-01 .. 2026-12-08 only
+                    "sdo": ("-136395", date(2010, 5, 1), date(2026, 12, 9))}
 
 
 def horizons(start: date, stop: date) -> Iterator[Item]:

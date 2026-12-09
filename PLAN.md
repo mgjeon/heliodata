@@ -4,10 +4,10 @@
 
 목표: 다른 프로젝트가 요청하고 사용자가 HELIODATA에서 승인한 자료가 모두 카탈로그에 있고 요청한 세션에 경로를 알렸다. D:와 E:에 같은 SDO 관측이 두 벌 있지 않다. NRT 수집은 끊김 없이 돈다.
 
-1. 드라이브 역할 정하기와 D: 정리 (2/6)
+1. 드라이브 역할 정하기와 D: 정리 (3/6)
    - [x] `archive`·`index`·`legacy`는 남기고 빈 `superseded` 삭제
    - [x] `manifests` 정리 후보 확인: `phomap/sci`·`phomap/nrt/sta`는 상태 보고가 읽어 남김
-   - [ ] ▶ `sidc-eui/metadata.zip` 삭제 — 주 세션 e8d25740, 17:25→17:30
+   - [x] `sidc-eui/metadata.zip` 삭제
    - [ ] D:의 `nrt/`·`map/`·`manifests`를 F:(SSD)로 옮기는 실행 계획(경로는 junction 유지)
    - [ ] 승인된 이동 실행과 전후 파일 수·용량·SHA 대조
    - [ ] D:·E: SDO 겹침 정리(이동 계획과 함께)
@@ -33,8 +33,8 @@
    - [ ] SBCross Zenodo 22078280 목록 (승인 필요: Zenodo에서 받기 또는 MERONA 사본 대조 등재)
    - [ ] SBCross 실시간 판 연결 시험과 받기 (승인 필요)
    - [ ] 카탈로그 확인, MERONA에 경로 알림
-5. AISFM Next 남은 자료 (0/4)
-   - [ ] JPL Horizons SDO 2010-05-01~2026-12-08 시간별 벡터 연 1파일, 카탈로그 경로 알림
+5. AISFM Next 남은 자료 (1/4)
+   - [x] JPL Horizons SDO 2010-05-01~2026-12-08 시간별 벡터 연 1파일, 카탈로그 경로 알림
    - [ ] PHI L2 bmag·binc·bazi·bamb·icnt 2022~ (기다림: AISFM Next 범위)
    - [ ] PHI LL02 icnt (기다림: AISFM Next 범위)
    - [ ] EIT·STEREO-B EUVI·LASCO 한 장면, 수집기 만들기 (기다림: AISFM Next 범위)
