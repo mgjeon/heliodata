@@ -10,7 +10,7 @@
 - PHOMAP은 카탈로그를 읽기 전용으로 조회해 `D:/raw`를 읽기만 한다. HTML 현황 페이지, PHOMAP Site, MERONA EUV 뷰어는 없다.
 - `aa8ffbaa`, `PHOMAP NRT` 워크스페이스, 예약 `6c44c104`는 정리됐다.
 
-## 할 일 (43/52)
+## 할 일 (45/52)
 
 - [x] **1. 수집 코드 이식** (3/3)
   - [x] GitHub heliodata를 origin으로, 옛 코드는 `reference/heliodata-v0`로 (`f30e8e3`)
@@ -46,25 +46,25 @@
   - [x] AISFM Anti-Hale: 다운로드 코드 전부 삭제, provider 호출 0건, 오프라인 전체 재현이 기존 결과와 바이트 일치 (Antigravity `69eec0b5`, Anti-Hale `851e463`·`4b4b4c6`, 12-09 03:25, 남은 parfive·JSOC 보조 함수까지 제거)
   - [ ] 받은 목록 중 카탈로그에 없는 자료를 HELIODATA 수집기에 넣기
 
-- [ ] **7. AISFM Next가 쓰던 자료를 HELIODATA로** (6/10, 새 자료는 F:에 저장, F: 여유 1,826 GB)
+- [ ] **7. AISFM Next가 쓰던 자료를 HELIODATA로** (7/10, 새 자료는 F:에 저장, F: 여유 1,826 GB)
   - [x] 이미 받은 `E:/sdo`(AIA·HMI 2010~2025, 하루 2회)와 `E:/sdo_pointing`을 그 자리에서 등록 (junction `D:/raw/e-sdo`, `D:/raw/series/jsoc/aia-master-pointing`과 분류 규칙 `1439965`, 카탈로그에 e-sdo 103,444개·series 17,455개 확인 12-09 01:40)
   - [x] 공통 수집기 `heliodata.on_demand`(목록 → `sci_fetch`로 받기, 카탈로그에 이미 있는 이름은 건너뜀)와 `D:/raw/f-raw` → `F:/raw` junction, 카탈로그가 f-raw를 같은 규칙으로 분류 (`a351339`, 명세는 AISFM Next 회신 12-09)
   - [x] MDI `mdi.fd_M_96m_lev182`: 중지 전에 받은 160건(237 MB, 2010-04-30~05-11, F:/raw)만 남기고 더 받지 않음(사용자 결정 12-09, 이어받기 금지)
   - [ ] PHI L2 bmag·binc·bazi·bamb·icnt 2022~ (코드 있음, SOAR가 이 PC에서 연결 리셋이라 목록 못 만듦)
   - [ ] PHI LL02 icnt: SOAR(코드 있음, SOAR 기다림), MPS `PHI_LL`(아직 없음)
   - [ ] EIT L1 171·195·304(VSO), STEREO-B EUVI 195(SSC), LASCO C2·C3 2012-03-08 한 장면
-  - [ ] JPL Horizons 관측자 위치 조회
+  - [x] JPL Horizons 관측자 위치: SOHO 2010~2026-12-08, STEREO-B 2010~2014-10-01 추가(`bcbbc57`), AISFM Next에 경로 알림 (12-09)
   - [x] AISFM Next가 직접 받았던 G:/aisfm-next/download FITS 97개를 F:/raw에 provider 이름으로 등록(95개 복사, EUI 2개는 이미 보유), G:·F:·카탈로그 SHA 전수 일치. 목록 `D:/raw/manifests/imports/aisfm-next-20261209/placed.tsv`, AISFM Next에 알림 (12-09 13:0x). G: 사본 삭제는 AISFM Next가 함
   - [x] 카탈로그 묶음(`sets`) 기능과 조회 방법을 AISFM Next에 알림 (`db2634c`)
   - [x] AISFM 4.1 fold별 원본 목록(`H:/aisfm-next/sets-20261209/out`, f1·f2·f3 × train·val·test)을 `aisfm-4.1-f<n>-<쓰임>` 묶음 9개(304,370개)와 `aisfm-next-preprocess-sdo-inputs`(101,260개)로 등록, 모두 카탈로그 경로와 연결 (12-09 01:40). 서로 다른 원본 101,260개 중 무작위 300개(3.36 GB) SHA-256이 TSV와 모두 일치 (02:0x). TSV는 `G:/aisfm-next/provenance/heliodata-sets-20261209/`로 옮겨짐(확인)
 
-- [ ] **8. MERONA가 쓰던 자료를 HELIODATA로** (3/6)
+- [ ] **8. MERONA가 쓰던 자료를 HELIODATA로** (4/6)
   - [x] 작은 자료 수집기 `heliodata.series`(`bfa5a88`, `df53d0e`, `a10ed1a`): Kp, Dst 324개월, SWPC 실시간, Horizons, TS05 입력, OMNI 사건 달 받음(415개, 198 MB). 정기 갱신은 없앰: NRT 밖 자료는 필요할 때 받음
   - [ ] Gaia DR3 별 목록(MERONA가 필요할 때 일식 날짜별). DONKI CMEAnalysis는 2010-01~2026-12 월별 204개(레코드 10,548개, 7.8 MB) 받음 (`4c4559b`, 개인 키 `NASA_API_KEY`, 12-09 10:32)
   - [ ] 큰 자료(저장 위치 결정 기다림): 현장 관측 CDF(PSP, STEREO-A, ACE, SolO), GONG mrbqs·mrmqs, STEREO COR1·COR2(COR1 pB 편광 3장 묶음 2007~현재 포함, 우선 2017-08-20~09-11과 2024-07 전후)와 LASCO C2·C3, WSA-ENLIL(NODD·NCEI), CCMC iSWA WSA, 일식 영상
   - [ ] MERONA에 받는 방법 알리기
   - [x] D:의 PSP CDF 319개·zenodo 2개·silso 3개 카탈로그 등재(`.cdf`·`.nc`·`archive/`·`index/` 인식, `3560e5e`·`d697bfc`), G: 관측 원자료 192개 중 provider 원본 142개를 F:/raw에 등록(130개 복사, 12개 기존 연결, SHA 전수 일치, MERONA 산출물·이름 불명 45개 제외). 목록 `D:/raw/manifests/imports/merona-20261209/placed_obs.tsv`, MERONA에 알림 (12-09 13:4x)
-  - [ ] NODD WSA-ENLIL MRID 57874(S3 353개 38.7 GB)를 `F:/raw/series/noaa-nodd/wsa-enlil/`로 미러링: ETag 일치 175개는 G:에서 복사, 178개는 S3에서 (12-09 13:4x 시작, `H:/heliodata/merona-import/nodd_mirror.py`, 끝나면 SHA·수 확인 뒤 MERONA에 알림)
+  - [x] NODD WSA-ENLIL MRID 57874(S3 353개 38.68 GB)를 `F:/raw/series/noaa-nodd/wsa-enlil/`에 미러링: ETag 일치 175개는 G:에서 복사(SHA 대조), 178개는 S3에서, 353개 모두 S3 크기 일치·카탈로그 kind=series 등록. 기록 `D:/raw/manifests/imports/merona-20261209/nodd_mirror.tsv` (12-09 14시대)
   - [ ] MERONA 체인 비교 자료(사용자 승인 12-09, 약 20 GB, 목록 `C:/codes/merona/resources/notes/GLOBAL_CHAIN_COMPARISON_SURVEY.md` 6절): GONG mrzqs 2019-08-18~10-31 1시간, ADAPT GONG 2020 하루 12:00, iSWA WSA R21.5 VEL·OUT, NCEI SWPC WSA-ENLIL bkg tar 2019-09~10·2021-09·2024-07, OMNI2 1h·COHO1HR·ICME 목록·iSWA cone timeline·Reading 저장소 data/. 받기 전 목록 크기가 추정의 1.5배를 넘으면 MERONA에 먼저 알림
 
 - [x] **9. 드라이브 역할 정리: D·E·F는 데이터, G는 프로젝트 산출물, H는 임시 산출물** (4/4)
