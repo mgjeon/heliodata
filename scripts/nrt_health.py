@@ -83,16 +83,27 @@ def inspect_health(root, now, mode='nrt', model=None):
             problems.append(f"{row['label']}: newest observation " + ('missing' if age is None else f'{age:.1f} h old'))
         lines.append(f"{row['label']:<28} {row['count'] or 0:>6}  last {'-' if age is None else f'{age:5.1f} h'}  "
                      f"{'live' if row['active'] else 'DOWN'}  {row['state']}")
-    for service in ('phi', 'eui', 'euvi', 'hmi', 'aia', 'hmimap', 'gong', 'adapt'):
+    for task, service in zip(TASKS, ('phi', 'eui', 'euvi', 'hmi', 'aia', 'hmimap', 'gong', 'adapt'), strict=True):
         log = root / 'manifests/operations/services/solar-raw' / service / 'supervisor.log'
         try:
-            recent = [line for line in log.read_text(encoding='utf-8', errors='replace').splitlines()[-50:]
-                      if ('exit_code' in line or 'supervisor_error' in line)
-                      and now - datetime.fromisoformat(line.split()[0][:26] + line.split()[0][-6:]).timestamp() < 6 * 3600]
+            failures = [(datetime.fromisoformat(line.split()[0]).timestamp(), line)
+                        for line in log.read_text(encoding='utf-8', errors='replace').splitlines()[-50:]
+                        if 'exit_code' in line or 'supervisor_error' in line]
         except OSError:
-            recent = []
+            failures = []
+        recent = [(when, line) for when, line in failures if 0 <= now - when < 6 * 3600]
         if len(recent) >= 3:
-            problems.append(f'{service}: {len(recent)} recent worker exits ({recent[-1][-80:]})')
+            last_exit, last_line = recent[-1]
+            message = f'{service}: {len(recent)} recent worker exits ({last_line[-80:]})'
+            priority = 'sta' if service == 'euvi' else service
+            recovered = tasks[task] == 'Running' and any(
+                row['priority'] == priority and row['active'] and (row['last'] or 0) > last_exit
+                for row in model['rows']
+            )
+            if recovered:
+                lines.append(f'{message}; collection resumed after last exit')
+            else:
+                problems.append(message)
     return lines, problems
 
 
