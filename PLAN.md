@@ -10,7 +10,7 @@
 - PHOMAP은 카탈로그를 읽기 전용으로 조회해 `D:/raw`를 읽기만 한다. HTML 현황 페이지, PHOMAP Site, MERONA EUV 뷰어는 없다.
 - `aa8ffbaa`, `PHOMAP NRT` 워크스페이스, 예약 `6c44c104`는 정리됐다.
 
-## 할 일 (35/48)
+## 할 일 (37/49)
 
 - [x] **1. 수집 코드 이식** (3/3)
   - [x] GitHub heliodata를 origin으로, 옛 코드는 `reference/heliodata-v0`로 (`f30e8e3`)
@@ -69,13 +69,14 @@
   - [x] PHOMAP: `F:/phomap`을 G:로 SHA-256 전수 대조 뒤 사용자가 삭제 (PHOMAP 알림 12-09)
   - [x] D·E·F에 HELIODATA 밖 폴더가 남지 않았는지 확인 (D: `raw`, E: `sdo`·`sdo_pointing`, F: 비어 있음, 12-09)
 
-- [ ] **10. D: 정리** (0/4)
-  - [ ] 카탈로그 밖 폴더(`D:/raw/archive`, `index`, `legacy`)와 `superseded`, 휴지통의 내용·용량 조사
-  - [ ] 중복 찾기: 같은 원본이 두 곳에 있는 경우(예: `D:/raw/sci`·`map`과 `E:/sdo`의 SDO·HMI synoptic)
-  - [ ] 지울 목록과 근거를 만들어 승인받기
-  - [ ] 승인된 것만 지우고 전후 파일 수·용량 대조, D: 여유 확인
+- [ ] **10. D: 정리** (2/5, 조사 산출물 `H:/heliodata/d-cleanup-20261209/`)
+  - [x] 카탈로그 밖 폴더 조사: `legacy` 160.4 GB(PHOMAP·solres·heliodb·MERONA 캐시와 contact EUI), `archive/zenodo` 10.9 GB, `index`(silso, 빈 옛 카탈로그), 휴지통 129 B (12-09)
+  - [x] 승인된 legacy·index 9,312개(100.69 GB) 삭제, contact EUI V00 19,408개(59.73 GB)만 남음(전후 파일 수·용량 대조). D: 여유 360 → 455 GB(11.4%) (12-09, `delete_log.tsv`)
+  - [ ] superseded 67.4 GB 처리(사용자 결정 기다림): 같은 이름 재발행(EUI·HMI NRT, 헤더만 다름)과 PHI 이전 처리판
+  - [ ] D:·E: SDO 겹침 66.5 GB(데이터 같고 헤더 서식만 다름): 카탈로그 분류를 맞춘 뒤 D: 사본 정리
+  - [ ] `archive/zenodo`·`index/silso`·`sci/psp`(.cdf) 카탈로그 등재(MERONA 요청)
 
-## 사용자 승인이 필요한 것 (10/12)
+## 사용자 승인이 필요한 것 (11/12)
 
 - [x] 수집 전환 시작: 승인되어 3번 진행 (12-08)
 - [x] 전환 직후 정리, PHOMAP Site·MERONA EUV 뷰어 종료: 승인되어 4번 진행 (12-08)
@@ -84,7 +85,7 @@
 - [x] server75·sswm: 원격 서버 관리용이라 수집 대상 아님. 로컬 예약 작업 `FDL Solar Wind Tailnet Proxy`는 삭제 (12-08)
 - [x] `E:/sdo`·`E:/sdo_pointing`: 옮기지 않고 그 자리에서 등록 (12-08)
 - [x] 저장 드라이브: D·E·F를 데이터 전용으로, 큰 자료는 E:/F:에 (12-08). F:의 프로젝트 폴더는 G:로, 50 MB/s보다 빠르게 옮겨도 됨
-- [ ] D: 정리 목록(10번): 승인하면 목록의 항목만 지운다
+- [x] D: 정리 목록(10번): legacy A·B·C1 삭제, contact EUI(C2)는 보존 (12-09)
 - [ ] AISFM Next 자료(7번) 받기: 명세는 수집기 요구였고 다운로드 승인이 아님(AISFM Next 12-09). 무엇을 얼마나 받을지 승인하면 그만큼 받는다
 - [x] 새 수집기 순서: AISFM Next 자료(7번, F:에 저장)부터 (12-09)
 - [x] provider가 내린 NRT 파일(`withdrawn`, EUI 393·JSOC 580): 다시 받을 수 없으므로 목록 분모와 보고에서 뺀다 (12-09)
