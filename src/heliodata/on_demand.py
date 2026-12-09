@@ -175,11 +175,12 @@ def _jsoc_on_f(key: str, series: str, row: dict, segment: str, scope: str, **sou
 
 
 def list_hmi_moment(key: str, scope: str) -> tuple[list[dict], str]:
-    """Every FITS segment of every record of the series at HMI_MOMENT."""
+    """Every segment of every record of the series at HMI_MOMENT. A linked segment (hmi.B_720s: 23 of 27 are "link via MDATA") is
+    listed by JSOC with the SUMS file of the record it links to, and stored, as old SOLRES did, under the record's own DRMS_ID."""
     from . import jsoc
 
     series = HMI_MOMENT_SERIES[key]
-    segments = [s["name"] for s in jsoc.series_struct(series)["segments"] if s.get("protocol") == "fits"]
+    segments = [s["name"] for s in jsoc.series_struct(series)["segments"]]
     rows = sci_archive._rows(f"{series}[{HMI_MOMENT}]", "T_REC,T_OBS,*recnum*")
     items = [_jsoc_on_f(key, series, row, segment, scope) for row in rows for segment in segments]
     return items, f"{len(rows)} records, {len(items)} segments"
