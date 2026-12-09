@@ -30,7 +30,7 @@ def fetch_listed(series: str, record: dict, segment: str, primary_keys: str, rec
 
     def validate(candidate):
         with fits.open(candidate, memmap=False) as hdus:
-            header = next(h.header for h in hdus if h.header.get("NAXIS", 0) == 2)
+            header = next(h.header for h in hdus if h.header.get("NAXIS", 0) >= 2)  # phasemaps phases: a cube
         if not str(header.get("DRMS_ID", "")).startswith(f"{series}:{recnum}:"):
             raise ValueError("Downloaded JSOC record differs from its listing")
 
