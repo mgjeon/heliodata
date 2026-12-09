@@ -8,10 +8,10 @@
 - D:와 E:에 같은 SDO 관측이 두 벌 있지 않다.
 - NRT 수집(예약 작업 `HELIODATA NRT 1~8`, `Raw Catalog`, `NRT status report`, 상주 에이전트 `4e4c467e`)은 끊김 없이 돈다.
 
-## 할 일 (0/14)
+## 할 일 (1/14)
 
-- [ ] **1. 새 주 세션으로 인계** (0/1)
-  - [ ] 15:21 이후 Claude 개인 계정 `claude-opus-5-5` medium으로 새 HELIODATA 주 세션을 열고 2·3번을 넘긴다(사용자 승인 12-09). MERONA `318514c4`·AISFM Next `344f08e9`·상주 에이전트 `4e4c467e`에 새 주소 알림
+- [x] **1. 새 주 세션으로 인계** (1/1)
+  - [x] 15:21 이후 Claude 개인 계정 `claude-opus-5-5` medium으로 새 HELIODATA 주 세션을 열고 2·3번을 넘긴다(사용자 승인 12-09). MERONA `318514c4`·AISFM Next `344f08e9`·상주 에이전트 `4e4c467e`에 새 주소 알림 (새 주 세션 `e8d25740`, 15:22 알림 완료)
 - [ ] **2. MERONA 체인 비교 자료** (0/7, 사용자 승인 12-09, 약 20 GB, F:에 저장, 목록 `C:/codes/merona/resources/notes/GLOBAL_CHAIN_COMPARISON_SURVEY.md` 6절)
   - [ ] 출처별 목록 개수·용량 재기. 추정의 1.5배를 넘으면 받기 전에 MERONA에 알림
   - [ ] GONG `mrzqs` 2019-08-18~10-31, 1시간 간격(약 1,800개, 0.45 GB)
