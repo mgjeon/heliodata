@@ -47,8 +47,11 @@ def _root(root=None) -> Path:
     from . import raw_moves
 
     return Path(root) if root is not None else Path(raw_moves.ARCHIVE)
-TOPS = ("sci", "nrt", "map", "series", "e-sdo", "superseded")
+TOPS = ("sci", "nrt", "map", "series", "e-sdo", "f-raw", "superseded")
 # e-sdo: a junction to E:/sdo, the AIA and HMI science set AISFM Next fetched (12 h steps, 2010-2025), kept in place.
+# f-raw: a junction to F:/raw, the same layout as the archive root for originals kept on F: (D: is nearly full; user decision
+# 2026-12-08: D:, E: and F: hold data). Its files are classified by the path below f-raw/ and keep the f-raw/ path.
+F_RAW = "f-raw/"
 OBSERVATION = (".fits", ".fts", ".fits.gz", ".fts.gz", ".fit", ".fz")
 UNFINISHED = (".part", ".tmp", ".incomplete")
 TINY_BYTES = 20_000  # smaller than any image this archive keeps (a FITS header alone, or a stub)
@@ -128,6 +131,9 @@ def describe(root: Path, relative: str, size: int, mtime: float) -> tuple | None
         return _describe_series(relative, name, unfinished, size, mtime)
     if relative.startswith("e-sdo/"):
         return _describe_e_sdo(relative, name, unfinished, size, mtime)
+    if relative.startswith(F_RAW):
+        row = describe(root, relative[len(F_RAW):], size, mtime)
+        return row and (relative, *row[1:])
     if not unfinished and not lowered.endswith(OBSERVATION):
         return None
     row = classify(relative.split("/variants/")[0] + "/" + name if "/variants/" in relative else relative)
@@ -259,7 +265,10 @@ def register(paths, root: Path | None = None, db_path: Path | None = None, sourc
     root = _root(root)
     rows, gone = [], []
     for path in map(Path, paths):
-        relative = path.resolve().relative_to(root.resolve()).as_posix()
+        try:  # a path through a junction under root (f-raw, e-sdo) keeps it; resolve() would follow it off root
+            relative = Path(os.path.abspath(path)).relative_to(os.path.abspath(root)).as_posix()
+        except ValueError:
+            relative = path.resolve().relative_to(root.resolve()).as_posix()
         if path.is_file():
             stat = path.stat()
             row = describe(root, relative, stat.st_size, stat.st_mtime)

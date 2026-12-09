@@ -1,0 +1,294 @@
+"""On-demand collections: public originals a project asked HELIODATA for, listed once per request and fetched into F:.
+
+Each product is listed from its provider into ``<raw>/manifests/on-demand/on-demand.sqlite3`` (the heliodata.sci_archive
+schema) and fetched by heliodata.sci_fetch.run, which gives every source its own lane, the JSOC guard, a byte rate and the raw
+catalogue registration. Targets are the canonical rawarchive layout under ``f-raw/`` (the junction ``<raw>/f-raw`` to
+``F:/raw``; user decision 2026-12-08: D:, E: and F: hold data, D: is nearly full), so the raw catalogue lists them like any
+other original. A listed file the catalogue already holds under its own name (on D:, E: or F:) is marked held and never
+fetched again. File names stay the provider's.
+
+Products (AISFM Next request, 2026-12-09; PLAN 7):
+
+    PHI-bmag/-binc/-bazi/-bamb/-icnt   SOAR PHI-FDT L2, 2022 on. Of each observation, the latest version, plus every version
+                                       whose blos is held in a release folder (R3 and R4 process the same 2024 observations)
+    PHI-LL02-icnt-soar                 SOAR PHI-FDT LL02 icnt, every version
+    MDI                                JSOC mdi.fd_M_96m_lev182, every record of 2010-04-30 .. 2011-04-11 (QUALITY kept)
+
+    uv run --locked --no-sync python -m heliodata.on_demand list --only MDI
+    uv run --locked --no-sync python -m heliodata.on_demand fetch --keys MDI --rate-mb 5
+    uv run --locked --no-sync python -m heliodata.on_demand status
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import re
+import sqlite3
+import time
+from collections import defaultdict
+from contextlib import closing
+from datetime import UTC, datetime, timedelta
+from pathlib import Path, PurePosixPath
+
+from . import sci_archive
+
+F_RAW = "f-raw"
+PHI_PRODUCTS = ("bmag", "binc", "bazi", "bamb", "icnt")
+PHI_START = datetime(2022, 1, 1, tzinfo=UTC)
+MDI_SERIES, MDI_SEGMENT = "mdi.fd_M_96m_lev182", "data"
+MDI_SPAN = (datetime(2010, 4, 30, tzinfo=UTC), datetime(2011, 4, 12, tzinfo=UTC))  # the SDO overlap until MDI ended
+PHI_NAME = re.compile(r"^solo_(?P<level>L2|LL02)_phi-fdt-(?P<product>[a-z]+)_(?P<time>\d{8}T\d{6})_V(?P<version>\d+)")
+
+
+def database(root: Path | None = None) -> Path:
+    return (root or sci_archive.archive()) / "manifests" / "on-demand" / "on-demand.sqlite3"
+
+
+def months(start: datetime, stop: datetime) -> list[tuple[datetime, datetime]]:
+    return sci_archive.months(start, stop)
+
+
+def on_f(relative: PurePosixPath) -> str:
+    return str(PurePosixPath(F_RAW) / relative)
+
+
+def blos_releases(catalogue: sqlite3.Connection) -> dict[tuple[str, int], str]:
+    """(observation time, version) -> release folder of every held current PHI L2 blos file."""
+    out = {}
+    for (path,) in catalogue.execute("SELECT path FROM files WHERE status='current' AND name LIKE 'solo_L2_phi-fdt-blos_%'"):
+        parts = path.split("/")
+        if parts[0] == F_RAW:
+            parts = parts[1:]
+        match = PHI_NAME.match(parts[-1])
+        if match and len(parts) > 5:
+            out[(match["time"], int(match["version"]))] = parts[5]
+    return out
+
+
+def choose_phi(names: list[str], releases: dict[tuple[str, int], str]) -> list[tuple[str, str | None]]:
+    """(name, release) of the PHI L2 files to keep: per product and observation the latest version, and every version whose blos
+    is held in a release folder (in that folder). Others of the same observation are older revisions and are left out."""
+    latest: dict[tuple[str, str], int] = {}
+    for name in names:
+        match = PHI_NAME.match(name)
+        key = (match["product"], match["time"])
+        latest[key] = max(latest.get(key, 0), int(match["version"]))
+    out = []
+    for name in names:
+        match = PHI_NAME.match(name)
+        version, stamp = int(match["version"]), match["time"]
+        release = releases.get((stamp, version))
+        if release is not None and not re.fullmatch(r"R\d+", release):
+            release = None
+        if release is not None or version == latest[(match["product"], stamp)]:
+            out.append((name, release or sci_archive.phi_release(name)))
+    return out
+
+
+def list_phi(product: str, first: datetime, stop: datetime, scope: str, releases: dict) -> tuple[list[dict], str]:
+    """SOAR PHI-FDT L2 `product` files observed in [first, stop), chosen by choose_phi."""
+    from rawarchive.layout import phi
+
+    from .remote_products import soar_filename_url
+
+    where = (f"instrument='PHI' AND processing_level='L2' AND file_name LIKE 'solo_L2_phi-fdt-{product}_{first:%Y%m}%'")
+    expected = int(sci_archive._tap(f"SELECT count(*) AS n FROM v_public_files WHERE {where}")[0][0]["n"])
+    rows, _ = sci_archive._tap(f"SELECT file_name,file_size FROM v_public_files WHERE {where}")
+    if len(rows) != expected:
+        raise ValueError(f"SOAR truncated {product} {first:%Y-%m}: expected {expected}, got {len(rows)}")
+    sizes = {row["file_name"]: int(row["file_size"]) for row in rows}
+    items = []
+    for name, release in choose_phi(sorted(sizes), releases):
+        stamp = datetime.strptime(PHI_NAME.match(name)["time"], "%Y%m%dT%H%M%S").replace(tzinfo=UTC)
+        if first <= stamp < stop:
+            items.append({"key": f"PHI-{product}", "name": name, "observed": stamp.timestamp(), "bytes": sizes[name], "exact": 1,
+                          "target": on_f(phi(name, release)), "source": {"kind": "soar", "url": soar_filename_url(name)},
+                          "scope": scope})
+    return items, f"{len(items)} of {expected} kept"
+
+
+def list_ll02_icnt(first: datetime, stop: datetime, scope: str) -> tuple[list[dict], str]:
+    """SOAR PHI-FDT LL02 icnt files observed in [first, stop), every version (SOAR's own LL02 folder)."""
+    from rawarchive.layout import phi
+
+    from .remote_products import soar_filename_url
+
+    where = f"instrument='PHI' AND file_name LIKE 'solo_LL02_phi-fdt-icnt_{first:%Y%m}%'"
+    rows, _ = sci_archive._tap(f"SELECT file_name,file_size FROM v_ll_public_files WHERE {where}")
+    items = []
+    for row in rows:
+        name = row["file_name"]
+        stamp = datetime.strptime(PHI_NAME.match(name)["time"], "%Y%m%dT%H%M%S").replace(tzinfo=UTC)
+        if first <= stamp < stop:
+            items.append({"key": "PHI-LL02-icnt-soar", "name": name, "observed": stamp.timestamp(), "bytes": int(row["file_size"]),
+                          "exact": 1, "target": on_f(phi(name)),
+                          "source": {"kind": "soar", "url": soar_filename_url(name, level="LL02")}, "scope": scope})
+    return items, f"{len(items)} files"
+
+
+def list_mdi(first: datetime, stop: datetime, scope: str) -> tuple[list[dict], str]:
+    """Every mdi.fd_M_96m_lev182 record of [first, stop) (QUALITY is in the file header and not filtered)."""
+    from . import jsoc
+
+    rows = sci_archive._rows(f"{MDI_SERIES}[{first:%Y.%m.%d}_TAI-{stop - timedelta(seconds=1):%Y.%m.%d_%H:%M:%S}_TAI]",
+                             "T_REC,T_OBS,QUALITY,*recnum*")
+    items, missing = [], 0
+    for row in rows:
+        observed = jsoc._parse_jsoc_tai_utc(row.get("T_OBS", "")) or jsoc._parse_jsoc_tai_utc(row.get("T_REC", ""))
+        if observed is None:  # the listing already bounds T_REC; T_OBS may fall just outside [first, stop)
+            missing += 1
+            continue
+        items.append(sci_archive._jsoc_item("MDI", MDI_SERIES, row["*recnum*"], MDI_SEGMENT, row["T_REC"], observed, scope))
+    for item in items:
+        item["target"] = on_f(PurePosixPath(item["target"]))
+    return items, f"{len(items)} records" + (f", {missing} without a time" if missing else "")
+
+
+def scopes(only: set[str] | None = None, now: datetime | None = None) -> list[tuple[str, object]]:
+    """(scope, lister) of every listing; `only` keeps these product keys."""
+    now = now or datetime.now(UTC)
+    out = []
+    releases = {}
+
+    def phi_lister(product, first, last, scope):
+        return lambda: list_phi(product, first, last, scope, releases)
+
+    for first, last in months(PHI_START, now):
+        for product in PHI_PRODUCTS:
+            out.append((f"PHI-{product}", f"phi-{product}:{first:%Y-%m}", phi_lister(product, first, last, f"phi-{product}:{first:%Y-%m}")))
+        out.append(("PHI-LL02-icnt-soar", f"ll02-icnt:{first:%Y-%m}",
+                    lambda f=first, l=last, s=f"ll02-icnt:{first:%Y-%m}": list_ll02_icnt(f, l, s)))
+    for first, last in months(*MDI_SPAN):
+        out.append(("MDI", f"mdi:{first:%Y-%m}", lambda f=first, l=last, s=f"mdi:{first:%Y-%m}": list_mdi(f, l, s)))
+    selected = [(scope, lister) for key, scope, lister in out if only is None or key in only]
+    if any(scope.startswith("phi-") for scope, _ in selected):
+        releases.update(_catalogue_releases())
+    return selected
+
+
+def _catalogue_releases() -> dict:
+    from . import raw_catalog
+
+    with closing(sqlite3.connect(raw_catalog.database(sci_archive.archive()).as_uri() + "?mode=ro", uri=True)) as catalogue:
+        return blos_releases(catalogue)
+
+
+def _open(scope: str, now: datetime) -> bool:
+    """A month that may still grow (within two months of now)."""
+    month = datetime.strptime(scope.split(":", 1)[1], "%Y-%m").replace(tzinfo=UTC)
+    return now - month < timedelta(days=62)
+
+
+def refresh(path: Path, *, only: set[str] | None = None, relist: bool = False, progress=print, now: datetime | None = None) -> dict:
+    """List every scope not yet listed (and the open months again); a failed scope keeps its error and is listed next time."""
+    now = now or datetime.now(UTC)
+    done = failed = 0
+    with closing(sci_archive.connect(path)) as db:
+        listed = {scope for scope, error in db.execute("SELECT scope, error FROM scopes WHERE listed IS NOT NULL") if not error}
+        for scope, lister in scopes(only, now):
+            if scope in listed and not relist and not _open(scope, now):
+                continue
+            try:
+                items, note = lister()
+            except Exception as exc:  # noqa: BLE001  one failed listing never stops the others
+                db.execute("INSERT OR REPLACE INTO scopes VALUES (?,?,?,?,?)", (scope, None, None, None, f"{type(exc).__name__}: {exc}"))
+                db.commit()
+                failed += 1
+                progress(f"{scope} failed: {type(exc).__name__}: {exc}"[:300])
+                continue
+            stamp = time.time()
+            with db:
+                for item in items:
+                    db.execute("INSERT INTO items (key,name,observed,bytes,exact,target,source,scope,updated) VALUES (?,?,?,?,?,?,?,?,?) "
+                               "ON CONFLICT(key,name) DO UPDATE SET observed=excluded.observed, bytes=COALESCE(excluded.bytes, items.bytes), "
+                               "exact=MAX(excluded.exact, items.exact), source=excluded.source, scope=excluded.scope",
+                               (item["key"], item["name"], item["observed"], item["bytes"], item["exact"], item["target"],
+                                json.dumps(item["source"]), item["scope"], stamp))
+                db.execute("INSERT OR REPLACE INTO scopes VALUES (?,?,?,?,NULL)", (scope, stamp, len(items), note))
+            done += 1
+            progress(f"{scope}: {note}")
+    return {"listed": done, "failed": failed}
+
+
+def mark_held(path: Path, catalogue_path: Path | None = None) -> int:
+    """Mark held every row whose file name the raw catalogue holds as a current observation anywhere (D:, E: or F:), so a file
+    already collected is not fetched again into F:. Returns the rows newly marked."""
+    from . import raw_catalog
+
+    catalogue_path = catalogue_path or raw_catalog.database(sci_archive.archive())
+    with closing(sqlite3.connect(Path(catalogue_path).as_uri() + "?mode=ro", uri=True)) as catalogue:
+        held = dict(catalogue.execute("SELECT name, bytes FROM files WHERE kind='observation' AND status='current'"))
+    changed = 0
+    with closing(sci_archive.connect(path)) as db, db:
+        for key, name in db.execute("SELECT key, name FROM items WHERE held=0").fetchall():
+            if name in held:
+                db.execute("UPDATE items SET held=1, bytes=?, exact=1, state='held' WHERE key=? AND name=?", (held[name], key, name))
+                changed += 1
+    return changed
+
+
+def ensure_f_raw(root: Path, target: Path = Path("F:/raw")) -> Path:
+    """The junction <root>/f-raw to `target` (made once; an existing f-raw is left as it is)."""
+    import subprocess
+
+    link = root / F_RAW
+    if not link.exists():
+        target.mkdir(parents=True, exist_ok=True)
+        subprocess.run(["cmd", "/c", "mklink", "/J", str(link), str(target)], check=True, capture_output=True)
+    return link
+
+
+def status(path: Path) -> dict:
+    """Per product: rows, held, nofile, failed, left, and the listed bytes left (exact where the provider gave sizes)."""
+    out: dict[str, dict] = defaultdict(lambda: defaultdict(int))
+    with closing(sci_archive.connect(path)) as db:
+        for key, held, state, count, size in db.execute(
+                "SELECT key, held, state, count(*), sum(CASE WHEN exact THEN bytes ELSE 0 END) FROM items GROUP BY key, held, state"):
+            row = out[key]
+            row["files"] += count
+            if held:
+                row["held"] += count
+            elif state == "nofile":
+                row["nofile"] += count
+            else:
+                row["left"] += count
+                row["left_bytes"] += size or 0
+                row["failed"] += count if state == "failed" else 0
+        failed_scopes = db.execute("SELECT count(*) FROM scopes WHERE error IS NOT NULL").fetchone()[0]
+    return {"products": {key: dict(value) for key, value in sorted(out.items())}, "failed_scopes": failed_scopes}
+
+
+def main(argv=None) -> int:
+    parser = argparse.ArgumentParser(description=__doc__.split("\n", 1)[0])
+    sub = parser.add_subparsers(dest="command", required=True)
+    listing = sub.add_parser("list")
+    listing.add_argument("--only", nargs="*")
+    listing.add_argument("--relist", action="store_true")
+    fetch = sub.add_parser("fetch")
+    fetch.add_argument("--keys", nargs="*")
+    fetch.add_argument("--rate-mb", type=float, default=5.0)
+    fetch.add_argument("--until-complete", action="store_true")
+    sub.add_parser("status")
+    args = parser.parse_args(argv)
+    root = sci_archive.archive()
+    path = database(root)
+    if args.command == "list":
+        print(json.dumps(refresh(path, only=set(args.only) if args.only else None, relist=args.relist)))
+        print(f"held already: {mark_held(path)}")
+    elif args.command == "fetch":
+        from . import sci_fetch
+
+        ensure_f_raw(root)
+        mark_held(path)
+        keys = tuple(args.keys) if args.keys else None
+        if args.until_complete:
+            result = sci_fetch.run_until_complete(path, "all", keys=keys, rate_mb=args.rate_mb, root=root)
+        else:
+            result = sci_fetch.run(path, "all", keys=keys, rate_mb=args.rate_mb, root=root)
+        print(json.dumps(result))
+    print(json.dumps(status(path), indent=1))
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

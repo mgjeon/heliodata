@@ -26,7 +26,8 @@ from .sci_archive import SIDC_L2, START, archive, connect, is_eui, kept, phi_fla
 UTC = timezone.utc
 PRIMARY = {"hmi.M_720s": "T_REC, CAMERA", "aia.lev1_euv_12s": "T_REC, WAVELNTH", "hmi.mrdailysynframe_720s": "T_REC",
            "hmi.mrdailysynframe_polfil_720s": "T_REC", "hmi.mrdailysynframe_polfil_720s_nrt": "T_REC",
-           "hmi.Synoptic_Mr_720s": "CAR_ROT", "hmi.synoptic_mr_polfil_720s": "CAR_ROT"}
+           "hmi.Synoptic_Mr_720s": "CAR_ROT", "hmi.synoptic_mr_polfil_720s": "CAR_ROT",
+           "mdi.fd_M_96m_lev182": "T_REC"}  # MDI: heliodata.on_demand
 # A failed row is fetched again on every pass, however often it failed: only a source that keeps no such file (no_data) ends
 # its row, as `nofile`. Timeouts, dropped connections and short transfers are the network's, not the file's (2026-11-13: a
 # standby and an unstable link failed some hundred rows in an hour, and four tries would have dropped them from the plan).
@@ -75,7 +76,7 @@ def lane_of(row) -> str:
     return "soar" if source["kind"] == "soar" or host.endswith("esac.esa.int") else "stereo" if "stereo" in host else "http"
 
 
-JSOC_KEYS = {"HMI", "AIA304", "AIA193", "AIA171", "daily", "polfil", "polfil-nrt", "synoptic", "synoptic-polfil"}
+JSOC_KEYS = {"HMI", "AIA304", "AIA193", "AIA171", "daily", "polfil", "polfil-nrt", "synoptic", "synoptic-polfil", "MDI"}
 
 
 def key_lane(key: str) -> str:
