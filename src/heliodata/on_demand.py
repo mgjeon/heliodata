@@ -14,6 +14,11 @@ Products (AISFM Next request, 2026-12-09; PLAN 7):
     PHI-LL02-icnt-soar                 SOAR PHI-FDT LL02 icnt, every version
     MDI                                JSOC mdi.fd_M_96m_lev182, every record of 2010-04-30 .. 2011-04-11 (QUALITY kept)
 
+MERONA chain-comparison request (2026-12-09, PLAN 2):
+
+    GONG-zqs                           NSO GONG hourly mrzqs maps, 2019-08-18 .. 2019-10-31
+    ADAPT-gong-noon                    NSO ADAPT GONG maps of 2020 made at 12:00 UTC (one a day, 12 realizations in each file)
+
     uv run --locked --no-sync python -m heliodata.on_demand list --only MDI
     uv run --locked --no-sync python -m heliodata.on_demand fetch --keys MDI --rate-mb 5
     uv run --locked --no-sync python -m heliodata.on_demand status
@@ -38,6 +43,9 @@ PHI_START = datetime(2022, 1, 1, tzinfo=UTC)
 MDI_SERIES, MDI_SEGMENT = "mdi.fd_M_96m_lev182", "data"
 MDI_SPAN = (datetime(2010, 4, 30, tzinfo=UTC), datetime(2011, 4, 12, tzinfo=UTC))  # the SDO overlap until MDI ended
 PHI_NAME = re.compile(r"^solo_(?P<level>L2|LL02)_phi-fdt-(?P<product>[a-z]+)_(?P<time>\d{8}T\d{6})_V(?P<version>\d+)")
+# MERONA chain-comparison request (user approval 2026-12-09, PLAN 2)
+GONG_ZQS_SPAN = (datetime(2019, 8, 18, tzinfo=UTC), datetime(2019, 11, 1, tzinfo=UTC))
+ADAPT_GONG_NOON_SPAN = (datetime(2020, 1, 1, tzinfo=UTC), datetime(2021, 1, 1, tzinfo=UTC))
 
 
 def database(root: Path | None = None) -> Path:
@@ -144,6 +152,23 @@ def list_mdi(first: datetime, stop: datetime, scope: str) -> tuple[list[dict], s
     return items, f"{len(items)} records" + (f", {missing} without a time" if missing else "")
 
 
+def list_gong_zqs(first: datetime, stop: datetime, scope: str) -> tuple[list[dict], str]:
+    """NSO GONG hourly mrzqs maps of [first, stop) (heliodata.sci_archive.list_gong without the rotation maps)."""
+    items = [item for item in sci_archive.list_gong(first, stop, scope)[0] if item["key"] == "gong-zqs"]
+    for item in items:
+        item["key"], item["target"] = "GONG-zqs", on_f(PurePosixPath(item["target"]))
+    return items, f"{len(items)} mrzqs maps"
+
+
+def list_adapt_gong_noon(first: datetime, stop: datetime, scope: str) -> tuple[list[dict], str]:
+    """NSO ADAPT GONG Carrington-frame maps of [first, stop) made at 12:00 UTC, one a day (all 12 realizations are in each file)."""
+    items = [item for item in sci_archive.list_adapt("adapt-gong", first, stop, scope)[0]
+             if datetime.fromtimestamp(item["observed"], UTC).strftime("%H%M") == "1200"]
+    for item in items:
+        item["key"], item["target"] = "ADAPT-gong-noon", on_f(PurePosixPath(item["target"]))
+    return items, f"{len(items)} maps at 12:00"
+
+
 def scopes(only: set[str] | None = None, now: datetime | None = None) -> list[tuple[str, object]]:
     """(scope, lister) of every listing; `only` keeps these product keys."""
     now = now or datetime.now(UTC)
@@ -160,6 +185,10 @@ def scopes(only: set[str] | None = None, now: datetime | None = None) -> list[tu
                     lambda f=first, l=last, s=f"ll02-icnt:{first:%Y-%m}": list_ll02_icnt(f, l, s)))
     for first, last in months(*MDI_SPAN):
         out.append(("MDI", f"mdi:{first:%Y-%m}", lambda f=first, l=last, s=f"mdi:{first:%Y-%m}": list_mdi(f, l, s)))
+    for first, last in months(*GONG_ZQS_SPAN):
+        out.append(("GONG-zqs", f"gong-zqs:{first:%Y-%m}", lambda f=first, l=last, s=f"gong-zqs:{first:%Y-%m}": list_gong_zqs(f, l, s)))
+    # One listing: the provider's year folder.
+    out.append(("ADAPT-gong-noon", "adapt-gong-noon:2020-01", lambda: list_adapt_gong_noon(*ADAPT_GONG_NOON_SPAN, "adapt-gong-noon:2020-01")))
     selected = [(scope, lister) for key, scope, lister in out if only is None or key in only]
     if any(scope.startswith("phi-") for scope, _ in selected):
         releases.update(_catalogue_releases())

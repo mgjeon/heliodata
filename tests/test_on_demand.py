@@ -67,3 +67,18 @@ def test_mdi_rows_bound_by_t_rec_keep_a_record_observed_just_before_the_month(mo
     items, note = on_demand.list_mdi(datetime(2010, 6, 1, tzinfo=UTC), datetime(2010, 7, 1, tzinfo=UTC), "mdi:2010-06")
     assert note == "1 records"
     assert items[0]["target"] == "f-raw/sci/sdo/mdi/fd_M_96m_lev182/jsoc/2010/06/01/mdi.fd_M_96m_lev182.29383.data.fits"
+
+
+def test_merona_gong_and_adapt_rows_go_to_f(monkeypatch):
+    gong = {"key": "gong-zqs", "name": "mrzqs190818t0014c2220_005.fits.gz", "target": "map/gong/mrzqs/2019/08/18/x.fits.gz"}
+    nqs = {"key": "gong-nqs", "name": "mrnqs190818t0014c2220_005.fits.gz", "target": "map/gong/mrnqs/2019/08/18/y.fits.gz"}
+    monkeypatch.setattr(sci_archive, "list_gong", lambda *a: ([dict(gong), dict(nqs)], ""))
+    items, _ = on_demand.list_gong_zqs(*on_demand.GONG_ZQS_SPAN, "gong-zqs:2019-08")
+    assert [(i["key"], i["target"]) for i in items] == [("GONG-zqs", "f-raw/map/gong/mrzqs/2019/08/18/x.fits.gz")]
+    noon = datetime(2020, 5, 1, 12, tzinfo=UTC).timestamp()
+    maps = [{"key": "adapt-gong", "observed": t, "target": f"map/adapt/gong/{t}"} for t in (noon, noon + 7200)]
+    monkeypatch.setattr(sci_archive, "list_adapt", lambda *a: (maps, ""))
+    items, _ = on_demand.list_adapt_gong_noon(*on_demand.ADAPT_GONG_NOON_SPAN, "adapt-gong-noon:2020-01")
+    assert [(i["key"], i["target"]) for i in items] == [("ADAPT-gong-noon", f"f-raw/map/adapt/gong/{noon}")]
+    keys = {scope.split(":")[0] for scope, _ in on_demand.scopes({"GONG-zqs", "ADAPT-gong-noon"})}
+    assert keys == {"gong-zqs", "adapt-gong-noon"}

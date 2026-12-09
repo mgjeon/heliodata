@@ -266,6 +266,121 @@ def ts05(start: date, stop: date) -> Iterator[Item]:
         yield Item(f"{base}/{name}", f"series/tsyganenko/ts05-input/{name}", 24.0 * 30 if year >= _today().year - 1 else None)
 
 
+# ---- MERONA chain-comparison request (user approval 2026-12-09, PLAN 2): fixed periods, kept on F: (f-raw/series/...) ------
+
+F_SERIES = "f-raw/series"
+
+
+def index(url: str) -> list[str]:
+    """File and folder names an Apache directory index lists (folders end with '/')."""
+    names = re.findall(r'<a href="([^"?/][^":]*)"', get(url).decode("utf-8", "replace"))
+    return [name for name in dict.fromkeys(names) if not name.startswith(("#", "mailto"))]
+
+
+def _overlaps(first: date, last: date, start: date, stop: date) -> bool:
+    return first < stop and start < last
+
+
+ISWA_SOLAR = "https://iswa.ccmc.gsfc.nasa.gov/iswa_data_tree/model/solar/"
+# (WSA version, input map folder, month): every R21.5 WSA_VEL and WSA_OUT file of the month
+WSA_MONTHS = [("WSA5.X", "GONG_Z", date(2019, 9, 1)), ("WSA5.X", "GONG_Z", date(2019, 10, 1)),
+              ("WSA5.4", "GONG_Z", date(2024, 7, 1)), ("WSA6", "GONG_Z", date(2026, 1, 1))]
+
+
+def ccmc_wsa(start: date, stop: date) -> Iterator[Item]:
+    for version, source, month in WSA_MONTHS:
+        if not _overlaps(month, month + timedelta(days=31), start, stop):
+            continue
+        for product in ("WSA_VEL", "WSA_OUT"):
+            folder = f"{version}/R21.5/{product}/{source}/{month:%Y/%m}/"
+            for name in index(ISWA_SOLAR + folder):
+                if name.endswith(".fits"):
+                    yield Item(ISWA_SOLAR + folder + name, f"{F_SERIES}/ccmc/wsa/{folder}{name}")
+
+
+NCEI_ENLIL = "https://archive.data.noaa.gov/satellite-spaceweather"
+NCEI_BKG_SPANS = [(date(2019, 9, 10), date(2019, 10, 19)), (date(2021, 9, 1), date(2021, 10, 1)), (date(2024, 7, 1), date(2024, 8, 1))]
+
+
+def ncei_wsaenlil_bkg(start: date, stop: date) -> Iterator[Item]:
+    """NOAA NCEI SWPC operational WSA-ENLIL background runs (one tar.gz a day), listed from the S3 bucket behind the archive."""
+    for first, last in NCEI_BKG_SPANS:
+        first, last = max(first, start), min(last, stop)
+        for month in months(first, last):
+            prefix = f"SWPC/Models/ENLIL/swpc_wsaenlil_bkg/{month:%Y/%m}/"
+            listing = get(f"{NCEI_ENLIL}?list-type=2&prefix={prefix}").decode()
+            if "<IsTruncated>true" in listing:
+                raise ValueError(f"NCEI listing of {prefix} is truncated")
+            for key in re.findall(r"<Key>([^<]+\.tar\.gz)</Key>", listing):
+                stamp = re.search(r"_(\d{8})_", key)
+                if stamp and first <= datetime.strptime(stamp[1], "%Y%m%d").date() < last:
+                    yield Item(f"{NCEI_ENLIL}/{key}", f"{F_SERIES}/ncei/swpc-wsaenlil-bkg/{month:%Y/%m}/{key.rsplit('/', 1)[1]}")
+
+
+SPDF = "https://spdf.gsfc.nasa.gov/pub/data/"
+
+
+def _spdf_yearly(folder: str, target: str, start: date, stop: date, wanted=lambda name: True) -> Iterator[Item]:
+    for year in range(start.year, stop.year + (stop > date(stop.year, 1, 1))):
+        for name in index(f"{SPDF}{folder}{year}/"):
+            if name.endswith(".cdf") and wanted(name):
+                yield Item(f"{SPDF}{folder}{year}/{name}", f"{F_SERIES}/spdf/{target}/{year}/{name}")
+
+
+def _month_in(name: str, start: date, stop: date) -> bool:
+    stamp = re.search(r"_(\d{6})01_v", name)
+    return bool(stamp) and start <= datetime.strptime(stamp[1], "%Y%m").date() < stop
+
+
+def omni2_hourly(start: date, stop: date) -> Iterator[Item]:
+    return _spdf_yearly("omni/omni_cdaweb/hourly/", "omni2-h0-mrg1hr", start, stop)
+
+
+# COHO1HR merged magnetic field and plasma, monthly CDF: spacecraft -> (SPDF folder, months asked for)
+COHO_SPANS = {"sta": ("stereo/ahead/coho1hr_magplasma/", [(date(2019, 1, 1), date(2027, 1, 1))]),
+              "psp": ("psp/coho1hr_magplasma/cdf/", [(date(2021, 1, 1), date(2022, 1, 1)), (date(2024, 7, 1), date(2024, 8, 1))]),
+              "solo": ("solar-orbiter/coho1hr_magplasma/", [(date(2021, 9, 1), date(2021, 11, 1)), (date(2024, 7, 1), date(2024, 8, 1))])}
+
+
+def coho1hr(start: date, stop: date) -> Iterator[Item]:
+    for craft, (folder, spans) in COHO_SPANS.items():
+        for first, last in spans:
+            first, last = max(first, start), min(last, stop)
+            if first < last:
+                yield from _spdf_yearly(folder, f"coho1hr-{craft}", first, last, lambda name, a=first, b=last: _month_in(name, a, b))
+
+
+def icme_lists(start: date, stop: date) -> Iterator[Item]:
+    """Helio4Cast ICMECAT (csv and its column header) and the Richardson & Cane near-Earth ICME table; checked monthly."""
+    base = "https://helioforecast.space/static/sync/icmecat/"
+    for name in ("HELIO4CAST_ICMECAT_v23.csv", "HELIO4CAST_ICMECAT_v23_header.txt"):
+        yield Item(base + name, f"{F_SERIES}/helioforecast/icmecat/{name}", refresh_hours=24.0 * 30)
+    yield Item("https://izw1.caltech.edu/ACE/ASC/DATA/level3/icmetable2.htm",
+               f"{F_SERIES}/caltech/richardson-cane-icme/icmetable2.htm", refresh_hours=24.0 * 30)
+
+
+ISWA_TIMELINE = "https://iswa.ccmc.gsfc.nasa.gov/iswa_data_tree/model/heliosphere/wsa-enlil-cone/velocity-density-timeline-DATA/"
+
+
+def iswa_enlil_timeline(start: date, stop: date) -> Iterator[Item]:
+    """CCMC iSWA WSA-ENLIL-Cone run time lines (Earth and spacecraft), 2019-09 .. 2019-10."""
+    for month in months(max(start, date(2019, 9, 1)), min(stop, date(2019, 11, 1))):
+        for name in index(f"{ISWA_TIMELINE}{month:%Y/%m}/"):
+            if name.endswith(".dat"):
+                yield Item(f"{ISWA_TIMELINE}{month:%Y/%m}/{name}", f"{F_SERIES}/ccmc/wsa-enlil-cone-timeline/{month:%Y/%m}/{name}")
+
+
+READING_REPO = "University-of-Reading-Space-Science/Time-dependent_solar_wind"
+
+
+def reading_td_wind(start: date, stop: date) -> Iterator[Item]:
+    """The `data/` inputs of the Reading time-dependent solar wind repository (Owens et al.), at the main branch."""
+    listing = json.loads(get(f"https://api.github.com/repos/{READING_REPO}/contents/data"))
+    for entry in listing:
+        if entry["type"] == "file" and not entry["name"].startswith("."):
+            yield Item(entry["download_url"], f"{F_SERIES}/reading/time-dependent-solar-wind/data/{entry['name']}")
+
+
 PRODUCTS: dict[str, tuple[Callable[[date, date], Iterator[Item]], date]] = {
     "kp": (kp, date(1932, 1, 1)),
     "dst": (dst, date(2000, 1, 1)),
@@ -275,6 +390,13 @@ PRODUCTS: dict[str, tuple[Callable[[date, date], Iterator[Item]], date]] = {
     "donki-cme": (donki_cme, date(2010, 1, 1)),
     "horizons": (horizons, date(2010, 1, 1)),
     "ts05": (ts05, date(2010, 1, 1)),
+    "ccmc-wsa": (ccmc_wsa, date(2019, 9, 1)),
+    "ncei-wsaenlil-bkg": (ncei_wsaenlil_bkg, date(2019, 9, 10)),
+    "omni2-hourly": (omni2_hourly, date(2019, 1, 1)),
+    "coho1hr": (coho1hr, date(2019, 1, 1)),
+    "icme-lists": (icme_lists, date(1996, 1, 1)),
+    "iswa-enlil-timeline": (iswa_enlil_timeline, date(2019, 9, 1)),
+    "reading-td-wind": (reading_td_wind, date(2024, 1, 1)),
 }
 # What `update` fetches when a project needs these products (no schedule: only NRT follows the providers continuously).
 # OMNI HRO over 2010- (about 7 GB) is fetched by period on request.

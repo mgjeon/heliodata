@@ -161,3 +161,28 @@ def test_horizons_soho_and_stereo_b_stop_at_contact_loss():
     stb = sorted(t for t in targets if "/stereo-b/" in t)
     assert stb[0].endswith("horizons_stereo-b_2010.txt") and stb[-1].endswith("horizons_stereo-b_2014.txt") and len(stb) == 5
     assert sum("/soho/" in t for t in targets) == 17
+
+
+def test_merona_chain_products_list_the_asked_periods_on_f(monkeypatch):
+    pages = {
+        "WSA5.X/R21.5/WSA_VEL/GONG_Z/2019/09/": '<a href="?C=N;O=D">Name</a><a href="/iswa/">Parent</a>'
+                                                 '<a href="vel_201909010014R000_gong_z.fits">v</a>',
+        "swpc_wsaenlil_bkg/2021/09/": "<IsTruncated>false</IsTruncated><Key>SWPC/Models/ENLIL/swpc_wsaenlil_bkg/2021/09/"
+                                       "swpc_wsaenlil_bkg_20210930_0000.tar.gz</Key><Key>SWPC/Models/ENLIL/swpc_wsaenlil_bkg/"
+                                       "2021/09/swpc_wsaenlil_bkg_20211001_0000.tar.gz</Key>",
+        "solar-orbiter/coho1hr_magplasma/2021/": '<a href="solo_coho1hr_merged_mag_plasma_20210801_v01.cdf">a</a>'
+                                                 '<a href="solo_coho1hr_merged_mag_plasma_20210901_v01.cdf">b</a>',
+    }
+
+    def fake_get(url, **_):
+        return next((page for key, page in pages.items() if key in url), "").encode()
+
+    monkeypatch.setattr(series, "get", fake_get)
+    wsa = list(series.items("ccmc-wsa", date(2019, 9, 1), date(2019, 10, 1)))
+    assert [i.target for i in wsa] == ["f-raw/series/ccmc/wsa/WSA5.X/R21.5/WSA_VEL/GONG_Z/2019/09/vel_201909010014R000_gong_z.fits"]
+    bkg = list(series.items("ncei-wsaenlil-bkg", date(2021, 9, 1), date(2021, 10, 1)))
+    assert [i.target for i in bkg] == ["f-raw/series/ncei/swpc-wsaenlil-bkg/2021/09/swpc_wsaenlil_bkg_20210930_0000.tar.gz"]
+    solo = [i.target for i in series.items("coho1hr", date(2021, 1, 1), date(2022, 1, 1)) if "solo" in i.target]
+    assert solo == ["f-raw/series/spdf/coho1hr-solo/2021/solo_coho1hr_merged_mag_plasma_20210901_v01.cdf"]
+    row = raw_catalog.describe(None, wsa[0].target, 1000, 1.0)
+    assert row[2:4] == ("series", "series") and row[6:8] == ("wsa", "ccmc")
