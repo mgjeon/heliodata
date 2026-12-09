@@ -49,7 +49,7 @@
 - [ ] **7. AISFM Next가 쓰던 자료를 HELIODATA로** (4/9, 새 자료는 F:에 저장, F: 여유 1,826 GB)
   - [x] 이미 받은 `E:/sdo`(AIA·HMI 2010~2025, 하루 2회)와 `E:/sdo_pointing`을 그 자리에서 등록 (junction `D:/raw/e-sdo`, `D:/raw/series/jsoc/aia-master-pointing`과 분류 규칙 `1439965`, 카탈로그에 e-sdo 103,444개·series 17,455개 확인 12-09 01:40)
   - [x] 공통 수집기 `heliodata.on_demand`(목록 → `sci_fetch`로 받기, 카탈로그에 이미 있는 이름은 건너뜀)와 `D:/raw/f-raw` → `F:/raw` junction, 카탈로그가 f-raw를 같은 규칙으로 분류 (`a351339`, 명세는 AISFM Next 회신 12-09)
-  - [ ] MDI `mdi.fd_M_96m_lev182` 2010-04-30~2011-04-11 5,205건 받기 (12-09 11:1x 시작, 로그 `H:/heliodata/on-demand/mdi-20261209.log`)
+  - [ ] MDI `mdi.fd_M_96m_lev182` 2010-04-30~2011-04-11 5,205건: 160건(237 MB, 2010-04-30~05-11) 받은 뒤 12-09 AISFM Next 요청으로 멈춤. 다시 받기는 사용자 승인 뒤 (`python -m heliodata.on_demand fetch --keys MDI --rate-mb 5 --until-complete`, 이어받기 됨)
   - [ ] PHI L2 bmag·binc·bazi·bamb·icnt 2022~ (코드 있음, SOAR가 이 PC에서 연결 리셋이라 목록 못 만듦)
   - [ ] PHI LL02 icnt: SOAR(코드 있음, SOAR 기다림), MPS `PHI_LL`(아직 없음)
   - [ ] EIT L1 171·195·304(VSO), STEREO-B EUVI 195(SSC), LASCO C2·C3 2012-03-08 한 장면
@@ -75,7 +75,7 @@
   - [ ] 지울 목록과 근거를 만들어 승인받기
   - [ ] 승인된 것만 지우고 전후 파일 수·용량 대조, D: 여유 확인
 
-## 사용자 승인이 필요한 것 (10/11)
+## 사용자 승인이 필요한 것 (10/12)
 
 - [x] 수집 전환 시작: 승인되어 3번 진행 (12-08)
 - [x] 전환 직후 정리, PHOMAP Site·MERONA EUV 뷰어 종료: 승인되어 4번 진행 (12-08)
@@ -85,5 +85,6 @@
 - [x] `E:/sdo`·`E:/sdo_pointing`: 옮기지 않고 그 자리에서 등록 (12-08)
 - [x] 저장 드라이브: D·E·F를 데이터 전용으로, 큰 자료는 E:/F:에 (12-08). F:의 프로젝트 폴더는 G:로, 50 MB/s보다 빠르게 옮겨도 됨
 - [ ] D: 정리 목록(10번): 승인하면 목록의 항목만 지운다
+- [ ] AISFM Next 자료(7번) 받기: 명세는 수집기 요구였고 다운로드 승인이 아님(AISFM Next 12-09). 무엇을 얼마나 받을지 승인하면 그만큼 받는다
 - [x] 새 수집기 순서: AISFM Next 자료(7번, F:에 저장)부터 (12-09)
 - [x] provider가 내린 NRT 파일(`withdrawn`, EUI 393·JSOC 580): 다시 받을 수 없으므로 목록 분모와 보고에서 뺀다 (12-09)
