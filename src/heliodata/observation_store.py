@@ -272,18 +272,16 @@ class ObservationStore:
                 collision = canonical.exists() and sha256_file(canonical) != digest
                 if collision and routed:
                     # The provider re-issued this name (heliodata.raw_store): the later delivery by header DATE takes the
-                    # canonical path, the other is kept under superseded/; a record that pointed to the moved file follows it.
+                    # canonical path and the other is dropped, so the record of the dropped bytes goes too.
                     from .raw_store import make_room
                     canonical, delivery = make_room(original, canonical, incoming_digest=digest)
-                    if 'replaced' in delivery:
-                        moved = db.execute('SELECT payload FROM observation_records WHERE sha256=?',
-                                           (delivery['replaced_sha256'],)).fetchone()
-                        if moved:
-                            payload = json.loads(moved[0])
-                            payload.update(file=delivery['replaced'], canonical_file=delivery['replaced'],
-                                           archive_file=delivery['replaced'], superseded_at=now)
-                            db.execute('UPDATE observation_records SET file=?, payload=? WHERE sha256=?',
-                                       (delivery['replaced'], _json(payload, self.root), delivery['replaced_sha256']))
+                    if delivery['outcome'] == 'earlier delivery dropped':
+                        kept = db.execute('SELECT payload FROM observation_records WHERE sha256=?',
+                                          (delivery['sha256'],)).fetchone()
+                        if kept:
+                            return self._record_view(json.loads(kept[0]), mode)
+                    elif 'replaced_sha256' in delivery:
+                        db.execute('DELETE FROM observation_records WHERE sha256=?', (delivery['replaced_sha256'],))
                 elif collision:
                     canonical = destination / (Path(name).stem + '__' + digest[:16] + Path(name).suffix)
                 if canonical.exists() and sha256_file(canonical) != digest:
@@ -367,8 +365,7 @@ class ObservationStore:
             # The raw catalogue (heliodata.raw_catalog) learns the placement now; its 5-minute sync would catch up anyway.
             try:
                 from .raw_catalog import register
-                register([canonical] + ([Path(delivery['replaced'])] if delivery and 'replaced' in delivery else []),
-                         sha256=digest, source=url)
+                register([canonical], sha256=digest, source=url)
             except Exception:  # noqa: BLE001, S110  a placement never fails on the catalogue
                 pass
         return self._record_view(record, mode)

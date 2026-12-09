@@ -83,16 +83,13 @@ def due(path: Path, item: Item, now: float | None = None) -> bool:
 
 
 def store(root: Path, relative: str, data: bytes) -> str:
-    """Place data at root/relative: 'held' (same bytes), 'new', or 'replaced' (the old bytes kept as a variant)."""
+    """Place data at root/relative: 'held' (same bytes), 'new', or 'replaced' (the old bytes dropped; user decision 2026-12-09)."""
     target = root / relative
     if target.exists():
         old = target.read_bytes()
         if sha256(old) == sha256(data):
             os.utime(target)  # checked now; the provider still serves these bytes
             return "held"
-        keep = root / "superseded" / Path(relative).parent / "variants" / sha256(old)[:12] / target.name
-        keep.parent.mkdir(parents=True, exist_ok=True)
-        os.replace(target, keep)
         state = "replaced"
     else:
         state = "new"

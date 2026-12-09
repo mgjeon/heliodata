@@ -15,7 +15,7 @@ def _fits(path, date_value, fill=0.0):
     return path
 
 
-def test_put_places_drops_and_keeps_every_delivery(tmp_path, monkeypatch):
+def test_put_keeps_only_the_latest_delivery(tmp_path, monkeypatch):
     monkeypatch.setattr(catalog, "_RELEASES", {})
     target = tmp_path / "nrt/so/eui/L2/fsi304-image/sidc-V00/2026/10/03/solo_L2_eui-fsi304-image_20261003T120020264_V00.fits"
     first = _fits(tmp_path / "in/a.fits", "2026-10-03T13:00:00")
@@ -29,19 +29,18 @@ def test_put_places_drops_and_keeps_every_delivery(tmp_path, monkeypatch):
     later_bytes = later.read_bytes()
     facts = put(later, target, tmp_path)
     assert facts["outcome"] == "later delivery placed" and target.read_bytes() == later_bytes
-    assert (tmp_path / facts["replaced"]).read_bytes() == first_bytes and "superseded" in facts["replaced"]
+    assert "replaced" not in facts and facts["replaced_sha256"] != facts["sha256"]
 
     stale = _fits(tmp_path / "in/d.fits", "2026-10-03T08:00:00", fill=2.0)
     facts = put(stale, target, tmp_path)
-    assert facts["outcome"] == "earlier delivery kept aside" and target.read_bytes() == later_bytes
-    assert "superseded" in facts["path"] and (tmp_path / facts["path"]).is_file()
+    assert facts["outcome"] == "earlier delivery dropped" and target.read_bytes() == later_bytes and not stale.exists()
+    assert facts["path"] == str(target)
 
     rows = [json.loads(line) for line in (tmp_path / "manifests/moves.jsonl").read_text().splitlines()]
-    assert [row["outcome"] for row in rows] == ["placed", "earlier delivery set aside", "later delivery placed",
-                                                "earlier delivery kept aside"]
+    assert [row["outcome"] for row in rows] == ["placed", "earlier delivery dropped", "later delivery placed"]
+    assert not (tmp_path / "superseded").exists()
     current = catalog.find(tmp_path, name=target.name)
-    assert len(current) == 1 and current[0]["sha256"] is not None
-    assert len(catalog.find(tmp_path, name=target.name, status="superseded")) == 2
+    assert len(current) == 1 and current[0]["sha256"] == raw_store.sha256_file(target)
 
 
 def test_put_spools_both_reissue_receipts_on_append_timeout(tmp_path, monkeypatch, caplog):
@@ -59,13 +58,13 @@ def test_put_spools_both_reissue_receipts_on_append_timeout(tmp_path, monkeypatc
     new_bytes = incoming.read_bytes()
     facts = put(incoming, target, tmp_path)
     assert not incoming.exists() and target.read_bytes() == new_bytes
-    assert (tmp_path / facts["replaced"]).read_bytes() == old_bytes
+    assert "replaced" not in facts and old_bytes != new_bytes
     again = _fits(tmp_path / "in/again.fits", "2026-10-04T02:00:00", fill=1.0)
     assert put(again, target, tmp_path)["outcome"] == "already held"
     spool = tmp_path / "manifests/moves.jsonl.spool"
     rows = [json.loads(file.read_bytes()) for file in spool.glob("*.jsonl")]
     assert {row["outcome"]: row["target"] for row in rows} == {
-        "earlier delivery set aside": facts["replaced"], "later delivery placed": str(target),
+        "earlier delivery dropped": str(target), "later delivery placed": str(target),
     }
     assert len(rows) == 2 and caplog.text.count("Spooled receipt batch") == 2
 

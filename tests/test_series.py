@@ -5,15 +5,13 @@ import pytest
 from heliodata import raw_catalog, series
 
 
-def test_store_writes_once_keeps_old_bytes_as_a_variant(tmp_path):
+def test_store_writes_once_and_keeps_only_the_latest_bytes(tmp_path):
     relative = "series/gfz/kp/Kp.txt"
     assert series.store(tmp_path, relative, b"one") == "new"
     assert series.store(tmp_path, relative, b"one") == "held"
     assert series.store(tmp_path, relative, b"two") == "replaced"
     assert (tmp_path / relative).read_bytes() == b"two"
-    variants = list((tmp_path / "superseded/series/gfz/kp/variants").rglob("Kp.txt"))
-    assert [v.read_bytes() for v in variants] == [b"one"]
-    assert variants[0].parent.name == series.sha256(b"one")[:12]
+    assert not (tmp_path / "superseded").exists()
 
 
 def test_collect_tries_fallback_urls_and_skips_settled_files(tmp_path):

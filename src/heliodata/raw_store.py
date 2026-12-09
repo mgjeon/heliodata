@@ -5,9 +5,9 @@
 - no file at `target`: the incoming file goes there;
 - the same bytes at `target`: the incoming copy is dropped (already held);
 - other bytes at `target` (a provider re-issued the same name): the later delivery, by FITS header DATE (the file's own
-  creation time), takes `target`; the other one is kept under superseded/<same folder>/variants/<sha256[:12]>/<name>, so we
-  preserve every version a provider ever delivered (user decision 2026-11-24). Without a DATE in either file the incoming
-  one counts as later.
+  creation time), takes `target` and the other one is dropped. Only what the provider serves now is kept (user decision
+  2026-12-09, replacing the 2026-11-24 rule that kept every delivery under superseded/). Without a DATE in either file the
+  incoming one counts as later.
 
 Every placement appends a receipt row to manifests/moves.jsonl (the rawarchive receipt log) and refreshes the rows of the
 touched paths in the raw catalogue (heliodata.raw_catalog), so "already held" is one catalogue lookup for every collector.
@@ -49,13 +49,6 @@ def header_date(path: Path) -> str:
             return str(next((h.header.get("DATE") for h in reversed(hdus) if h.header.get("DATE")), ""))
     except (OSError, ValueError):
         return ""
-
-
-def superseded_path(target: Path, digest: str, root: Path | None = None) -> Path:
-    """Where a set-aside version of `target` with SHA-256 `digest` is kept."""
-    root = _root(root)
-    relative = target.resolve().relative_to(root.resolve())
-    return root / "superseded" / relative.parent / "variants" / digest[:12] / relative.name
 
 
 def _receipt(root: Path, source: Path | None, target: Path, digest: str, outcome: str) -> None:
@@ -104,8 +97,8 @@ def _move(source: Path, target: Path) -> None:
 
 
 def make_room(incoming: Path, target: Path, root: Path | None = None, *, incoming_digest: str | None = None) -> tuple[Path, dict]:
-    """Decide where `incoming` belongs when `target` may already hold a file; moves the held file aside when `incoming` is the
-    later delivery. Returns (where incoming goes, facts) without moving `incoming` itself."""
+    """Decide whether `incoming` takes `target`; deletes the held file when `incoming` is the later delivery. Returns (target,
+    facts) without moving `incoming` itself; facts["sha256"] is the digest of the bytes `target` holds afterwards."""
     root = _root(root)
     digest = incoming_digest or sha256_file(incoming)
     if not target.exists():
@@ -114,14 +107,10 @@ def make_room(incoming: Path, target: Path, root: Path | None = None, *, incomin
     if held == digest:
         return target, {"outcome": "already held", "sha256": digest}
     if header_date(incoming) >= header_date(target):
-        aside = superseded_path(target, held, root)
-        if not aside.exists():
-            _move(target, aside)
-            _receipt(root, target, aside, held, "earlier delivery set aside")
-        else:
-            target.unlink()  # the same bytes are already kept there
-        return target, {"outcome": "later delivery placed", "sha256": digest, "replaced": str(aside), "replaced_sha256": held}
-    return superseded_path(target, digest, root), {"outcome": "earlier delivery kept aside", "sha256": digest}
+        target.unlink()
+        _receipt(root, None, target, held, "earlier delivery dropped")
+        return target, {"outcome": "later delivery placed", "sha256": digest, "replaced_sha256": held}
+    return target, {"outcome": "earlier delivery dropped", "sha256": held, "dropped_sha256": digest}
 
 
 def put(incoming: Path, target: Path, root: Path | None = None, *, source: str | None = None, keep_incoming: bool = False) -> dict:
@@ -144,9 +133,8 @@ def put(incoming: Path, target: Path, root: Path | None = None, *, source: str |
         _receipt(root, incoming, where, facts["sha256"], facts["outcome"])
     elif not keep_incoming:
         incoming.unlink()
-    touched = [where] + ([Path(facts["replaced"])] if "replaced" in facts else [])
     try:
-        register(touched, root, source=source, sha256=facts["sha256"])
+        register([where], root, source=source, sha256=facts["sha256"])
     except Exception:  # noqa: BLE001, S110  the 5-minute catalogue sync catches up; a placement never fails on the catalogue
         pass
     return facts | {"path": str(where)}
