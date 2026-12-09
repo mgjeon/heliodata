@@ -1,5 +1,5 @@
 # PLAN
-진행 중인 작업 계획. 지침이 아니며, 끝나면 지운다. (2026-12-09 18:50 KST 기준)
+진행 중인 작업 계획. 지침이 아니며, 끝나면 지운다. (2026-12-09 19:00 KST 기준)
 주 세션: HELIODATA 주 세션 e8d25740-03e1-41f5-aa4a-b9ec004d613c
 
 목표: 다른 프로젝트가 요청하고 사용자가 HELIODATA에서 승인한 자료가 모두 카탈로그에 있고 요청한 세션에 경로를 알렸다. D:와 E:에 같은 SDO 관측이 두 벌 있지 않다. NRT 수집은 끊김 없이 돈다.
@@ -39,7 +39,7 @@
 5. AISFM Next 남은 자료 (1/7)
    - [x] JPL Horizons SDO 2010-05-01~2026-12-08 시간별 벡터 연 1파일, 카탈로그 경로 알림
    - [ ] HMI 2022-03-08 07:00 TAI hmi.S_720s 24세그먼트·hmi.B_720s 27세그먼트를 새 JSOC 방식으로 (기다림: 2번 일원화)
-   - [ ] HMI 위상 지도: phasemaps_corrected 비공개, phasemaps_extended로 대신할지 (기다림: AISFM Next)
+   - [ ] HMI phasemaps_extended: 2022-03-02·2020-10 레코드의 phases 4개와 레코드 목록 1,499개 (승인 필요, 받기는 2번 일원화 뒤)
    - [ ] PHI-FDT L2 20220308T070009 bmag·binc·bazi·icnt·stokes 공개 여부와 크기 확인, 받기 (기다림: 사용자 관리자 경로 추가로 SOAR만 VPN)
    - [ ] PHI L2 bmag·binc·bazi·bamb·icnt 2022~ (기다림: AISFM Next 범위)
    - [ ] PHI LL02 icnt (기다림: AISFM Next 범위)
