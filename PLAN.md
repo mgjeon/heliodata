@@ -37,8 +37,9 @@
   - [ ] SBCross 실시간 판 `https://sbcross.helsinki.fi`: 연결 가능 여부 미확인(MERONA PC는 실패)
   - [ ] 카탈로그 등재 확인과 MERONA에 경로 알림
 
-## 사용자 승인이 필요한 것 (1/14)
+## 사용자 승인이 필요한 것 (2/15)
 
+- [x] 빈 `D:/raw/superseded` 폴더 삭제(12-09 승인): 파일 0개, 빈 폴더 24개를 지웠다(`H:/heliodata/d-cleanup-20261209/rm_superseded_log.tsv`). `archive`·`index`·`legacy`(contact EUI)는 남긴다. D: 여유 목표는 정하지 않았다
 - [x] JPL Horizons SOHO 17개·STEREO-B 5개 37 MB(`bcbbc57`, AISFM Next 요청만으로 받음): 12-09 사후 승인, 남긴다
 - [ ] D:·E: SDO 겹침의 D: 사본 삭제(3번): 목록을 승인하면 그 항목만 지운다
 - [ ] AISFM Next 남은 자료(4번) 범위: AISFM Next가 정해 승인을 받아 오면 그만큼 받는다
