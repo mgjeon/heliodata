@@ -154,3 +154,10 @@ def test_a_personal_nasa_key_is_used_but_never_shown(monkeypatch):
     assert seen == [url.replace("DEMO_KEY", "secret123")]
     assert "secret123" not in f"{error.value} {error.value.url} {error.value.filename}"
     assert series.with_key("https://other.example/x?api_key=DEMO_KEY").endswith("DEMO_KEY")
+
+
+def test_horizons_soho_and_stereo_b_stop_at_contact_loss():
+    targets = [i.target for i in series.items("horizons", date(2010, 1, 1), date(2026, 12, 9))]
+    stb = sorted(t for t in targets if "/stereo-b/" in t)
+    assert stb[0].endswith("horizons_stereo-b_2010.txt") and stb[-1].endswith("horizons_stereo-b_2014.txt") and len(stb) == 5
+    assert sum("/soho/" in t for t in targets) == 17

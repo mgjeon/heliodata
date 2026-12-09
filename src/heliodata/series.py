@@ -231,15 +231,18 @@ def _json_list(data: bytes) -> bytes:
 
 HORIZONS_TARGETS = {"earth": ("399", date(2010, 1, 1)), "psp": ("-96", date(2018, 8, 13)),
                     "stereo-a": ("-234", date(2010, 1, 1)), "solo": ("-144", date(2020, 2, 11)),
-                    "ace": ("-92", date(2010, 1, 1))}
+                    "ace": ("-92", date(2010, 1, 1)),
+                    # AISFM Next request 2026-12-09: SOHO, and STEREO-B until contact was lost (2014-10-01)
+                    "soho": ("-21", date(2010, 1, 1)), "stereo-b": ("-235", date(2010, 1, 1), date(2014, 10, 2))}
 
 
 def horizons(start: date, stop: date) -> Iterator[Item]:
     """Hourly heliocentric ecliptic vectors (J2000, AU) of each spacecraft, one file per year."""
-    for name, (command, first) in HORIZONS_TARGETS.items():
-        for year in range(max(start, first).year, stop.year + (stop > date(stop.year, 1, 1))):
+    for name, (command, first, *last) in HORIZONS_TARGETS.items():
+        until = min(stop, last[0]) if last else stop
+        for year in range(max(start, first).year, until.year + (until > date(until.year, 1, 1))):
             begin = max(date(year, 1, 1), first)
-            end = min(date(year + 1, 1, 1), stop)
+            end = min(date(year + 1, 1, 1), until)
             if begin >= end:
                 continue
             refresh = 24.0 * 30 if year >= _today().year else None
