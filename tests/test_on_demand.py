@@ -109,7 +109,7 @@ def test_aisfm_hmi_rows_list_every_segment_and_phasemaps_their_own_record(monkey
     assert [i["name"] for i in items] == ["hmi.B_720s.123.inclination.fits", "hmi.B_720s.123.field.fits", "hmi.B_720s.123.linked.fits"]
     assert items[0]["target"] == "f-raw/sci/sdo/hmi/B_720s/jsoc/2022/03/08/hmi.B_720s.123.inclination.fits"
     items, _ = on_demand.list_phasemaps("hmi-phasemaps:aisfm-next")
-    assert len(items) == 4 and items[0]["source"]["ds"] == "hmi.phasemaps_extended[:#043]"
+    assert len(items) == 6 and items[0]["source"]["ds"] == "hmi.phasemaps_extended[:#043]"
     assert asked[1:] == [f"hmi.phasemaps_extended[{f}][][{c}]" for f, c in on_demand.PHASEMAP_RECORDS]
     row = ("HMI-phasemaps", items[0]["name"], items[0]["observed"], items[0]["target"], json.dumps(items[0]["source"]))
     assert list(sci_fetch.jsoc_groups([row])) == [("hmi.phasemaps_extended", "phases", "", "hmi.phasemaps_extended[:#043]")]

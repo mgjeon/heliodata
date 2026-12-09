@@ -54,7 +54,8 @@ PHI_NAME = re.compile(r"^solo_(?P<level>L2|LL02)_phi-fdt-(?P<product>[a-z]+)_(?P
 HMI_MOMENT = "2022.03.08_07:00:00_TAI"
 HMI_MOMENT_SERIES = {"HMI-S_720s": "hmi.S_720s", "HMI-B_720s": "hmi.B_720s"}
 PHASEMAPS, PHASEMAP_SEGMENT = "hmi.phasemaps_extended", "phases"
-PHASEMAP_RECORDS = ((203545043, 2), (203545043, 3), (180343843, 2), (180343843, 3))  # (FSN_REC, HCAMID)
+PHASEMAP_RECORDS = ((203545043, 2), (203545043, 3), (180343843, 2), (180343843, 3),  # (FSN_REC, HCAMID)
+                    (192682187, 2), (192682187, 3))  # the INVPHMAP of hmi.B_720s 2022.03.08 (approval 2026-12-09)
 PHASEMAP_LIST_KEYS = "FSN_REC,T_REC,HCAMID"
 # MERONA chain-comparison request (user approval 2026-12-09, PLAN 2)
 GONG_ZQS_SPAN = (datetime(2019, 8, 18, tzinfo=UTC), datetime(2019, 11, 1, tzinfo=UTC))
