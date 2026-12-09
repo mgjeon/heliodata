@@ -163,7 +163,7 @@ def list_group(series: str, segment: str, wave: str, rows: list[tuple]) -> dict[
         ds = f"{series}[{','.join(t_recs)}]"
     else:
         ds = f"{series}[{','.join(t_recs)}]"
-    payload = jsoc._jsoc_info({"op": "rs_list", "ds": ds, "key": "**ALL**,*recnum*", "seg": segment})
+    payload = jsoc._jsoc_info({"op": "rs_list", "ds": ds, "key": "**ALL**,*recnum*", "seg": segment, "M": "1"})
     if int(payload.get("status", 0)):
         raise RuntimeError(f"JSOC list failed for {ds[:120]}: {payload.get('error', payload)}")
     return {jsoc._keyword_map(record).get("*recnum*"): record for record in jsoc._record_rows_from_payload(payload)}

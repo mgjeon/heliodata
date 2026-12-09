@@ -299,66 +299,51 @@ def format_export_time(value: str) -> str:
     return timestamp.strftime(date_format) + f".{timestamp.microsecond // 1000:03d}" + suffix
 
 
-def _coerce_fits_value(name: str, value: str):
-    text = str(value).strip()
-    if text.lower() in {"", "missing", "nan", "none"}:
-        return None
-    if name in {"T_REC", "TRECEPOC", "T_OBS", "DATE-OBS", "DATE", "DATE_ME", "DATE_S", "ISPPKTIM"}:
-        return format_export_time(text)
-    if name == "CALVER64":
-        return text
-    float_keys = {
-        "CRPIX1",
-        "CRPIX2",
-        "CRVAL1",
-        "CRVAL2",
-        "CDELT1",
-        "CDELT2",
-        "CROTA2",
-        "CRDER1",
-        "CRDER2",
-        "WAVELNTH",
-        "DATAMIN",
-        "DATAMAX",
-        "DATAMEDN",
-        "DATAMEAN",
-        "DATARMS",
-        "DATASKEW",
-        "DATAKURT",
-        "DATAMIN2",
-        "DATAMAX2",
-        "DATAMED2",
-        "DATAMEA2",
-        "DATARMS2",
-        "DATASKE2",
-        "DATAKUR2",
-        "DSUN_OBS",
-        "DSUN_REF",
-        "RSUN_REF",
-        "CRLN_OBS",
-        "CRLT_OBS",
-        "OBS_VR",
-        "OBS_VW",
-        "OBS_VN",
-        "RSUN_OBS",
-        "CADENCE",
-        "TFRONT",
-    }
-    if name in float_keys:
-        try:
-            return float(text)
-        except ValueError:
-            return _fits_printable_ascii(text)
-    try:
-        integer = int(text, 0)
-    except ValueError:
-        pass
-    else:
-        return integer
-    try:
-        return float(text)
-    except ValueError:
-        return _fits_printable_ascii(text)
+_SERIES_STRUCT: dict[str, dict] = {}
+
+
+def series_struct(series: str) -> dict:
+    """JSOC series_struct of ``series`` (keyword types, segment order), asked once per process."""
+    name = series.lower()
+    if name not in _SERIES_STRUCT:
+        payload = _jsoc_info({"op": "series_struct", "ds": series})
+        if int(payload.get("status", 0)):
+            raise RuntimeError(f"JSOC series_struct failed for {series}: {payload.get('error', payload)}")
+        _SERIES_STRUCT[name] = payload
+    return _SERIES_STRUCT[name]
+
+
+def typed_keywords(keywords: dict[str, str], series: str) -> dict:
+    """Keyword strings of one ``M=1`` listing typed as ``drms.Client.query`` types them (drms 0.9.1, pandas 3.0.5).
+
+    Integer keywords (short, int, longlong) written ``0x..`` are read as hex; every numeric keyword (those and float, double,
+    ``*recnum*``) goes through ``pandas.to_numeric(errors="coerce")``, whose parser and int/float inference decide the last
+    digit of each value; anything else (char, string, time) stays text. Old SOLRES/AISFM files on E:/sdo were written so.
+    """
+    import pandas as pd
+
+    kinds = {item["name"]: item.get("type") for item in series_struct(series).get("keywords", [])}
+    integer = {name for name, kind in kinds.items() if kind in ("short", "int", "longlong")}
+    numeric = integer | {name for name, kind in kinds.items() if kind in ("float", "double")} | {"*recnum*", "*sunum*", "*size*"}
+    values: dict = {}
+    for name, text in keywords.items():
+        value = text
+        if name in integer and str(text).startswith(("0x", "0X")):
+            value = int(str(text), 16)
+        if name in numeric:
+            value = pd.to_numeric(pd.Series([value], dtype=object), errors="coerce").iloc[0]
+            value = value.item() if hasattr(value, "item") else value
+        values[name] = value
+    return values
+
+
+def _missing(value) -> bool:
+    return value is None or (isinstance(value, float) and math.isnan(value))
+
+
+_SEGMENT_STATISTIC = re.compile(r"^(BUNIT|DATAKURT|DATAMAX|DATAMEAN|DATAMEDN|DATAMIN|DATARMS|DATASKEW|DATAVALS|MISSVALS)_\d{3}$")
+_TIMESTAMP_KEYS = {"T_REC", "TRECEPOC", "T_OBS", "DATE-OBS", "DATE", "DATE_ME", "DATE_S", "ISPPKTIM"}
+_BLANK_EXPORT_KEYS = {"BKEYD1", "BKEYD2", "BKEYD3", "BKEYI1", "BKEYI2", "BKEYI3", "CALVER32", "CSYSER1", "CSYSER2"}
 
 
 def _normalize_jsoc_fits_headers(
@@ -370,48 +355,81 @@ def _normalize_jsoc_fits_headers(
     segment: str,
     primary_keys: str,
 ) -> None:
-    if hdu_index != 0:
-        hdul[0].header["BITPIX"] = 8
+    """Write one record's ``M=1`` keywords into ``hdul`` as a JSOC export does (contract ``jsoc-export-v2``).
+
+    A port of the old SOLRES ``normalize_jsoc_fits_headers`` (aisfm-next 1d67d9d^ src/solres/observations/download/
+    jsoc_fits.py) fed with ``typed_keywords``: rebuilt from the SUMS file it gives E:/sdo/disk/20220122_120000/hmi_los.fits
+    byte for byte. Per-segment statistics (``BUNIT_003`` ...) go to the segment at its series_struct position.
+    """
+    key = typed_keywords(keywords, series)
+    hdul[0].header["BITPIX"] = 8
     header = hdul[hdu_index].header
     aliases = {
-        "DATE__OBS": "DATE_OBS",
+        "DATE__OBS": "DATE-OBS",
         "T_REC_epoch": "TRECEPOC",
         "T_REC_step": "TRECSTEP",
         "T_REC_unit": "TRECUNIT",
         "NOISEMASK": "NOISEMAS",
     }
-    for name, value in keywords.items():
-        if name in {"*recnum*", "T_REC_roun"}:
+    for name, value in key.items():
+        if name in {"*recnum*", "T_REC_roun"} or _SEGMENT_STATISTIC.match(name):
             continue
-        if name == "COMMENT" and str(value).strip().lower() in {"", "missing", "nan", "none"}:
+        # A missing COMMENT written as None would serialize an astropy Undefined object with its process address.
+        if name == "COMMENT" and (_missing(value) or isinstance(value, str) and value.lower() in {"missing", "nan"}):
             continue
+        if _missing(value):
+            if name in {"CRDER1", "CRDER2"}:
+                value = 0.0
+            if _missing(value) and name not in header and name not in _BLANK_EXPORT_KEYS:
+                continue
+            if name in header:
+                header.remove(name, remove_all=True)
+            if _missing(value):
+                value = None
+        elif isinstance(value, str) and value.lower() in {"missing", "nan"} or name.startswith("ROI_") and value == -(2**31):
+            value = None
         export_name = aliases.get(name, name)
-        coerced = _coerce_fits_value(export_name, value)
-        if export_name == "HISTORY" and coerced is not None:
-            for line in str(coerced).splitlines():
+        if export_name in _TIMESTAMP_KEYS and isinstance(value, str):
+            value = format_export_time(value)
+        if export_name == "HISTORY":
+            for line in (value or "").splitlines():
                 header.add_history(_fits_printable_ascii(line))
             continue
-        if export_name in header:
-            header.remove(export_name, remove_all=True)
-        header[export_name] = coerced
+        if isinstance(value, str):
+            value = _fits_printable_ascii(value)
+        header[export_name] = value
 
-    recnum = keywords.get("*recnum*")
-    if recnum is not None:
-        header["DRMS_ID"] = f"{series}:{int(str(recnum), 0)}:{segment}"
+    names = [item.get("name") for item in series_struct(series).get("segments", [])]
+    if segment in names and f"BUNIT_{names.index(segment):03d}" in key:
+        _copy_segment_statistics(header, key, names.index(segment))
+
+    recnum = key.get("*recnum*")
+    if not _missing(recnum):
+        recnum = int(recnum)
+        header["DRMS_ID"] = f"{series}:{recnum}:{segment}"
         header["PRIMARYK"] = primary_keys
-        header["RECNUM"] = int(str(recnum), 0)
+        header["RECNUM"] = recnum
         header["LONGSTRN"] = "OGIP 1.0"
 
-    for stale_key in (
-        "DATE__OBS",
-        "T_REC_epoch",
-        "T_REC_step",
-        "T_REC_unit",
-        "T_REC_roun",
-        "TRECROUN",
-        "NOISEMASK",
-    ):
+    for stale_key in ("DATE_OBS", "DATE__OBS", "T_REC_epoch", "T_REC_step", "T_REC_unit", "T_REC_roun", "TRECROUN", "NOISEMASK"):
         header.pop(stale_key, None)
+    if series == "aia.lev1_euv_12s":
+        header.pop("BLD_VERS", None)
+        header.pop("ROI_NWIN", None)
+
+
+def _copy_segment_statistics(header, key: dict, segment_index: int) -> None:
+    for base in ("BUNIT", "DATAKURT", "DATAMAX", "DATAMEAN", "DATAMEDN", "DATAMIN", "DATARMS", "DATASKEW", "DATAVALS", "MISSVALS"):
+        value = key.get(f"{base}_{segment_index:03d}")
+        if _missing(value) or isinstance(value, str) and value.strip().lower() in {"", "missing", "nan", "none"}:
+            value = "" if base == "BUNIT" else None
+        elif base == "BUNIT":
+            value = value.strip()
+        elif base in {"DATAVALS", "MISSVALS"}:
+            value = int(value)
+        else:
+            value = float(value)
+        header[f"_{base}" if base in {"BUNIT", "DATAMIN", "DATAMAX"} else base] = value
 
 
 def jsoc_segment_url(value: str, base_url: str = JSOC_BASE_URL) -> str:

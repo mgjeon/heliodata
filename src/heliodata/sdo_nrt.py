@@ -5,7 +5,7 @@ These were the library half of the retired standalone collector scripts/collect_
 wrote outside D:/raw). The NRT collectors are the only HMI collectors.
 
 Every JSOC segment is stored with its DRMS keywords in the FITS header (the JSOC export contract,
-``jsoc._normalize_jsoc_fits_headers``): SUMS segments carry only the array. The receipt keeps the
+``jsoc._normalize_jsoc_fits_headers``, ``M=1`` keywords typed as drms types them): SUMS segments carry only the array. The receipt keeps the
 SHA-256 and size of the bytes JSOC served as ``raw_sha256``/``raw_bytes``.
 """
 from concurrent.futures import ThreadPoolExecutor
@@ -79,7 +79,7 @@ def attach_keywords(path, item, primary_keys, recnum=None, series=None):
         os.replace(normalized, path)
     finally:
         normalized.unlink(missing_ok=True)
-    return {**verified, **raw, 'header_keywords': 'jsoc-export-v1' if recnum is not None else 'jsoc-keywords-no-recnum-v1'}
+    return {**verified, **raw, 'header_keywords': 'jsoc-export-v2' if recnum is not None else 'jsoc-keywords-no-recnum-v2'}
 
 
 def medoc_source(item):

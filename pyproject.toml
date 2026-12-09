@@ -9,6 +9,7 @@ dependencies = [
   "requests>=2.32",
   "sunpy>=6.0",
   "rawarchive",
+  "pandas>=3.0",
 ]
 
 [dependency-groups]
@@ -29,5 +30,6 @@ packages = ["src/heliodata"]
 testpaths = ["tests"]
 
 [tool.uv]
-# The versions the PHOMAP collectors ran with when the code moved here (phomap uv.lock, 2026-12-08).
-constraint-dependencies = ["astropy==8.0.1", "numpy==2.5.2", "sunpy==8.0.0", "requests==2.34.2"]
+# The versions the PHOMAP collectors ran with when the code moved here (phomap uv.lock, 2026-12-08). pandas: the version
+# whose to_numeric typed the old SOLRES/AISFM JSOC headers (jsoc.typed_keywords), so header bytes stay reproducible.
+constraint-dependencies = ["astropy==8.0.1", "numpy==2.5.2", "sunpy==8.0.0", "requests==2.34.2", "pandas==3.0.5"]

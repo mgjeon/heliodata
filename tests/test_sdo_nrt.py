@@ -149,8 +149,13 @@ def test_hmi_collector_defaults_to_jsoc(tmp_path):
     assert HMI(tmp_path, provider='auto').provider == 'auto'
 
 
-def test_segments_are_stored_with_their_drms_keywords(tmp_path):
+def test_segments_are_stored_with_their_drms_keywords(monkeypatch, tmp_path):
     """A SUMS segment holds only the array; the stored file carries the record's keywords like a JSOC export."""
+    types = {'T_REC': 'time', 'T_OBS': 'time', 'CRPIX1': 'float', 'CDELT1': 'float', 'CTYPE1': 'string', 'QUALITY': 'int',
+             'BUNIT': 'string', 'CAR_ROT': 'int', 'DATE': 'time'}
+    struct = {'keywords': [{'name': k, 'type': t} for k, t in types.items()], 'segments': []}
+    monkeypatch.setitem(collector.jsoc._SERIES_STRUCT, 'hmi.m_720s_nrt', struct)
+    monkeypatch.setitem(collector.jsoc._SERIES_STRUCT, 'hmi.synoptic_mr_720s_nrt', struct)
     data = np.arange(256, dtype=np.float32).reshape(16, 16)
     compressed = tmp_path / 'magnetogram.fits'
     fits.HDUList([fits.PrimaryHDU(), fits.CompImageHDU(data)]).writeto(compressed)
@@ -165,7 +170,7 @@ def test_segments_are_stored_with_their_drms_keywords(tmp_path):
     assert header['T_OBS'] == '2026.11.11_14:59:18.020_TAI' and header['CRPIX1'] == 8.5 and header['CTYPE1'] == 'HPLN-TAN'
     assert header['DRMS_ID'] == 'hmi.M_720s_nrt:695570:magnetogram' and header['RECNUM'] == 695570 and 'T_REC_index' not in header
     assert result['raw_sha256'] == raw_sha and result['sha256'] == collector.jsoc._sha256_file(compressed) != raw_sha
-    assert result['header_keywords'] == 'jsoc-export-v1'
+    assert result['header_keywords'] == 'jsoc-export-v2'
 
     plain = tmp_path / 'synopMr.fits'
     fits.PrimaryHDU(data).writeto(plain)
@@ -175,5 +180,5 @@ def test_segments_are_stored_with_their_drms_keywords(tmp_path):
     with fits.open(plain) as hdus:
         assert hdus[0].header['CAR_ROT'] == 2317 and hdus[0].header['CTYPE1'] == 'CRLN-CEA' and 'DRMS_ID' not in hdus[0].header
         assert np.array_equal(hdus[0].data, data)
-    assert result['header_keywords'] == 'jsoc-keywords-no-recnum-v1'
+    assert result['header_keywords'] == 'jsoc-keywords-no-recnum-v2'
     assert not (tmp_path / 'synopMr.fits.keywords').exists()

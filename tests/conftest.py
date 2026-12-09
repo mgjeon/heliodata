@@ -30,3 +30,20 @@ def _isolated_d_drive_mutex(monkeypatch):
     monkeypatch.setattr(locking, "D_DRIVE_MUTEX", name)
     # Modules can import the functions before fixtures run. Keep those references isolated too.
     monkeypatch.setattr(locking.d_drive_mutex_exists, "__defaults__", (name,))
+
+
+@pytest.fixture(autouse=True)
+def _offline_series_struct(monkeypatch):
+    """Header normalization types keywords by JSOC series_struct; a test sets the structure it needs instead of asking JSOC."""
+    from heliodata import jsoc
+
+    known = {}
+    monkeypatch.setattr(jsoc, "_SERIES_STRUCT", known)
+    real = jsoc.series_struct
+
+    def offline(series):
+        if series.lower() not in known:
+            pytest.fail(f"test asked JSOC for the series_struct of {series}")
+        return real(series)
+
+    monkeypatch.setattr(jsoc, "series_struct", offline)
