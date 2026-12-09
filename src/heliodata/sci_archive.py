@@ -726,6 +726,14 @@ def refresh(path: Path, start: datetime = START, stop: datetime | None = None, r
     return {"listed": done, "failed": failed}
 
 
+def held_on_f(sizes: dict[str, int]) -> dict[str, int]:
+    """Let a file kept on F: (catalogue path f-raw/<target>, moved there from D: to free space) count as held at its D: target."""
+    for path, size in list(sizes.items()):
+        if path.startswith("f-raw/"):
+            sizes.setdefault(path[len("f-raw/"):], size)
+    return sizes
+
+
 def mark_held(path: Path, root: Path | None = None) -> int:
     """Set `held` and the real size of every row whose target the raw catalogue (heliodata.raw_catalog, synced first) holds as a
     current file; clear it where the catalogue holds none. One catalogue read replaces a stat per row (2.1 million rows)."""
@@ -737,6 +745,7 @@ def mark_held(path: Path, root: Path | None = None) -> int:
     raw_catalog.sync(root, progress=lambda line: None)
     with closing(sqlite3.connect(raw_catalog.database(root).as_uri() + "?mode=ro", uri=True)) as catalogue:
         sizes = dict(catalogue.execute("SELECT path, bytes FROM files WHERE kind='observation' AND status='current'"))
+    held_on_f(sizes)
     changed = 0
     with closing(connect(path)) as db, db:
         for key, name, target, held, size in db.execute("SELECT key, name, target, held, bytes FROM items").fetchall():

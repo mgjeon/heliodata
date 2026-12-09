@@ -82,3 +82,8 @@ def test_merona_gong_and_adapt_rows_go_to_f(monkeypatch):
     assert [(i["key"], i["target"]) for i in items] == [("ADAPT-gong-noon", f"f-raw/map/adapt/gong/{noon}")]
     keys = {scope.split(":")[0] for scope, _ in on_demand.scopes({"GONG-zqs", "ADAPT-gong-noon"})}
     assert keys == {"gong-zqs", "adapt-gong-noon"}
+
+
+def test_a_file_moved_to_f_counts_as_held_at_its_d_target():
+    sizes = sci_archive.held_on_f({"f-raw/sci/sdo/hmi/M_720s/jsoc/2022/01/22/a.fits": 5, "sci/x.fits": 1, "f-raw/sci/x.fits": 9})
+    assert sizes["sci/sdo/hmi/M_720s/jsoc/2022/01/22/a.fits"] == 5 and sizes["sci/x.fits"] == 1
