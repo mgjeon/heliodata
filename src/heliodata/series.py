@@ -215,12 +215,15 @@ def with_key(url: str) -> str:
 
 
 def donki_cme(start: date, stop: date) -> Iterator[Item]:
-    for year in range(start.year, stop.year + (stop > date(stop.year, 1, 1))):
-        last = min(date(year, 12, 31), stop - timedelta(days=1))
-        refresh = 24.0 if year >= _today().year - 1 else None
-        yield Item(f"https://api.nasa.gov/DONKI/CMEAnalysis?startDate={year}-01-01&endDate={last:%Y-%m-%d}"
+    # One file per month: DONKI refuses a date range over 60 days (HTTP 400).
+    recent = date(_today().year, _today().month, 1) - timedelta(days=40)
+    for month in months(start, stop):
+        following = date(month.year + (month.month == 12), month.month % 12 + 1, 1)
+        last = min(following, stop) - timedelta(days=1)
+        yield Item(f"https://api.nasa.gov/DONKI/CMEAnalysis?startDate={month:%Y-%m-%d}&endDate={last:%Y-%m-%d}"
                    f"&mostAccurateOnly=false&api_key={DONKI_KEY}",
-                   f"series/nasa/donki-cme-analysis/donki_cme_analysis_{year}.json", refresh, _json_list)
+                   f"series/nasa/donki-cme-analysis/{month:%Y}/donki_cme_analysis_{month:%Y%m}.json",
+                   24.0 if month >= recent else None, _json_list)
 
 
 def _json_list(data: bytes) -> bytes:

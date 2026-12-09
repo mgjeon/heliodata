@@ -56,8 +56,9 @@ def test_products_cover_months_years_and_start_dates():
     assert months == [date(2017, 11, 1), date(2017, 12, 1), date(2018, 1, 1)]
     omni = list(series.items("omni-hro-1min", date(2017, 7, 1), date(2017, 8, 1)))
     assert [i.target for i in omni] == ["series/spdf/omni-hro-1min/2017/omni_hro_1min_20170701_v01.cdf"]
-    donki = list(series.items("donki-cme", date(2024, 1, 1), date(2026, 1, 1)))
-    assert [i.target.rsplit("_", 1)[-1] for i in donki] == ["2024.json", "2025.json"]
+    donki = list(series.items("donki-cme", date(2024, 1, 1), date(2024, 3, 15)))
+    assert [i.target.rsplit("_", 1)[-1] for i in donki] == ["202401.json", "202402.json", "202403.json"]
+    assert "startDate=2024-02-01&endDate=2024-02-29" in donki[1].url and "endDate=2024-03-14" in donki[2].url
     psp = [i for i in series.items("horizons", date(2017, 1, 1), date(2019, 1, 1)) if "/psp/" in i.target]
     assert [i.target.rsplit("_", 1)[-1] for i in psp] == ["2018.txt"] and "START_TIME='2018-08-13'" in psp[0].url
 
