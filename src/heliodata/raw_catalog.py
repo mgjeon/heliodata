@@ -350,7 +350,8 @@ def held(names, root: Path | None = None, db_path: Path | None = None) -> set[st
     return found
 
 
-HEADER_TIME = {"HMI": "hmi", "AIA": "aia"}  # names without a time (JSOC) or with only the slot (AIA synoptic): read the header
+HEADER_TIME = {"HMI": "hmi", "MDI": "hmi", "AIA": "aia"}  # names without a time (JSOC) or with only the slot (AIA synoptic)
+FITS_SUFFIXES = (".fits", ".fts", ".fit", ".fz", ".fits.gz", ".fts.gz")
 
 
 def disk_gate(*, clock=datetime.now, mutex_busy=None, queue=None, monotonic=time.monotonic, sleep=time.sleep):
@@ -403,6 +404,33 @@ def _allow_sync_start(gate, previous_seconds, progress, *, clock, interval=DEFAU
     if estimated > required:
         progress(f"warning: raw catalogue sync budget {estimated:.1f} s exceeds the start window; capped at {required:.1f} s")
     return True
+
+
+def fill_times(root: Path | None = None, db_path: Path | None = None, *, prefix: str | None = None, progress=print) -> dict:
+    """Observation times from the FITS header of current observation files that have none (JSOC and MDI records, cubes, other
+    instruments whose names carry no time). Rows that stay without one are returned in `missing` (path, reason)."""
+    from .fits_time import native_time
+
+    root = _root(root)
+    filled, missing = 0, []
+    with closing(connect(db_path or database(root))) as db:
+        where, values = ("AND path GLOB ? ", (prefix + "*",)) if prefix else ("", ())
+        rows = db.execute("SELECT path, instrument FROM files WHERE kind='observation' AND status='current' AND observed IS NULL "
+                          f"{where}ORDER BY path", values).fetchall()
+        for relative, instrument in rows:
+            if not relative.lower().endswith(FITS_SUFFIXES):
+                missing.append((relative, "not FITS: the provider file is a series with its own time column"))
+                continue
+            try:
+                observed = native_time(root / relative, HEADER_TIME.get(instrument, "other"))[0].timestamp()
+            except Exception as exc:  # noqa: BLE001  each one is reported
+                missing.append((relative, f"{type(exc).__name__}: {exc}"[:200]))
+                continue
+            with db:
+                db.execute("UPDATE files SET observed=? WHERE path=?", (observed, relative))
+            filled += 1
+    progress(f"times filled {filled}, still missing {len(missing)}")
+    return {"filled": filled, "missing": missing}
 
 
 def enrich(root: Path | None = None, db_path: Path | None = None, limit: int = 300, gate=None, progress=print, *,
