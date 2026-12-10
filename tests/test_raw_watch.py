@@ -31,7 +31,7 @@ def test_apply_stores_new_files_walks_new_folders_and_drops_vanished_trees(tmp_p
     moved_in = root / "nrt/sdo/hmi/M_720s_nrt/jsoc/2026/12/10"
     moved_in.mkdir(parents=True)
     (moved_in / "hmi.M_720s_nrt.698999.magnetogram.fits").write_bytes(b"y")
-    assert raw_watch.apply({"nrt/sdo/hmi/M_720s_nrt/jsoc/2026/12/10"}, root)["walked"] == 1
+    assert raw_watch.apply({"nrt/sdo/hmi/M_720s_nrt/jsoc/2026/12/10"}, root)["stored"] == 1
     assert len(rows(root)) == 2
     one.unlink()
     for item in sorted(moved_in.iterdir()):
@@ -49,3 +49,16 @@ def test_pending_hands_over_a_path_only_after_it_is_quiet(tmp_path):
     now[0] = raw_watch.QUIET_SECONDS
     assert pending.ready() == {FITS}
     assert pending.ready() == set()
+
+
+def test_apply_leaves_an_unchanged_file_and_its_sha256_alone(tmp_path):
+    root = tmp_path / "raw"
+    one = root / FITS
+    one.parent.mkdir(parents=True)
+    one.write_bytes(b"x")
+    raw_watch.apply({FITS}, root)
+    with sqlite3.connect(raw_catalog.database(root)) as db:
+        db.execute("UPDATE files SET sha256='abc' WHERE path=?", (FITS,))
+    assert raw_watch.apply({FITS}, root) == {"stored": 0, "unchanged": 1, "removed": 0}
+    with sqlite3.connect(raw_catalog.database(root)) as db:
+        assert db.execute("SELECT sha256 FROM files WHERE path=?", (FITS,)).fetchone()[0] == "abc"

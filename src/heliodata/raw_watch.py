@@ -72,34 +72,38 @@ def catalogue_path(path: Path, roots=ROOTS) -> str | None:
 
 
 def apply(changed: set[str], root: Path, db_path: Path | None = None) -> dict:
-    """Bring the rows of `changed` catalogue paths in line with the disk: store files, walk new directories, drop vanished
-    paths with everything below them."""
-    rows, gone, walked = [], [], 0
+    """Bring the rows of `changed` catalogue paths in line with the disk: store new or changed files, walk new directories,
+    drop vanished paths with everything below them. A file whose size and mtime match its row is left alone, so its SHA-256
+    and observation time stay (reading a file raises change notifications too; on 2026-12-10 those re-registrations erased
+    the SHA-256 a catalogue enrich had just written)."""
+    found, gone = [], []
     for relative in sorted(changed):
         path = root / relative
         try:
             if path.is_file():
                 stat = path.stat()
-                row = raw_catalog.describe(root, relative, stat.st_size, stat.st_mtime)
-                if row is not None:
-                    rows.append(row)
+                found.append((relative, stat.st_size, stat.st_mtime))
             elif path.is_dir():
-                for sub, size, mtime in raw_catalog._walk(root, (relative,)):
-                    row = raw_catalog.describe(root, sub, size, mtime)
-                    if row is not None:
-                        rows.append(row)
-                        walked += 1
+                found.extend(raw_catalog._walk(root, (relative,)))
             else:
                 gone.append(relative)
         except OSError:
             continue
     with closing(raw_catalog.connect(db_path or raw_catalog.database(root))) as db, db:
+        rows = []
+        for relative, size, mtime in found:
+            held = db.execute("SELECT bytes, mtime FROM files WHERE path=?", (relative,)).fetchone()
+            if held is not None and held[0] == size and held[1] == mtime:
+                continue
+            row = raw_catalog.describe(root, relative, size, mtime)
+            if row is not None:
+                rows.append(row)
         if rows:
             db.executemany(f"INSERT OR REPLACE INTO files VALUES ({','.join('?' * 18)})", rows)
         removed = 0
         for relative in gone:
             removed += db.execute("DELETE FROM files WHERE path=? OR path GLOB ?", (relative, relative + "/*")).rowcount
-    return {"stored": len(rows), "walked": walked, "removed": removed}
+    return {"stored": len(rows), "unchanged": len(found) - len(rows), "removed": removed}
 
 
 def _state(db_path: Path, key: str, value: float | None = None) -> float | None:
