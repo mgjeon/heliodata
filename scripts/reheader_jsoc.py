@@ -11,6 +11,8 @@ JSOC SUMS bytes and stay as they are; only the header of the HDU holding DRMS_ID
 from __future__ import annotations
 
 import argparse
+import os
+import re
 import threading
 from concurrent.futures import ThreadPoolExecutor
 import hashlib
@@ -168,7 +170,12 @@ def verify(path: Path, out: Path) -> dict:
 def held_identity(path: Path) -> tuple[str, str, str, str, int | None]:
     """(series, recnum, segment, T_REC as DRMS accepts it in a list, AIA wavelength) from the held header."""
     with fits.open(path, memmap=False, lazy_load_hdus=True) as hdus:
-        header = next(hdu.header for hdu in hdus if "DRMS_ID" in hdu.header)
+        header = next((hdu.header for hdu in hdus if "DRMS_ID" in hdu.header), None)
+        if header is None:  # a SUMS segment stored without its keywords: the identity is in the file name
+            match = re.match(r"^([a-z]+\.[A-Za-z0-9_]+)\.(\d+)\.([A-Za-z0-9_]+)\.fits$", path.name)
+            if match is None:
+                raise ValueError(f"no DRMS_ID and no JSOC name: {path}")
+            return match[1], match[2], match[3], "", None
         series, recnum, segment = str(header["DRMS_ID"]).split(":")
         t_rec = str(header["T_REC"])
         wave = int(header["WAVELNTH"]) if series.startswith("aia.") else None
@@ -177,9 +184,18 @@ def held_identity(path: Path) -> tuple[str, str, str, str, int | None]:
     return series, recnum, segment, t_rec, wave
 
 
-def listings(series: str, segment: str, t_recs: list[str], wave: int | None) -> dict[str, dict]:
-    """recnum -> M=1 listing row of the records at these T_REC values (one JSOC request)."""
-    ds = f"{series}[{','.join(sorted(set(t_recs)))}]" + (f"[{wave}]" if wave is not None else "")
+def listings(series: str, segment: str, t_recs: list[str], wave: int | None, recnums: list[str] = ()) -> dict[str, dict]:
+    """recnum -> M=1 listing row of the records at these T_REC values (one JSOC request); records without a known T_REC are
+    listed by record number."""
+    if not any(t_recs):
+        rows = {}
+        for recnum in recnums:
+            rows.update(listings_ds(f"{series}[:#{recnum}]", segment))
+        return rows
+    return listings_ds(f"{series}[{','.join(sorted(set(t_recs)))}]" + (f"[{wave}]" if wave is not None else ""), segment)
+
+
+def listings_ds(ds: str, segment: str) -> dict[str, dict]:
     payload = jsoc._jsoc_info({"op": "rs_list", "ds": ds, "key": "**ALL**,*recnum*", "seg": segment, "M": "1"})
     if int(payload.get("status", 0)):
         raise RuntimeError(f"JSOC list failed for {ds[:120]}: {payload.get('error', payload)}")
@@ -197,6 +213,7 @@ def reheader(path: Path, row: dict, journal) -> str:
     series, recnum, segment, *_ = held_identity(path)
     keywords = jsoc._keyword_map(row)
     held = path.read_bytes()
+    bare = b"DRMS_ID" not in held[:200_000]
     if series.startswith(SUMS_HEADER_SERIES):
         storage = next(s["storage_path"] for s in jsoc._segment_list(row) if s["name"] == segment)
         new = rebuild(with_sums_headers(held, sums_headers(jsoc.jsoc_segment_url(storage))), keywords, series, segment)
@@ -204,8 +221,21 @@ def reheader(path: Path, row: dict, journal) -> str:
         new = rebuild(path, keywords, series, segment, held=True)
     if new == held:
         return "unchanged"
-    if len(new) != len(held) or header_spans(new) != header_spans(held) or data_units(new) != data_units(held):
-        return "layout differs, left as is"
+    if data_units(new) != data_units(held):
+        return "data differs, left as is"
+    if len(new) != len(held) or header_spans(new) != header_spans(held):
+        if not bare:
+            return "layout differs, left as is"
+        # Stored without keywords: the full header no longer fits, so the whole file is replaced (same data units).
+        entry = json.dumps({"file": str(path), "sha256_before": hashlib.sha256(held).hexdigest(),
+                            "sha256_after": hashlib.sha256(new).hexdigest(), "whole_file": True})
+        with JOURNAL_LOCK:
+            journal.write(entry + "\n")
+            journal.flush()
+        partial = path.with_name(path.name + ".reheader.part")
+        partial.write_bytes(new)
+        os.replace(partial, path)
+        return "rewritten whole"
     spans = header_spans(held)
     entry = json.dumps({"file": str(path), "sha256_before": hashlib.sha256(held).hexdigest(),
                         "sha256_after": hashlib.sha256(new).hexdigest(), "headers_before": [held[a:b].hex() for a, b in spans]})
@@ -237,15 +267,15 @@ def run(paths: list[Path], out: Path, batch: int = 50) -> dict:
             series, recnum, segment, t_rec, wave = held_identity(path)
         except (OSError, ValueError, KeyError, StopIteration):
             continue
-        groups.setdefault((series, segment, wave), []).append((path, recnum, t_rec))
+        groups.setdefault((series, segment, wave, bool(t_rec)), []).append((path, recnum, t_rec))
     counts: dict[str, int] = {}
     done = {line.split("\t")[0] for line in open(out / "done.tsv", encoding="utf-8")} if (out / "done.tsv").exists() else set()
     with open(out / "journal.jsonl", "a", encoding="utf-8") as journal, open(out / "done.tsv", "a", encoding="utf-8") as log:
-        for (series, segment, wave), items in groups.items():
+        for (series, segment, wave, _), items in groups.items():
             items = [item for item in items if str(item[0]) not in done]
             for start in range(0, len(items), batch):
                 chunk = items[start:start + batch]
-                rows = listings(series, segment, [t for _, _, t in chunk], wave)
+                rows = listings(series, segment, [t for _, _, t in chunk], wave, [r for _, r, _ in chunk])
 
                 def one(item, rows=rows):
                     path, recnum, _ = item
