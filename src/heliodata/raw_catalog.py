@@ -405,7 +405,8 @@ def _allow_sync_start(gate, previous_seconds, progress, *, clock, interval=DEFAU
     return True
 
 
-def enrich(root: Path | None = None, db_path: Path | None = None, limit: int = 300, gate=None, progress=print) -> dict:
+def enrich(root: Path | None = None, db_path: Path | None = None, limit: int = 300, gate=None, progress=print, *,
+           prefix: str | None = None, max_rate_mb: float | None = 50) -> dict:
     """Fill the SHA-256 of up to `limit` current observation files that have none, NRT first and newest first, and for HMI
     and AIA the actual observation time from the FITS header (phomap.native_observations.native_time, the time the receipts
     record). `gate` runs before each file. Returning False ends the pass with `deferred=True`. Gates returning None
@@ -417,8 +418,11 @@ def enrich(root: Path | None = None, db_path: Path | None = None, limit: int = 3
     done = failed = 0
     deferred = False
     with closing(connect(db_path or database(root))) as db:
+        # `prefix` keeps one archive top (one drive): f-raw/ is E:, f-nrt/ is F:, anything else is D:.
+        where, values = ("AND path GLOB ? ", (prefix + "*",)) if prefix else ("", ())
         rows = db.execute("SELECT path, instrument FROM files WHERE kind='observation' AND status='current' AND sha256 IS NULL "
-                          "ORDER BY stream='nrt' DESC, COALESCE(observed, 0) DESC, day DESC LIMIT ?", (int(limit),)).fetchall()
+                          f"{where}ORDER BY stream='nrt' DESC, COALESCE(observed, 0) DESC, day DESC LIMIT ?",
+                          (*values, int(limit) if limit else -1)).fetchall()
         for relative, instrument in rows:
             if gate is not None and gate() is False:
                 progress("enrich deferred by disk gate")
@@ -426,7 +430,7 @@ def enrich(root: Path | None = None, db_path: Path | None = None, limit: int = 3
                 break
             path = root / relative
             try:
-                digest = sha256_file(path, max_rate_mb=50)
+                digest = sha256_file(path, max_rate_mb=max_rate_mb)
                 observed = None
                 if instrument in HEADER_TIME:
                     observed = native_time(path, HEADER_TIME[instrument])[0].timestamp()
@@ -487,6 +491,7 @@ def main() -> None:
     parser.add_argument("--interval", type=int, default=DEFAULT_WATCH_INTERVAL, help="watch: seconds between syncs")
     parser.add_argument("--enrich", type=int, default=300, help="watch, enrich: files per pass to give a SHA-256 (and header time)")
     parser.add_argument("--root", type=Path, default=ARCHIVE)
+    parser.add_argument("--prefix", help="enrich: only catalogue paths under this prefix (f-raw/ E:, f-nrt/ F:), all of them")
     for option in ("spacecraft", "instrument", "observation", "stream", "release", "provider", "name", "start", "stop"):
         parser.add_argument(f"--{option}")
     parser.add_argument("--status", default="current", help="current, superseded, or 'any'")
@@ -500,8 +505,11 @@ def main() -> None:
         if args.command == "sync":
             result = (sync(args.root, gate=gate) if _allow_sync_start(gate, DEFAULT_SYNC_SECONDS, print, clock=clock)
                       else {"deferred": True})
-        elif not gate():
+        elif args.prefix is None and not gate():
             result = {"deferred": True}
+        elif args.prefix is not None:  # stabilization (user, 2026-12-10): one drive, every file, no disk gate or rate cap
+            result = enrich(args.root, limit=0, prefix=args.prefix, max_rate_mb=None,
+                            progress=lambda line: print(line, flush=True))
         else:
             result = enrich(args.root, limit=args.enrich, gate=gate)
         print(json.dumps(result))
