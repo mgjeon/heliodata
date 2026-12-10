@@ -1,0 +1,135 @@
+# Provider addresses HELIODATA may reach (user decision 2026-12-10: downloads only from approved sources, enforced in code).
+# heliodata.approvals refuses any other http, https or ftp request from a HELIODATA process. Only the user adds or changes an
+# entry (the agent guard asks for approval on edits of this file). Each entry: a URL prefix, what it serves, the approval.
+
+[[source]]
+prefix = "http://jsoc.stanford.edu/"
+serves = "JSOC listings and SUMS segments (NRT HMI, science HMI/AIA, requested records)"
+approved = "NRT collection; science and requests as approved per request"
+
+[[source]]
+prefix = "https://jsoc1.stanford.edu/"
+serves = "JSOC SUMS segments, AIA synoptic NRT"
+approved = "NRT collection; science and requests"
+
+[[source]]
+prefix = "https://idoc-medoc.ias.u-psud.fr/"
+serves = "MEDOC mirror of hmi.m_720s_nrt (fallback)"
+approved = "NRT collection"
+
+[[source]]
+prefix = "https://stereo-ssc.nascom.nasa.gov/"
+serves = "STEREO SECCHI EUVI beacon and L0"
+approved = "NRT collection; science"
+
+[[source]]
+prefix = "https://soar.esac.esa.int/"
+serves = "Solar Orbiter PHI and EUI"
+approved = "NRT collection; science"
+
+[[source]]
+prefix = "https://www2.mps.mpg.de/"
+serves = "PHI LL02 listing"
+approved = "NRT collection"
+
+[[source]]
+prefix = "https://www.sidc.be/EUI/"
+serves = "EUI-FSI feeds and releases"
+approved = "NRT collection; science"
+
+[[source]]
+prefix = "https://data.observatory.be/"
+serves = "EUI data releases"
+approved = "science"
+
+[[source]]
+prefix = "https://gong.nso.edu/"
+serves = "GONG maps and ADAPT"
+approved = "NRT collection; MERONA requests 2026-12-09"
+
+[[source]]
+prefix = "https://gong2.nso.edu/"
+serves = "GONG synoptic maps"
+approved = "NRT collection"
+
+[[source]]
+prefix = "ftp://gong2.nso.edu/"
+serves = "GONG archive"
+approved = "NRT collection"
+
+[[source]]
+prefix = "https://spdf.gsfc.nasa.gov/pub/data/"
+serves = "OMNI and other SPDF series"
+approved = "series; MERONA OMNI 2024-06..2026-11 (board A33, A34)"
+
+[[source]]
+prefix = "https://wdc.kugi.kyoto-u.ac.jp/"
+serves = "Dst"
+approved = "series"
+
+[[source]]
+prefix = "https://kp.gfz.de/"
+serves = "Kp"
+approved = "series"
+
+[[source]]
+prefix = "https://services.swpc.noaa.gov/"
+serves = "SWPC real-time solar wind"
+approved = "series"
+
+[[source]]
+prefix = "https://api.nasa.gov/DONKI/"
+serves = "DONKI CME analyses"
+approved = "series"
+
+[[source]]
+prefix = "https://ssd.jpl.nasa.gov/api/"
+serves = "JPL Horizons vectors"
+approved = "series; AISFM Next request"
+
+[[source]]
+prefix = "https://geo.phys.spbu.ru/~tsyganenko/"
+serves = "TS05 input"
+approved = "series"
+
+[[source]]
+prefix = "https://iswa.ccmc.gsfc.nasa.gov/"
+serves = "iSWA WSA and WSA-ENLIL time lines"
+approved = "MERONA requests"
+
+[[source]]
+prefix = "https://archive.data.noaa.gov/satellite-spaceweather"
+serves = "NCEI SWPC WSA-ENLIL background runs"
+approved = "MERONA requests"
+
+[[source]]
+prefix = "https://helioforecast.space/"
+serves = "ICMECAT"
+approved = "series"
+
+[[source]]
+prefix = "https://izw1.caltech.edu/ACE/"
+serves = "Richardson and Cane ICME list"
+approved = "series"
+
+[[source]]
+prefix = "https://api.github.com/repos/University-of-Reading-Space-Science/"
+serves = "Reading time-dependent solar wind inputs (listing)"
+approved = "MERONA requests"
+
+[[source]]
+prefix = "https://raw.githubusercontent.com/University-of-Reading-Space-Science/"
+serves = "Reading time-dependent solar wind inputs (files)"
+approved = "MERONA requests"
+
+[[source]]
+prefix = "https://zenodo.org/records/22078280/"
+serves = "SBCross catalogue"
+approved = "MERONA request, board A35 2026-12-09"
+
+[[source]]
+prefix = "https://zenodo.org/records/23061201/"
+serves = "SBCross code v1.1"
+approved = "MERONA request, board A35 2026-12-09"
+
+# Approved removals and renames of held originals: [[change]] glob = "D:/raw/...", reason, approved. None open now.
