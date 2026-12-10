@@ -113,20 +113,27 @@ def main() -> int:
                 relative = source.relative_to(D).as_posix()
                 target, staged = F / relative, HOT / relative
                 size = source.stat().st_size
-                digest = sha256(source, rate)
-                how = None
-                if target.exists():
-                    if target.stat().st_size == size and sha256(target) == digest:
+                # One D: read per file: the copy hashes what it reads; the F: copy is then hashed on its own (SSD).
+                if target.exists() or staged.exists() and hot.get(relative, (None,))[0] == size:
+                    digest = sha256(source, rate)
+                    if target.exists():
+                        if target.stat().st_size != size or sha256(target) != digest:
+                            clash.writerow((relative, size, digest))
+                            continue
                         how = "already on F:"
+                    elif hot[relative][1] == digest and sha256(staged) == digest:
+                        target.parent.mkdir(parents=True, exist_ok=True)
+                        os.replace(staged, target)
+                        how = "renamed from F:/hot"
                     else:
-                        clash.writerow((relative, size, digest))
-                        continue
-                elif staged.exists() and hot.get(relative, (None, None)) == (size, digest) and sha256(staged) == digest:
-                    target.parent.mkdir(parents=True, exist_ok=True)
-                    os.replace(staged, target)
-                    how = "renamed from F:/hot"
+                        if copy(source, target, Rate(10_000)) != digest:
+                            target.unlink()
+                            clash.writerow((relative, size, digest, "copy mismatch"))
+                            continue
+                        how = "copied from D:"
                 else:
-                    if copy(source, target, rate) != digest:
+                    digest = copy(source, target, rate)
+                    if sha256(target) != digest:
                         target.unlink()
                         clash.writerow((relative, size, digest, "copy mismatch"))
                         continue
