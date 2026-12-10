@@ -1,6 +1,6 @@
 """Download from archives other than JSOC outside the VPN, when a run asks for it.
 
-curl is excluded from the VPN by split tunneling (PHOMAP docs/JSOC_VPN_OPERATIONS.md) and PHOMAP Python is not. JSOC needs the VPN,
+curl is excluded from the VPN by split tunneling (PHOMAP 935ed7c1^:docs/JSOC_VPN_OPERATIONS.md) and PHOMAP Python is not. JSOC needs the VPN,
 so it is never fetched this way. Only a run that sets PHOMAP_DIRECT_DOWNLOADS=1 changes route: the NRT collectors do not.
 A failure here is a failure of this route, so the caller falls back to its normal request through the VPN.
 """
@@ -19,12 +19,12 @@ SWITCH = "PHOMAP_DIRECT_DOWNLOADS"
 VPN_ONLY_SUFFIX = ".stanford.edu"
 # Hosts that answer faster through the VPN, so they stay on it even when a run asks for direct downloads. SOAR on 2026-11-12:
 # the same 4.4 MB EUI file took 128 s and 135 s by curl outside the VPN and 19.5 s by Python through it; STEREO SSC and GONG were
-# 3.5x and 2.7x faster outside (PHOMAP docs/SCI_ARCHIVE.md).
+# 3.5x and 2.7x faster outside (PHOMAP 935ed7c1^:docs/SCI_ARCHIVE.md).
 VPN_FASTER = ("soar.esac.esa.int",)
 SECONDS = 600
 # JSOC files (SUMS segments) outside the VPN, a separate switch the NRT collectors do not set. On 2026-11-12 an HMI magnetogram
 # came at 0.51-0.69 MB/s from the university line against 0.12-0.16 MB/s through the Korean and Seattle VPN exits, with no
-# block (PHOMAP docs/JSOC_VPN_OPERATIONS.md). curl bypasses the http.client hook of jsoc_guard, so each transfer is admitted there
+# block (PHOMAP 935ed7c1^:docs/JSOC_VPN_OPERATIONS.md). curl bypasses the http.client hook of jsoc_guard, so each transfer is admitted there
 # explicitly. http://jsoc.stanford.edu/SUM... always answers 302 to the same path on https://jsoc1.stanford.edu, so curl asks
 # there at once and follows no redirect: one admitted request is one request (a redirect fails and falls back to the VPN).
 JSOC_SWITCH = "PHOMAP_DIRECT_JSOC"

@@ -63,7 +63,7 @@ def ledger_path():
     override = os.environ.get('JSOC_GUARD_LEDGER')
     if override:
         return Path(override)
-    # HELIODATA keeps its ledger with the collection state under the raw archive (AGENTS.md: where HELIODATA works).
+    # HELIODATA keeps its ledger with the collection state under the raw archive.
     return Path(os.environ.get('HELIODATA_ROOT_RAW') or 'D:/raw')/'manifests'/'jsoc-guard'/'requests.log'
 
 

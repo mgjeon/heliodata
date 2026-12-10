@@ -17,7 +17,7 @@ from typing import Literal
 REPOSITORY = Path(__file__).resolve().parents[2]
 DEFAULT_ROOTS = {
     "raw": "D:/raw",        # canonical originals and collection state (manifests/phomap/{nrt,sci})
-    "scratch": "H:/heliodata", # disposable lookup caches (AGENTS.md: where HELIODATA works)
+    "scratch": "H:/heliodata", # disposable lookup caches
 }
 
 

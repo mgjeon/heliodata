@@ -1,5 +1,5 @@
 """Science (SCI) holdings from 2024-01-01 onward in the canonical raw archive (D:/raw): the full listing, its expected size, and what
-is already held. PHOMAP docs/SCI_ARCHIVE.md describes the products; this module only lists and measures, it downloads nothing.
+is already held. PHOMAP 935ed7c1^:docs/SCI_ARCHIVE.md describes the products; this module only lists and measures, it downloads nothing.
 
 Every NRT product has one science counterpart (2026-11-12 user decision):
 

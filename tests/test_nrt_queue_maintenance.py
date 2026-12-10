@@ -63,7 +63,7 @@ def checked(capsys, *argv):
 
 
 def test_rollback_check_accepts_only_an_existing_intact_queue_and_creates_nothing(tmp_path, capsys):
-    """The rollback check (PHOMAP docs/NRT_COLLECTION.md step 6) never creates a missing queue, which a plain
+    """The rollback check (PHOMAP 935ed7c1^:docs/NRT_COLLECTION.md step 6) never creates a missing queue, which a plain
     sqlite3.connect would do with an integrity_check of ok, and requires the items and scopes tables."""
     missing = tmp_path/'missing'/'queue.sqlite3'
     missing.parent.mkdir()

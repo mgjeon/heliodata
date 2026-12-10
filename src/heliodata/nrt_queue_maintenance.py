@@ -1,4 +1,4 @@
-"""Maintenance of the shared NRT queue while its collectors are stopped (T09 rollout, PHOMAP docs/NRT_COLLECTION.md).
+"""Maintenance of the shared NRT queue while its collectors are stopped (T09 rollout, PHOMAP 935ed7c1^:docs/NRT_COLLECTION.md).
 
 * ``backup``: a consistent copy through the SQLite backup API, checked with ``PRAGMA integrity_check``.
 * ``migrate``: install the count tables and triggers once, from a single process, verified before it commits.
@@ -129,7 +129,7 @@ def _collector_locks(root, stack):
         stack.callback(release)
     if running:
         raise QueueOpen(f'NRT collectors are still running: {", ".join(running)}; disable and stop their scheduled '
-                        'tasks first (PHOMAP docs/NRT_COLLECTION.md)')
+                        'tasks first (PHOMAP 935ed7c1^:docs/NRT_COLLECTION.md)')
 
 
 @contextmanager

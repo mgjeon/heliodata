@@ -47,7 +47,7 @@ def queue_metrics(path, now):
                 value['oldest_waiting'] = min(value.get('oldest_waiting', oldest), oldest)
         # The source side: the newest observation any listing returned (absent slots excluded)
         # and the last successful listing. The source delay is the report time minus that newest
-        # observation (PHOMAP docs/NRT_MONITOR.md), so it keeps growing when listings stop succeeding.
+        # observation (PHOMAP 935ed7c1^:docs/NRT_MONITOR.md), so it keeps growing when listings stop succeeding.
         for product, listed in scope_times(db, checked=True):
             out.setdefault(product, {})['source_checked'] = listed
     for value in out.values():

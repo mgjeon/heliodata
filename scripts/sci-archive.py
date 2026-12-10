@@ -10,7 +10,7 @@
     uv run --locked --no-sync python scripts/sci-archive.py coverage # per product: planned and held files, days, years, folders, gaps
 
 The monitoring page (page) and the map coverage audit (local-maps) stay in PHOMAP scripts/sci-archive.py, which reads the
-same listing. See PHOMAP docs/SCI_ARCHIVE.md.
+same listing. See PHOMAP 935ed7c1^:docs/SCI_ARCHIVE.md.
 """
 from __future__ import annotations
 

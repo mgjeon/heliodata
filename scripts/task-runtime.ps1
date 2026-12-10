@@ -29,6 +29,6 @@ function Assert-PhomapTaskDisabled([string]$Service) {
     $name = $PhomapTaskNames[$Service]
     $task = Get-ScheduledTask -TaskName $name -ErrorAction SilentlyContinue
     if ($task -and $task.State -ne 'Disabled') {
-        throw "'$name' is $($task.State). Disable it and stop its processes first (PHOMAP docs/OPERATIONS.md, cutover)."
+        throw "'$name' is $($task.State). Disable it and stop its processes first (PHOMAP docs/OPERATIONS.md)."
     }
 }

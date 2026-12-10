@@ -1,7 +1,7 @@
 # Register one hidden scheduled supervisor per NRT collector plus the raw catalogue sync.
 # Repeated triggers recover a terminated supervisor; a running supervisor keeps its mutex, so re-registration
 # never duplicates workers. A service is registered only when the PHOMAP task that ran it before is disabled
-# (Assert-PhomapTaskDisabled): take services over one by one with -Only (PHOMAP docs/OPERATIONS.md, cutover).
+# (Assert-PhomapTaskDisabled): take services over one by one with -Only (PHOMAP docs/OPERATIONS.md).
 #   & scripts\install-collectors.ps1 -Only phi
 [CmdletBinding()]
 param([string]$Root,[string[]]$Only=@())

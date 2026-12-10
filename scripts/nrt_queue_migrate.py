@@ -1,4 +1,4 @@
-"""NRT queue maintenance for the T09 core rollout (PHOMAP docs/NRT_COLLECTION.md, "T09 core rollout").
+"""NRT queue maintenance for the T09 core rollout (PHOMAP 935ed7c1^:docs/NRT_COLLECTION.md, "T09 core rollout").
 
     python scripts/nrt_queue_migrate.py backup --dest tmp/nrt-queue-backup
     python scripts/nrt_queue_migrate.py migrate --dry-run

@@ -23,7 +23,7 @@
 # (keep-nrt-running.ps1, save-nrt-status.ps1, phomap.nrt_products, nrt_report_job.py, nrt_status_report.py,
 # serve-orbits.py) on that root or without a root argument (the default), from any checkout, and their
 # descendants: an orphaned worker or one-off run (its parent gone), a supervisor started by hand, a process with a
-# task's arguments but another executable. The operator decides on each (PHOMAP docs/NRT_COLLECTION.md, step 2).
+# task's arguments but another executable. The operator decides on each (PHOMAP 935ed7c1^:docs/NRT_COLLECTION.md, step 2).
 # Neither: the PHOMAP Raw Catalog (-Service raw-catalog), runs on another root, and this script's own process.
 [CmdletBinding(PositionalBinding = $false)]
 param([switch]$Stop, [string[]]$ProcessId = @(), [string]$Repo, [string[]]$Service = @())
@@ -311,7 +311,7 @@ function Invoke-RolloutStop {
         }
         $review = @(Get-RolloutReview $processes $target $selection)
         if ($review.Count) {
-            Write-Output "NEEDS REVIEW, not stopped by this script (origin not certain; PHOMAP docs/NRT_COLLECTION.md, step 2):"
+            Write-Output "NEEDS REVIEW, not stopped by this script (origin not certain; PHOMAP 935ed7c1^:docs/NRT_COLLECTION.md, step 2):"
             $review | Format-List | Out-String -Width 4096
         } else {
             Write-Output 'Nothing needs review.'

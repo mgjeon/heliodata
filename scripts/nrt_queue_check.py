@@ -1,4 +1,4 @@
-"""Read-only check of the NRT queue for the T09 rollback (PHOMAP docs/NRT_COLLECTION.md, "T09 core rollout", step 6).
+"""Read-only check of the NRT queue for the T09 rollback (PHOMAP 935ed7c1^:docs/NRT_COLLECTION.md, "T09 core rollout", step 6).
 
     python scripts/nrt_queue_check.py                 # the collectors' queue
     python scripts/nrt_queue_check.py --file <copy>   # any queue file, such as a restored copy

@@ -1,6 +1,6 @@
 """Where newly received NRT originals go in the canonical raw archive (MERONA packages/rawarchive, D:/raw), and whether one is held.
 
-The NRT cutover was done on 2026-11-11 (PHOMAP docs/NRT_CUTOVER.md); since 2026-11-24 it is the only behaviour, with no switch:
+The NRT cutover was done on 2026-11-11 (PHOMAP 935ed7c1^:docs/NRT_CUTOVER.md); since 2026-11-24 it is the only behaviour, with no switch:
 - PHI LL02, EUI-FSI and EUVI beacon originals are published by ObservationStore at their rawarchive.layout path
   (nrt/so/phi/LL02/..., nrt/so/eui/L2/.../sidc-V<v>/..., nrt/sta/euvi/L0/...). The NRT catalog records that absolute path.
 - HMI, AIA and map originals (HMI, GONG, ADAPT) are written to their layout path. Their PHOMAP receipt (`<file>.json`, with the

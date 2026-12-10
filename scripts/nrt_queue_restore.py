@@ -1,4 +1,4 @@
-"""Restore the NRT queue from the step 4 backup in the T09 rollback (PHOMAP docs/NRT_COLLECTION.md, step 6).
+"""Restore the NRT queue from the step 4 backup in the T09 rollback (PHOMAP 935ed7c1^:docs/NRT_COLLECTION.md, step 6).
 
     python scripts/nrt_queue_restore.py --backup <backup .sqlite3> --sha256 <its recorded SHA-256>
 
