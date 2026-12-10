@@ -49,8 +49,8 @@ def test_medoc_requires_same_storage_unit(monkeypatch):
 
 
 def test_medoc_ranges_reassemble_every_byte(tmp_path):
-    from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
     import threading
+    from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
     payload = bytes(range(256)) * 129
     class Handler(BaseHTTPRequestHandler):
         def do_GET(self):
@@ -92,7 +92,7 @@ def test_auto_uses_medoc_only_after_jsoc_transport_failure(tmp_path, monkeypatch
     monkeypatch.setattr(collector, 'medoc_source', mirror)
     monkeypatch.setattr(collector, 'download_medoc', lambda u, p: fits.PrimaryHDU(np.ones((8, 8))).writeto(p))
     item = {'series': collector.SERIES[0], 'segment': {'storage_path': '/SUM/native.fits'}}
-    result, url, source = collector.acquire(item, tmp_path / 'raw.part', 'auto', 'https://jsoc1.stanford.edu')
+    _result, _url, source = collector.acquire(item, tmp_path / 'raw.part', 'auto', 'https://jsoc1.stanford.edu')
     assert calls == ['JSOC'] * 3 + ['MEDOC']
     assert source['provider'] == 'MEDOC'
     assert len(source['fallback_from_jsoc']) == 3
@@ -113,7 +113,7 @@ def test_auto_uses_jsoc_without_contacting_medoc(tmp_path, monkeypatch):
     fits.PrimaryHDU(np.ones((8, 8))).writeto(data)
     monkeypatch.setattr(collector, 'urlopen', lambda *a, **k: io.BytesIO(data.getvalue()))
     monkeypatch.setattr(collector, 'medoc_source', lambda _: pytest.fail('JSOC is healthy'))
-    result, url, source = collector.acquire(
+    _result, _url, source = collector.acquire(
         {'series': collector.SERIES[0], 'segment': {'storage_path': '/SUM/raw'}},
         tmp_path / 'raw.part', 'auto', 'https://jsoc1.stanford.edu')
     assert source['provider'] == 'JSOC'

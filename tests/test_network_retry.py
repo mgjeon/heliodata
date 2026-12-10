@@ -1,5 +1,7 @@
-import pytest
 from urllib.error import HTTPError
+
+import pytest
+
 from heliodata.network_retry import retry_network
 
 

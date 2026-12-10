@@ -18,11 +18,10 @@ import argparse
 import json
 import sys
 import time
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 
 from heliodata.sci_archive import database, mark_held, mark_hourly, refresh
-
 
 # The overall progress a running fetch writes every minute (heliodata.sci_fetch.Progress); status reads it while it is this fresh.
 SNAPSHOT = "sci-fetch-progress.json"
@@ -35,10 +34,10 @@ def status_text(p: dict) -> str:
     then one line per source lane with bytes left, its rate and finish, slowest first."""
     from datetime import timedelta
 
-    gb = lambda b: f"{b / 1e12:.2f} TB" if b >= 1e12 else f"{b / 1e9:.1f} GB"  # noqa: E731
+    gb = lambda b: f"{b / 1e12:.2f} TB" if b >= 1e12 else f"{b / 1e9:.1f} GB"
     line = (f"{p.get('stage', 1)}차{'(AIA)' if p.get('stage', 1) == 2 else '(AIA 제외)'} 전체 {p['percent']:.1f}% ({gb(p['held_bytes'])} / {gb(p['bytes'])}, {p['held']:,} / {p['files']:,}개), "
             f"남은 {gb(p['left_bytes'])} {p['left_files']:,}개, 최근 1시간 {p['rate_bytes_s'] / 1e6:.1f} MB/s ({p['recent']:,}개)")
-    kst = lambda t: f"{datetime.fromtimestamp(t, timezone.utc) + timedelta(hours=9):%Y-%m-%d %H:%M}"  # noqa: E731
+    kst = lambda t: f"{datetime.fromtimestamp(t, UTC) + timedelta(hours=9):%Y-%m-%d %H:%M}"
     line += f", 예상 완료 {kst(p['eta'])} KST" if p.get("eta") else ", 예상 완료 시각 없음(받은 파일이 없는 출처가 있음)"
     line += f", 실패 {p['failed']:,}개(다음 회차에 다시 받음), 자료 없음 {p['nofile']:,}개"
     names = {"jsoc": "JSOC(HMI·AIA·HMI 지도)", "soar": "SOAR(PHI)", "sidc": "SIDC(EUI)", "stereo": "STEREO(EUVI)", "http": "GONG·ADAPT"}
@@ -194,11 +193,11 @@ def main() -> None:
             args.output.write_text(result + "\n", encoding="utf-8")
         print(result)
         return
-    stamp = lambda: f"{datetime.now(timezone.utc):%H:%M:%S}"  # noqa: E731
+    stamp = lambda: f"{datetime.now(UTC):%H:%M:%S}"
     if args.command == "list":
         from heliodata.sci_archive import START
 
-        day = lambda text: datetime.strptime(text, "%Y-%m-%d").replace(tzinfo=timezone.utc)  # noqa: E731
+        day = lambda text: datetime.strptime(text, "%Y-%m-%d").replace(tzinfo=UTC)
         start, stop = day(args.start) if args.start else START, day(args.stop) if args.stop else None
         print(json.dumps(refresh(path, start=start, stop=stop, progress=lambda line: print(stamp(), line, flush=True), relist=args.relist,
                                  only=set(args.only) if args.only else None, aia=not args.no_aia)))
@@ -244,7 +243,7 @@ def main() -> None:
             query += f" LIMIT {int(args.limit)}"
         with sqlite3.connect(path.as_uri() + "?mode=ro", uri=True) as db:
             for key, name, observed, target, held, state in db.execute(query, values):
-                print(json.dumps({"key": key, "name": name, "observed_utc": datetime.fromtimestamp(observed, timezone.utc)
+                print(json.dumps({"key": key, "name": name, "observed_utc": datetime.fromtimestamp(observed, UTC)
                                   .isoformat(timespec="seconds"), "path": str(archive_root() / target), "held": bool(held),
                                   "state": state}))
         return
@@ -267,9 +266,8 @@ def main() -> None:
         print(status_text(report))
         return
     if args.command == "fetch":
-        from heliodata.sci_fetch import DiskGate, run, run_until_complete
-
         from heliodata.sci_archive import PLAN_RULE
+        from heliodata.sci_fetch import DiskGate, run, run_until_complete
 
         span = None
         if args.start or args.stop:  # one period only: [start, stop) by observation time

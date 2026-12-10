@@ -8,16 +8,16 @@ environment runs its scripts/nrt_report_page.py; without it only the status
 table is saved.
 """
 import argparse
-from datetime import datetime, timezone
 import os
-from pathlib import Path
 import subprocess
 import sys
 import time
+from datetime import UTC, datetime
+from pathlib import Path
 
 
 def log_line(log, text):
-    log.write(f'{datetime.now(timezone.utc).isoformat()} {text}\n')
+    log.write(f'{datetime.now(UTC).isoformat()} {text}\n')
     log.flush()
 
 
@@ -64,7 +64,7 @@ def main():
             return run_stage('html', [str(html/'.venv/Scripts/python.exe'), str(html/'scripts/nrt_report_page.py'),
                              '--root', str(args.root), '--latest', str(html/'tmp/nrt-report/index.html')],
                              log, 300, env=env, cwd=html)
-        except Exception as error:
+        except Exception as error:  # noqa: BLE001 (recorded or retried; one bad item must not stop the cycle)
             log_line(log, f'report job failed: {error!r}')
             return 1
 

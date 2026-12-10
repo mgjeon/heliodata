@@ -4,12 +4,12 @@ Read-only: scheduled-task states, the NRT dashboard model and supervisor logs.
 Exit code 1 means at least one collector needs attention.
 """
 import argparse
-from datetime import datetime
 import json
-from pathlib import Path
 import subprocess
 import sys
 import time
+from datetime import datetime
+from pathlib import Path
 
 from heliodata.nrt_dashboard import snapshot
 from heliodata.roots import roots

@@ -13,16 +13,22 @@ Every step that writes holds the queue alone for its whole duration (``exclusive
 3. an EXCLUSIVE SQLite lock (``locking_mode=EXCLUSIVE``) kept until the step ends: a connection opened between 2 and 3
    cannot read or write until then, and one that read in that gap makes 3 fail.
 """
-from contextlib import closing, contextmanager, ExitStack
-from datetime import datetime, timezone
 import hashlib
 import os
-from pathlib import Path
 import sqlite3
 import time
+from contextlib import ExitStack, closing, contextmanager
+from datetime import UTC, datetime
+from pathlib import Path
 
 from . import nrt_queue_metrics
-from .nrt_queue import RootMissing, RootRefused, checked_root, queue_path, refused_location
+from .nrt_queue import (
+    RootMissing,
+    RootRefused,
+    checked_root,
+    queue_path,
+    refused_location,
+)
 
 COLLECTORS = ('phi', 'eui', 'euvi', 'hmi', 'aia', 'hmimap', 'gong', 'adapt')  # heliodata.nrt_products.PRODUCTS
 
@@ -178,7 +184,7 @@ def backup(root, destination, *, allow_open=False):
     with ExitStack() as stack:
         source = stack.enter_context(_reader(path) if allow_open else exclusive(path.parents[3]))
         destination.mkdir(parents=True, exist_ok=True)
-        target = destination/f'queue-{datetime.now(timezone.utc):%Y%m%dT%H%M%SZ}.sqlite3'
+        target = destination/f'queue-{datetime.now(UTC):%Y%m%dT%H%M%SZ}.sqlite3'
         if target.exists():
             raise MaintenanceError(f'Backup already exists: {target}')
         started = time.perf_counter()

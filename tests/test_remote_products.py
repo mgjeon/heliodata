@@ -2,7 +2,7 @@ import gzip
 import io
 import json
 import tarfile
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -113,7 +113,7 @@ def test_phi_search_selects_nearest_active_latest_record(monkeypatch):
         ],
     }
     monkeypatch.setattr(remote, "_read_json", lambda _: payload)
-    result = remote.search_phi_disk(datetime(2022, 3, 8, 7, tzinfo=timezone.utc))
+    result = remote.search_phi_disk(datetime(2022, 3, 8, 7, tzinfo=UTC))
     assert result["selected"]["data_item_id"] == "nearest"
     assert result["candidate_count"] == 2
     assert "is_active%3D%27True%27" in result["query_url"]
@@ -151,7 +151,7 @@ def test_gong_hourly_family_selects_nearest_archive_record(monkeypatch):
     <a href="mrzqs220308t0704c2255_290.fits.gz">near</a>
     """
     monkeypatch.setattr(remote, "urlopen", lambda *_args, **_kwargs: io.BytesIO(page))
-    result = remote.search_gong_synoptic_family("gong-zqs", datetime(2022, 3, 8, 7, tzinfo=timezone.utc))
+    result = remote.search_gong_synoptic_family("gong-zqs", datetime(2022, 3, 8, 7, tzinfo=UTC))
     assert result["selected"]["name"] == "mrzqs220308t0704c2255_290.fits.gz"
     assert result["selected"]["cr"] == 2255
 
@@ -162,7 +162,7 @@ def test_gong_disk_selects_nearest_nso_direct_mrbzi(monkeypatch):
     <a href="mrbzi220308t0714.fits.gz">far</a>
     """
     monkeypatch.setattr(remote, "urlopen", lambda *_args, **_kwargs: io.BytesIO(page))
-    result = remote.search_gong_disk(datetime(2022, 3, 8, 7, tzinfo=timezone.utc))
+    result = remote.search_gong_disk(datetime(2022, 3, 8, 7, tzinfo=UTC))
     assert result["provider"] == "NSO/GONG"
     assert result["selected"]["name"] == "mrbzi220308t0659.fits.gz"
     assert result["selected"]["url"].endswith("/oDM/bzi/202203/mrbzi220308/mrbzi220308t0659.fits.gz")
@@ -184,6 +184,7 @@ def test_gong_integral_zpc_rewrites_standard_cr_url_to_ftp_archive(monkeypatch):
 def test_partial_held_by_a_rejected_fits_does_not_replace_the_download_error(tmp_path, monkeypatch):
     import gc
     from pathlib import Path
+
     import heliodata.remote_products as module
     partial, calls, collected = tmp_path/'map.fits.part', [], []
     partial.write_bytes(b'x')
@@ -202,7 +203,6 @@ def test_partial_held_by_a_rejected_fits_does_not_replace_the_download_error(tmp
 
 
 def test_partial_that_stays_held_is_left_for_the_next_attempt(tmp_path, monkeypatch):
-    from pathlib import Path
     import heliodata.remote_products as module
 
     def held(self, missing_ok=False):

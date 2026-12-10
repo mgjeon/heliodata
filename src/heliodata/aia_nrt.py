@@ -1,7 +1,7 @@
 """Incremental acquisition of linked JSOC AIA synoptic NRT originals."""
-from datetime import datetime, timezone
-from html.parser import HTMLParser
 import re
+from datetime import UTC, datetime
+from html.parser import HTMLParser
 from urllib.parse import urljoin
 from urllib.request import urlopen
 
@@ -32,7 +32,7 @@ def discover_hour(hour):
     records = []
     for name in sorted(parser.names, reverse=True):
         match = NAME.fullmatch(name)
-        nominal = datetime.strptime(match[1]+match[2], '%Y%m%d%H%M%S').replace(tzinfo=timezone.utc)
+        nominal = datetime.strptime(match[1]+match[2], '%Y%m%d%H%M%S').replace(tzinfo=UTC)
         if nominal.replace(minute=0, second=0) != hour:
             raise ValueError('AIA href does not belong to its listed hour')
         records.append({'filename': name, 'channel': match[3], 'nominal': nominal, 'url': urljoin(url, name)})

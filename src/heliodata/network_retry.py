@@ -1,7 +1,7 @@
 """Bounded immediate retries; persistent acquisition owners retry later cycles."""
-import time
 import sqlite3
-from urllib.error import HTTPError,URLError
+import time
+from urllib.error import HTTPError, URLError
 
 
 def transient(exc):

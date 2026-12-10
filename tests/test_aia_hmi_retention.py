@@ -1,9 +1,10 @@
-from datetime import datetime, timezone, timedelta
+from datetime import UTC, datetime, timedelta
+
 from heliodata import aia_hmi_retention as policy
 
 
 def test_nearest_is_per_channel_bounded_and_prefers_earlier_tie():
-    t=datetime(2026,10,1,tzinfo=timezone.utc)
+    t=datetime(2026,10,1,tzinfo=UTC)
     rows=[dict(channel='171',nominal=t+timedelta(seconds=x)) for x in (-60,60,300)]
     assert policy.nearest(rows,t,'171',120)['nominal']==t-timedelta(seconds=60)
     assert policy.nearest(rows,t,'193',120) is None
@@ -11,15 +12,15 @@ def test_nearest_is_per_channel_bounded_and_prefers_earlier_tie():
 
 
 def test_matching_ignores_seconds_within_a_utc_minute():
-    t=datetime(2026,10,1,tzinfo=timezone.utc)
+    t=datetime(2026,10,1,tzinfo=UTC)
     rows=[dict(channel='171',nominal=t+timedelta(minutes=x)) for x in (0,1)]
     assert policy.nearest(rows,t+timedelta(seconds=59),'171',120)['nominal']==t
     assert policy.minute_delta(t+timedelta(seconds=59),t)==0
 
 
 def test_slots_follow_the_fixed_720_second_utc_grid():
-    start=datetime(2026,10,1,0,5,tzinfo=timezone.utc)
-    got=policy.slots(start,datetime(2026,10,1,0,40,tzinfo=timezone.utc))
+    start=datetime(2026,10,1,0,5,tzinfo=UTC)
+    got=policy.slots(start,datetime(2026,10,1,0,40,tzinfo=UTC))
     assert [t.strftime('%H:%M') for t in got]==['00:12','00:24','00:36']
 
 

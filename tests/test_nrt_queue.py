@@ -1,8 +1,8 @@
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 
 from heliodata.nrt_queue import Product, Queue, Runner
 
-NOW = datetime(2026, 10, 26, 12, tzinfo=timezone.utc)
+NOW = datetime(2026, 10, 26, 12, tzinfo=UTC)
 
 
 class Fake(Product):
@@ -144,8 +144,9 @@ def test_open_scope_is_not_relisted_before_its_wait(tmp_path):
 
 
 def test_a_withdrawn_feed_file_leaves_the_list_and_returns_only_from_a_current_feed(tmp_path, monkeypatch):
-    import heliodata.nrt_queue as module
     from urllib.error import HTTPError
+
+    import heliodata.nrt_queue as module
     monkeypatch.setattr(module.time, 'time', lambda: NOW.timestamp())
 
     class Feed(Fake):

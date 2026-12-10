@@ -9,13 +9,10 @@ behind downloads for tens of minutes had its connection dropped by the server
 kernel buffering are outside Python: this is application transport shaping, not
 an assertion about instantaneous physical NIC packet rates.
 """
-import ipaddress
 import atexit
-from collections import Counter
-from contextlib import contextmanager
+import ipaddress
 import logging
 import os
-from pathlib import Path
 import socket
 import sqlite3
 import ssl
@@ -24,6 +21,10 @@ import time
 import urllib.request
 import uuid
 import weakref
+from collections import Counter
+from contextlib import contextmanager
+from pathlib import Path
+
 from .roots import roots
 
 NRT_ROOT = roots().collection("nrt")
@@ -105,7 +106,7 @@ class ScopeAbandoned(ListingAbandoned):
 
 class _Request:
     """One logical listing request: its URL (None when not opened through urllib), clock and whether it was cut."""
-    __slots__ = ('url', 'start', 'cut', '__weakref__')
+    __slots__ = ('__weakref__', 'cut', 'start', 'url')
 
     def __init__(self, url):
         self.url, self.start, self.cut = url, None, False

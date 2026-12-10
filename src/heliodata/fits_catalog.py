@@ -11,7 +11,6 @@ from pathlib import Path
 from .raw_catalog import database, disk_gate
 from .roots import roots
 
-
 DAILY = "mrdailysynframe_720s_nrt"
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS fits_headers (

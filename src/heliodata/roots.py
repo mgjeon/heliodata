@@ -13,7 +13,6 @@ from hashlib import sha256
 from pathlib import Path, PureWindowsPath
 from typing import Literal
 
-
 REPOSITORY = Path(__file__).resolve().parents[2]
 DEFAULT_ROOTS = {
     "raw": "D:/raw",        # canonical originals and collection state (manifests/phomap/{nrt,sci})

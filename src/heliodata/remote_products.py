@@ -1,19 +1,17 @@
 """Small, provenance-preserving adapters for public SOAR and GONG products."""
 from __future__ import annotations
 
-from .storage import storage_path
-
+import ftplib
+import gc
 import hashlib
 import json
 import os
 import re
 import shutil
 import tarfile
-import ftplib
-import gc
 import time
 import uuid
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 from email.message import Message
 from html.parser import HTMLParser
 from pathlib import Path, PurePosixPath
@@ -21,10 +19,10 @@ from urllib.parse import urlencode, urljoin, urlparse
 from urllib.request import urlopen
 
 from astropy.io import fits
-from .direct_fetch import is_direct, open_url
-from .timeutil import compact_utc
-from .storage import stage_dir
 
+from .direct_fetch import is_direct, open_url
+from .storage import stage_dir, storage_path
+from .timeutil import compact_utc
 
 SOAR_TAP = "https://soar.esac.esa.int/soar-sl-tap/tap/sync"
 SOAR_DATA = "https://soar.esac.esa.int/soar-sl-tap/data"
@@ -115,7 +113,7 @@ def _fetch_fits(url: str, path: Path) -> dict:
             with path.open("rb") as stream, fits.open(stream, memmap=False) as hdus:
                 hdus.verify("exception")
             return {"file": str(path), "size_bytes": path.stat().st_size, "sha256": _sha256(path), "status": "reused"}
-        except Exception:
+        except Exception:  # noqa: BLE001, S110 (a broken local copy is downloaded again)
             pass
     partial = path.with_name(path.name + ".part")
     try:
@@ -234,7 +232,7 @@ def _fetch_soar_fits(url: str, path: Path) -> dict:
 
 
 def search_phi_disk(target: datetime, *, window_hours: float = 24,level: str='L2',before: bool=False) -> dict:
-    target = target.astimezone(timezone.utc)
+    target = target.astimezone(UTC)
     lower = (target - timedelta(hours=window_hours)).strftime("%Y-%m-%dT%H:%M:%S")
     if level not in {'L2','LL02'}:raise ValueError('PHI level must be L2 or LL02')
     upper = (target if before else target + timedelta(hours=window_hours)).strftime("%Y-%m-%dT%H:%M:%S")
@@ -249,7 +247,7 @@ def search_phi_disk(target: datetime, *, window_hours: float = 24,level: str='L2
     names = [column["name"] for column in response.get("metadata", [])]
     rows = [dict(zip(names, values)) for values in response.get("data", [])]
     for row in rows:
-        begin = datetime.fromisoformat(row["begin_time"].replace("Z", "+00:00")).replace(tzinfo=timezone.utc)
+        begin = datetime.fromisoformat(row["begin_time"].replace("Z", "+00:00")).replace(tzinfo=UTC)
         row["delta_seconds"] = abs((begin - target).total_seconds())
     selected = min(rows, key=lambda item: (item["delta_seconds"], item["begin_time"])) if rows else None
     return {"provider": "SOAR", "product": "phi-fdt-blos", "target_utc": target.isoformat(),
@@ -380,21 +378,21 @@ def search_gong_synoptic_family(product: str, target: datetime) -> dict:
         spec = GONG_SYNOPTIC_FAMILIES[product]
     except KeyError as exc:
         raise ValueError(f"unsupported GONG hourly synoptic product: {product}") from exc
-    target = target.astimezone(timezone.utc)
+    target = target.astimezone(UTC)
     candidates: list[dict] = []
     for offset in (-1, 0, 1):
         day = target + timedelta(days=offset)
         day_url = f"{GONG_QR_ROOT}/{spec['directory']}/{day:%Y%m}/{spec['prefix']}{day:%y%m%d}/"
         try:
             links = _archive_links(day_url)
-        except Exception:
+        except Exception:  # noqa: BLE001, S112 (a day without a listing is skipped)
             continue
         for url in links:
             name = Path(urlparse(url).path).name
             match = re.fullmatch(rf"{re.escape(str(spec['prefix']))}(\d{{6}})t(\d{{4}})c(\d{{4}})_\d{{3}}\.fits\.gz", name, re.IGNORECASE)
             if not match:
                 continue
-            observed = datetime.strptime(match.group(1) + match.group(2), "%y%m%d%H%M").replace(tzinfo=timezone.utc)
+            observed = datetime.strptime(match.group(1) + match.group(2), "%y%m%d%H%M").replace(tzinfo=UTC)
             candidates.append({"name": name, "url": url, "time_utc": observed.isoformat(),
                                "delta_seconds": abs((observed - target).total_seconds()),
                                "cr": int(match.group(3))})
@@ -418,7 +416,7 @@ def fetch_gong_synoptic_family(product: str, target: datetime, root: Path) -> di
 
 def search_gong_disk(target: datetime, *, window_minutes: int = 30) -> dict:
     """Select a merged GONG LOS full-disk FITS from the NSO archive index."""
-    target = target.astimezone(timezone.utc)
+    target = target.astimezone(UTC)
     candidates: list[dict[str, object]] = []
     archive_errors: dict[str, str] = {}
     for offset in (0, -1, 1):
@@ -429,7 +427,7 @@ def search_gong_disk(target: datetime, *, window_minutes: int = 30) -> dict:
             try:
                 links = _archive_links(day_url)
                 break
-            except Exception as exc:
+            except Exception as exc:  # noqa: BLE001 (recorded or retried; one bad item must not stop the cycle)
                 archive_errors[day_url] = f"{type(exc).__name__}: {exc}"
                 if attempt < 2:
                     time.sleep(float(attempt + 1))
@@ -442,7 +440,7 @@ def search_gong_disk(target: datetime, *, window_minutes: int = 30) -> dict:
                 continue
             observed = datetime.strptime(
                 match.group("date") + match.group("time"), "%y%m%d%H%M"
-            ).replace(tzinfo=timezone.utc)
+            ).replace(tzinfo=UTC)
             if observed.date() != day.date():
                 continue
             delta_seconds = abs((observed - target).total_seconds())

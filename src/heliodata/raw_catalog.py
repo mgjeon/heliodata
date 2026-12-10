@@ -439,8 +439,8 @@ def enrich(root: Path | None = None, db_path: Path | None = None, limit: int = 3
     and AIA the actual observation time from the FITS header (phomap.native_observations.native_time, the time the receipts
     record). `gate` runs before each file. Returning False ends the pass with `deferred=True`. Gates returning None
     still allow the file."""
-    from .fits_time import native_time
     from .files import sha256_file
+    from .fits_time import native_time
 
     root = _root(root)
     done = failed = 0
@@ -549,8 +549,8 @@ def main() -> None:
     elif args.command == "watch":
         # The supervised service (scripts/keep-nrt-running.ps1 -Service raw-catalog): sync, rewrite the overview page data.
         from rawarchive.apply import disk_queue
-        from .fits_catalog import index_headers
 
+        from .fits_catalog import index_headers
         from .raw_overview import survey, write
 
         gate = disk_gate(clock=clock)

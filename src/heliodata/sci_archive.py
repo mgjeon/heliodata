@@ -30,18 +30,18 @@ JSOC requests go through heliodata.jsoc and its guard.
 from __future__ import annotations
 
 import bisect
+import itertools
 import json
 import os
 import re
 import sqlite3
 import time
 from contextlib import closing
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 from math import ceil
 from pathlib import Path, PurePosixPath
 from urllib.parse import urlparse
 
-UTC = timezone.utc
 START = datetime(2024, 1, 1, tzinfo=UTC)
 TAI_UTC = timedelta(seconds=37)
 AIA_MATCH_SECONDS = 12.0
@@ -238,6 +238,7 @@ def list_phi_held(first: datetime, stop: datetime, scope: str, root: Path) -> tu
 def _tap(query):
     """Rows of one SOAR TAP ADQL query and the query URL."""
     from urllib.parse import urlencode
+
     from .network_retry import retry_network
     from .remote_products import SOAR_TAP, _read_json
     url = SOAR_TAP + '?' + urlencode({'REQUEST': 'doQuery', 'LANG': 'ADQL',
@@ -260,7 +261,7 @@ def list_soar(instrument: str, first: datetime, stop: datetime, scope: str, root
     for key, prefix in prefixes:
         where = f"instrument='{instrument}' AND processing_level='L2' AND file_name LIKE 'solo_L2_{prefix}_{first:%Y%m}%'"
         expected = int(_tap(f"SELECT count(*) AS n FROM v_public_files WHERE {where}")[0][0]["n"])
-        rows, url = _tap(f"SELECT file_name,file_size FROM v_public_files WHERE {where}")
+        rows, _url = _tap(f"SELECT file_name,file_size FROM v_public_files WHERE {where}")
         if len(rows) != expected:
             raise ValueError(f"SOAR truncated {prefix} {first:%Y-%m}: expected {expected}, got {len(rows)}")
         for row in rows:
@@ -605,7 +606,7 @@ def list_gong(first: datetime, stop: datetime, scope: str) -> tuple[list[dict], 
     while day < stop:
         try:
             urls += _links(f"{GONG_QR_ROOT}/zqs/{day:%Y%m}/mrzqs{day:%y%m%d}/")
-        except Exception as exc:  # noqa: BLE001  a day without maps has no folder
+        except Exception as exc:
             if not _missing(exc):
                 raise
         day += timedelta(days=1)
@@ -613,7 +614,7 @@ def list_gong(first: datetime, stop: datetime, scope: str) -> tuple[list[dict], 
         for sub in _links(f"{GONG_QR_ROOT}/nqs/{first:%Y%m}/"):
             if sub.endswith("/") and Path(urlparse(sub).path.rstrip("/")).name.startswith("mrnqs"):
                 urls += _links(sub)
-    except Exception as exc:  # noqa: BLE001
+    except Exception as exc:
         if not _missing(exc):
             raise
     items = []
@@ -641,7 +642,7 @@ def list_adapt(key: str, first: datetime, stop: datetime, scope: str) -> tuple[l
     for url in ([base + f"{first:%Y}/", base] if yearly else [base]):
         try:
             urls += _links(url)
-        except Exception as exc:  # noqa: BLE001  the current year may still sit at the product root
+        except Exception as exc:
             if not _missing(exc):
                 raise
     items = []
@@ -680,7 +681,7 @@ def scopes(start: datetime, stop: datetime, root: Path, only: set[str] | None = 
     out.append(("adapt-hmi-phi:all", lambda: list_adapt("adapt-hmi-phi", start, stop, "adapt-hmi-phi:all")))
     out.append(("adapt-hmi-phi-nrt:all", lambda: list_adapt("adapt-hmi-phi-nrt", start, stop, "adapt-hmi-phi-nrt:all")))
     out.append(("synoptic:all", lambda: list_synoptic(start, stop, "synoptic:all")))
-    family = lambda scope: scope.split(":", 1)[0]  # noqa: E731
+    family = lambda scope: scope.split(":", 1)[0]
     return [item for item in out if (family(item[0]) in only if only is not None else family(item[0]) != "phi-held")]
 
 
@@ -898,7 +899,7 @@ def hourly_match(db: sqlite3.Connection, made: datetime, notes: dict[str, str]) 
             index = bisect.bisect_left(hmi, t)
             offsets.append(min((abs(hmi[i] - t) for i in (index - 1, index) if 0 <= i < len(hmi)), default=0.0))
         out[key] = {"against": "HMI", "slots": len(hmi), "matched": len(offsets), **_spread(offsets)}
-    for family, (anchor, others) in HOURLY.items():
+    for (anchor, others) in HOURLY.values():
         rows = {key: dict(db.execute("SELECT observed, offset_s FROM items WHERE key=? AND hourly=1", (key,)).fetchall())
                 for key in (anchor, *others)}
         out[anchor] = {"against": "UTC 정각", "slots": hours, "matched": len(rows[anchor]), **_spread(list(rows[anchor].values()))}
@@ -1085,7 +1086,7 @@ def coverage(path: Path, keys: tuple[str, ...] | None = None, gap_s: float = 864
         gaps = []
         if held_t:
             edges = [planned_t[0], *held_t, planned_t[-1]]
-            for begin, end in zip(edges, edges[1:]):
+            for begin, end in itertools.pairwise(edges):
                 if end - begin > gap_s:
                     inside = bisect.bisect_left(planned_t, end) - bisect.bisect_right(planned_t, begin)
                     gaps.append({"from": _day(begin), "to": _day(end), "days": round((end - begin) / 86400, 1), "planned_inside": inside})

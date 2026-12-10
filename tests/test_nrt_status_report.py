@@ -1,8 +1,8 @@
-from datetime import datetime, timezone
 import importlib.util
 import json
 import sqlite3
 import sys
+from datetime import UTC, datetime
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -46,6 +46,7 @@ def test_existing_queue_upgrades_once_and_keeps_exact_metrics(tmp_path, monkeypa
     from concurrent.futures import ThreadPoolExecutor
     from contextlib import closing
     from threading import Barrier
+
     from heliodata.nrt_queue import Queue, read_progress
 
     path = tmp_path/'queue.sqlite3'
@@ -115,10 +116,9 @@ def test_existing_queue_upgrades_once_and_keeps_exact_metrics(tmp_path, monkeypa
 def test_status_traces_stalled_substage_and_reports_elapsed(capsys):
     import pytest
 
-    with pytest.raises(OSError, match='stalled'):
-        with report.timed('save'):
-            assert 'status/save: starting' in capsys.readouterr().err
-            raise OSError('stalled')
+    with pytest.raises(OSError, match='stalled'), report.timed('save'):
+        assert 'status/save: starting' in capsys.readouterr().err
+        raise OSError('stalled')
     line = capsys.readouterr().err.strip()
     assert 'status/save: elapsed=' in line
     # Child lines carry their own UTC time, like the job's lines around them.
@@ -192,12 +192,12 @@ def test_report_table_keeps_the_chat_table_for_statistics(tmp_path):
                source_delay=None, recent_downloads=0, recent_delay_median=None, pending=0, failed=0)
     value = dict(utc='2026-11-04T08:00:00+00:00', rate_mbps=1., limit_mbps=4., rows=[
         dict(row, id='hmi', label='SDO · HMI LOS', state='수집 중', done=4091, listed=4092,
-             newest_observed=datetime(2026, 11, 4, 6, tzinfo=timezone.utc).timestamp()),
+             newest_observed=datetime(2026, 11, 4, 6, tzinfo=UTC).timestamp()),
         dict(row, id='gong-zqs', label='GONG', state='수집 중', done=7, listed=7,
-             newest_observed=datetime(2026, 11, 4, 7, 30, tzinfo=timezone.utc).timestamp()),
+             newest_observed=datetime(2026, 11, 4, 7, 30, tzinfo=UTC).timestamp()),
         dict(row, id='sta171', label='EUVI 171', state='수집 중', done=0, listed=0, newest_observed=None),
         dict(row, id='aia171', label='AIA 171', state='오류', done=5, listed=5,
-             newest_observed=datetime(2026, 11, 4, 8, tzinfo=timezone.utc).timestamp())])
+             newest_observed=datetime(2026, 11, 4, 8, tzinfo=UTC).timestamp())])
     report.save(tmp_path, value, 'table')
     report.save(tmp_path, dict(value, utc='2026-11-04T09:00:00+00:00'), 'table')
     path = report.report_table_path(tmp_path)

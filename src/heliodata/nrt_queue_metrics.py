@@ -1,7 +1,7 @@
 """Transactional counts and indexed time bounds for the shared NRT queue."""
+import sqlite3
 from contextlib import closing
 from pathlib import Path
-import sqlite3
 
 
 def has_counts(db):

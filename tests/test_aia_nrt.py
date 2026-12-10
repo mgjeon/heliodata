@@ -1,12 +1,11 @@
-from datetime import datetime, timezone
 import io
-
+from datetime import UTC, datetime
 
 from heliodata import aia_nrt
 
 
 def test_only_requested_linked_aia_channels_are_discovered(monkeypatch):
-    hour = datetime(2026,10,1,tzinfo=timezone.utc)
+    hour = datetime(2026,10,1,tzinfo=UTC)
     text = '<html>'+''.join(f'<a href="AIA20261001_003000_{wave:04d}.fits">x</a>'
                            for wave in [94,171,193,304,211])+'</html>'
     monkeypatch.setattr(aia_nrt, 'urlopen', lambda *a, **k: io.BytesIO(text.encode()))

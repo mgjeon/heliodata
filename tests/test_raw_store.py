@@ -125,7 +125,9 @@ def test_eui_listing_times_and_reissue_detection(tmp_path, monkeypatch):
 
 def test_eui_is_withdrawn_only_when_every_url_answers_404(tmp_path, monkeypatch):
     from urllib.error import HTTPError
+
     import pytest
+
     from heliodata import network_retry, sidc_feed
     from heliodata.nrt_products import EUI
 

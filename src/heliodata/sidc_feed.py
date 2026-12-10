@@ -4,7 +4,7 @@ The NRT EUI collector (heliodata.nrt_products.EUI) is their only collector; thes
 collector src/nrt_so/eui.py (removed 2026-11-24).
 """
 import re
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from html.parser import HTMLParser
 from urllib.request import Request, urlopen
 
@@ -65,5 +65,5 @@ def nominal(name):
     found = re.search(r"_(\d{8}T\d{6})(\d{0,6})_V", name)
     if not found:
         raise ValueError("Missing native FSI filename epoch")
-    value = datetime.strptime(found[1], "%Y%m%dT%H%M%S").replace(tzinfo=timezone.utc)
+    value = datetime.strptime(found[1], "%Y%m%dT%H%M%S").replace(tzinfo=UTC)
     return value.replace(microsecond=int(found[2].ljust(6, "0") or "0"))

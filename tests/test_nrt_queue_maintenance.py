@@ -1,17 +1,18 @@
 """T09 core rollout maintenance: backup and single-process migration, the queue counts they install, and the
 selection of the processes the rollout stops."""
-from contextlib import closing
 import hashlib
 import importlib.util
 import json
 import msvcrt
-from pathlib import Path
 import random
 import sqlite3
+from contextlib import closing
+from pathlib import Path
 
 import pytest
 
-from heliodata import nrt_queue_maintenance as maintenance, nrt_queue_metrics
+from heliodata import nrt_queue_maintenance as maintenance
+from heliodata import nrt_queue_metrics
 from heliodata.nrt_queue import queue_path
 
 ROOT = Path(__file__).parents[1]
@@ -333,6 +334,7 @@ def test_backup_is_a_checked_copy_with_its_hash(tmp_path, capsys):
 def test_e_refusal_follows_junctions_to_the_refused_drive(tmp_path, capsys, monkeypatch):
     """T09 third recheck, medium 3: a folder that only leads to E: through a junction is E: (a stand-in here)."""
     import _winapi
+
     from heliodata import nrt_queue
 
     assert nrt_queue.refused_location('E:/phomap/nrt') == 'E:\\'  # a path written on E: is refused untouched
@@ -359,6 +361,7 @@ def test_a_queue_folder_that_is_a_junction_to_the_refused_drive_is_never_written
     """T09 third recheck (core): the NRT root is an ordinary folder, but its queue folder is a real Windows junction
     to a refused drive (a C: stand-in for E:). No step writes the count schema, a backup or a lock there."""
     import _winapi
+
     from heliodata import nrt_queue
 
     protected = tmp_path/'protected'

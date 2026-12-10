@@ -1,12 +1,11 @@
 """Copied NASA ASCII rows and actual href provenance, without a remote FITS fetch."""
-from datetime import datetime, timezone
-from hashlib import sha256
 import io
+from datetime import datetime
+from hashlib import sha256
 
 import pytest
 
 from heliodata import beacon_catalog as catalog
-
 
 HEADER='       FileName                  DateObs          Tel  Exptime Xsize  Ysize  Filter  Polar   Prog   OSnum   Dest   FPS    LED     CMPRS   NMISS\n'+'='*143+'\n'
 # Copied verbatim from NASA's linked sccA202610.img.eu snapshot (2026-10-04).

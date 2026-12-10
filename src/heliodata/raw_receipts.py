@@ -254,7 +254,7 @@ def receipt_rows(path, blocks, *, allowed_fragments=None):
                     skipped += 1
                     continue
                 if not isinstance(row, dict):
-                    raise ValueError(f"Unexpected non-object receipt line {line_number} at {location}: {path}")
+                    raise ValueError(f"Unexpected non-object receipt line {line_number} at {location}: {path}")  # noqa: TRY004 (malformed receipt line)
                 yield row
         if tail:
             raise ValueError(f"Unfinished receipt line: {path}")

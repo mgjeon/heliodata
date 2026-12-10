@@ -10,13 +10,22 @@ collection state of the snapshot taken at that hour with the mean and median sou
 beside the newest observation held.
 """
 import argparse
-from datetime import datetime, timedelta, timezone
 import sys
+from datetime import UTC, datetime, timedelta
 
 from heliodata.roots import roots
 
 NRT_ROOT = roots().collection("nrt")
-from heliodata.nrt_delay_stats import KINDS, at, grouped, load, markdown, problems, status_table, summarize
+from heliodata.nrt_delay_stats import (
+    KINDS,
+    at,
+    grouped,
+    load,
+    markdown,
+    problems,
+    status_table,
+    summarize,
+)
 
 
 def utc(text):
@@ -33,7 +42,7 @@ def main():
     args = parser.parse_args()
     sys.stdout.reconfigure(encoding='utf-8')
     snaps = load(f'{args.root}/manifests/operations/status-reports/nrt-status.jsonl')
-    end = utc(args.report) + timedelta(minutes=59) if args.report else datetime.now(timezone.utc)
+    end = utc(args.report) + timedelta(minutes=59) if args.report else datetime.now(UTC)
     days = args.days or 7
     since = utc(args.since) if args.since else end - timedelta(days=days) if (args.days or args.report) else None
     if args.report:

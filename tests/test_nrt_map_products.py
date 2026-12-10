@@ -1,19 +1,18 @@
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 
 from heliodata.nrt_products import ADAPT_NAME, GONG, map_time
 
-
-NOW = datetime(2026, 10, 26, 23, 30, tzinfo=timezone.utc)
+NOW = datetime(2026, 10, 26, 23, 30, tzinfo=UTC)
 
 
 def test_gong_feeds_give_time_and_rotation():
     gong = GONG(Path('root'))
-    key, item, observed, payload, absent = gong.row('gong-zqs', 'mrzqs261026t0944c2317_259.fits.gz', 'u', NOW)
+    _key, item, observed, payload, absent = gong.row('gong-zqs', 'mrzqs261026t0944c2317_259.fits.gz', 'u', NOW)
     assert (item, payload['carrington_rotation'], absent) == ('mrzqs261026t0944c2317_259.fits.gz', 2317, False)
-    assert observed == datetime(2026, 10, 26, 9, 44, tzinfo=timezone.utc).timestamp()
+    assert observed == datetime(2026, 10, 26, 9, 44, tzinfo=UTC).timestamp()
     nqs = gong.row('gong-nqs', 'mrnqs261009t1200c2316_000.fits.gz', 'u', NOW)
-    assert (nqs[2], nqs[3]['carrington_rotation']) == (datetime(2026, 10, 9, 12, tzinfo=timezone.utc).timestamp(), 2316)
+    assert (nqs[2], nqs[3]['carrington_rotation']) == (datetime(2026, 10, 9, 12, tzinfo=UTC).timestamp(), 2316)
     assert gong.row('gong-zqs', 'mrzqs260930t2304c2315_100.fits.gz', 'u', NOW) is None  # before the period
     # Rotation maps are kept from CR 2310 on, before the period.
     assert gong.row('gong-nqs', 'mrnqs260429t0000c2310_000.fits.gz', 'u', NOW)[3]['carrington_rotation'] == 2310
@@ -23,11 +22,11 @@ def test_gong_feeds_give_time_and_rotation():
 
 
 def test_gong_lists_swpc_feeds_nso_days_and_rotation_months():
-    scopes = GONG('unused').scopes(datetime(2026, 10, 25, tzinfo=timezone.utc), NOW)
+    scopes = GONG('unused').scopes(datetime(2026, 10, 25, tzinfo=UTC), NOW)
     # Rotation-map months reach back to CR 2310 (2026-04-15).
     assert [s[0] for s in scopes] == ['zqs', 'zqs-20261026', 'zqs-20261025']+['nqs-2026%02d' % m for m in range(4, 11)]
     # Rolling feeds never settle; NSO days settle two days after they end, months 60 days after.
-    assert scopes[0][2].year == 9999 and scopes[-1][2] == datetime(2026, 12, 31, tzinfo=timezone.utc)
+    assert scopes[0][2].year == 9999 and scopes[-1][2] == datetime(2026, 12, 31, tzinfo=UTC)
 
 
 def test_gong_hourly_maps_come_from_nso_day_folders():
@@ -41,8 +40,8 @@ def test_gong_hourly_maps_come_from_nso_day_folders():
                 raise HTTPError(url, 404, 'Not Found', None, None)
             return pages[url]
 
-    first = datetime(2026, 10, 5, tzinfo=timezone.utc)
-    rows = Listed(Path('root')).list('zqs-20261005', first, datetime(2026, 10, 6, tzinfo=timezone.utc), NOW)
+    first = datetime(2026, 10, 5, tzinfo=UTC)
+    rows = Listed(Path('root')).list('zqs-20261005', first, datetime(2026, 10, 6, tzinfo=UTC), NOW)
     assert [(r[0], r[1], r[3]['urls']) for r in rows] == [('gong-zqs', 'mrzqs261005t0014c2316_123.fits.gz', [day+'mrzqs261005t0014c2316_123.fits.gz'])]
     assert Listed(Path('root')).list('zqs-20261004', first, first, NOW) == []  # missing day folder
 
@@ -59,7 +58,7 @@ def test_gong_rotation_maps_come_from_nso_month_folders():
                 raise HTTPError(url, 404, 'Not Found', None, None)
             return pages[url]
 
-    first = datetime(2026, 10, 1, tzinfo=timezone.utc)
+    first = datetime(2026, 10, 1, tzinfo=UTC)
     rows = Listed(Path('root')).list('nqs-202610', first, NOW, NOW)
     assert [(r[0], r[1], r[3]['carrington_rotation']) for r in rows] == [('gong-nqs', 'mrnqs261009t1200c2316_000.fits.gz', 2316)]
     assert Listed(Path('root')).list('nqs-202611', first, NOW, NOW) == []  # month not written yet
@@ -72,13 +71,14 @@ def test_adapt_keeps_only_the_carrington_frame():
 
 def test_synoptic_map_time_is_its_newest_data_not_its_midpoint():
     keywords = {'T_OBS': '2026.11.05_23:13:00_TAI', 'T_STOP': '2026.11.19_14:53:57_TAI', 'DATE': '2026-10-26T00:00:00Z'}
-    assert map_time(keywords, NOW) == datetime(2026, 10, 26, tzinfo=timezone.utc)
+    assert map_time(keywords, NOW) == datetime(2026, 10, 26, tzinfo=UTC)
     keywords = {'T_STOP': '2026.10.23_07:37:08_TAI', 'DATE': '2026-12-01T00:00:00Z'}
     assert map_time(keywords, NOW).date().isoformat() == '2026-10-23'
 
 
 def test_adapt_lists_maps_at_the_product_root_and_in_year_folders():
     from urllib.error import HTTPError
+
     from heliodata.nrt_products import ADAPT
     base = 'https://gong.nso.edu/adapt/maps/'
     pages = {
@@ -94,27 +94,29 @@ def test_adapt_lists_maps_at_the_product_root_and_in_year_folders():
                 raise HTTPError(url, 404, 'Not Found', None, None)
             return pages[url]
 
-    first = datetime(2026, 10, 26, tzinfo=timezone.utc)
-    rows = Listed(Path('root')).list(first, first, datetime(2026, 10, 27, tzinfo=timezone.utc), NOW)
+    first = datetime(2026, 10, 26, tzinfo=UTC)
+    rows = Listed(Path('root')).list(first, first, datetime(2026, 10, 27, tzinfo=UTC), NOW)
     assert sorted((key, name[:7]) for key, name, *_ in rows) == [
         ('adapt-gong', 'adapt40'), ('adapt-hmi', 'adapt40'), ('adapt-hmi-phi', 'adapt40')]
 
 
 def test_adapt_listing_failure_other_than_404_is_retried():
     import pytest
+
     from heliodata.nrt_products import ADAPT
 
     class Down(ADAPT):
         def links(self, url):
             raise TimeoutError('timed out')
 
-    first = datetime(2026, 10, 26, tzinfo=timezone.utc)
+    first = datetime(2026, 10, 26, tzinfo=UTC)
     with pytest.raises(TimeoutError):
-        Down(Path('root')).list(first, first, datetime(2026, 10, 27, tzinfo=timezone.utc), NOW)
+        Down(Path('root')).list(first, first, datetime(2026, 10, 27, tzinfo=UTC), NOW)
 
 
 def test_a_timed_out_listing_is_retried_before_it_becomes_an_error(monkeypatch):
     from urllib.error import HTTPError
+
     import heliodata.network_retry as retry
     import heliodata.remote_products as remote
     calls = []
@@ -133,7 +135,9 @@ def test_a_timed_out_listing_is_retried_before_it_becomes_an_error(monkeypatch):
 
 def test_forbidden_listing_is_not_hidden_by_retries(monkeypatch):
     from urllib.error import HTTPError
+
     import pytest
+
     import heliodata.remote_products as remote
     calls = []
 
@@ -149,7 +153,9 @@ def test_forbidden_listing_is_not_hidden_by_retries(monkeypatch):
 
 def test_beacon_day_without_a_folder_is_empty_until_it_settles(tmp_path, monkeypatch):
     from datetime import timedelta
+
     import pytest
+
     import heliodata.beacon_catalog as catalog
     from heliodata.nrt_products import EUVI
     missing = {'status': 'listing_query_failed', 'records': [],

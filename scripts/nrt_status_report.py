@@ -10,17 +10,23 @@ report is appended to ``.../nrt-report-table.csv`` for later statistics;
 ``--rebuild-table`` regenerates that file from the JSON lines.
 """
 import argparse
-from contextlib import contextmanager
 import csv
-from datetime import datetime, timezone
 import json
 import math
-from pathlib import Path
 import statistics
 import sys
 import time
+from contextlib import contextmanager
+from datetime import UTC, datetime
+from pathlib import Path
+
+from heliodata.nrt_queue_metrics import (
+    item_summaries,
+    read_snapshot,
+    recent_delays,
+    scope_times,
+)
 from heliodata.roots import roots
-from heliodata.nrt_queue_metrics import item_summaries, read_snapshot, recent_delays, scope_times
 
 NRT_ROOT = roots().collection("nrt")
 
@@ -74,7 +80,8 @@ def jsoc_usage(now):
 
 
 def snapshot(root, now, model=None, metrics=None, jsoc=None):
-    from heliodata.nrt_dashboard import QUEUE_KEYS, snapshot as dashboard
+    from heliodata.nrt_dashboard import QUEUE_KEYS
+    from heliodata.nrt_dashboard import snapshot as dashboard
     from heliodata.nrt_queue import queue_path
     model = dashboard(Path(root), 'quick') if model is None else model
     metrics = queue_metrics(queue_path(Path(root)), now) if metrics is None else metrics
@@ -94,7 +101,7 @@ def snapshot(root, now, model=None, metrics=None, jsoc=None):
                          oldest_waiting=m.get('oldest_waiting'), recent_downloads=m.get('recent_downloads', 0),
                          recent_delay_median=m.get('recent_delay_median')))
     jsoc = jsoc_usage(now) if jsoc is None else jsoc
-    return dict(utc=datetime.fromtimestamp(now, timezone.utc).isoformat(timespec='seconds'),
+    return dict(utc=datetime.fromtimestamp(now, UTC).isoformat(timespec='seconds'),
                 rate_mbps=rates.get('60'), limit_mbps=model.get('bandwidth', {}).get('limit_mbps'), rows=rows,
                 jsoc=jsoc)
 
@@ -105,7 +112,7 @@ def health_problems(root, now, model=None):
         from nrt_health import inspect_health
         return (inspect_health(root, now, 'quick') if model is None else
                 inspect_health(root, now, 'quick', model=model))[1]
-    except Exception as error:
+    except Exception as error:  # noqa: BLE001 (recorded or retried; one bad item must not stop the cycle)
         return [f'health check failed: {error!r}']
 
 
@@ -130,7 +137,7 @@ def jsoc_lines(use):
         return [f"JSOC 요청 장부를 읽지 못함: {use['error']}"]
     refused = f" · ⚠️ 거부 {use['refused_day']:,}건" if use['refused_day'] else ''
     # Either limit may be None (no cap, user decision 2026-11-14): the count is still shown.
-    limit = lambda value: '제한 없음' if value is None else f'{value:,}'  # noqa: E731
+    limit = lambda value: '제한 없음' if value is None else f'{value:,}'
     return [f"JSOC 요청(이 PC) 최근 1시간 {use['hour']:,} / {limit(HOUR_LIMIT)} · 최근 하루 {use['day']:,} / {limit(DAY_LIMIT)}{refused}"]
 
 
@@ -139,8 +146,8 @@ def table(value, now):
              *jsoc_lines(value.get('jsoc')),
              '',
              *health_lines(value.get('problems')),
-             '| 항목 | 받음 / 목록 | 대기 | 실패 | 출처 지연 (출처 최신 관측) | 출처 확인 | 받은 최신 관측 | 최근 1시간 받음 | '
-             '관측→수집 지연 (최근 1시간 중앙값) | 가장 오래된 대기 | 수집기 | 상태 |',
+             ('| 항목 | 받음 / 목록 | 대기 | 실패 | 출처 지연 (출처 최신 관측) | 출처 확인 | 받은 최신 관측 | 최근 1시간 받음 | '
+              '관측→수집 지연 (최근 1시간 중앙값) | 가장 오래된 대기 | 수집기 | 상태 |'),
              '|---|---|---|---|---|---|---|---|---|---|---|---|']
     for r in value['rows']:
         lines.append(f"| {r['label']} | {r['done']:,} / {r['listed']:,} | {r['pending']:,} | {r['failed']:,} | "
@@ -212,7 +219,7 @@ def save(root, value, text):
 def timed(step):
     # Timestamped like the job's own lines: a stage killed at its timeout is the last one that only started.
     def line(text):
-        print(f'{datetime.now(timezone.utc).isoformat()} status/{step}: {text}', file=sys.stderr, flush=True)
+        print(f'{datetime.now(UTC).isoformat()} status/{step}: {text}', file=sys.stderr, flush=True)
     start = time.monotonic()
     line('starting')
     try:

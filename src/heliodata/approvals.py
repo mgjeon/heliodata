@@ -12,7 +12,6 @@ pass when an approved prefix names that host; urllib and curl are checked agains
 """
 from __future__ import annotations
 
-import re
 import sqlite3
 import sys
 import tomllib

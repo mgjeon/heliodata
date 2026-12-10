@@ -1,27 +1,22 @@
 from __future__ import annotations
 
-from .storage import storage_path
-
-import json
 import hashlib
+import json
 import math
+import os
 import re
 import time
-import os
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 from decimal import ROUND_HALF_UP, Decimal
 from pathlib import Path
 from urllib.error import URLError
 from urllib.parse import urlencode
 from urllib.request import Request, urlopen
 
-import numpy as np
 from astropy.io import fits
 from astropy.time import Time
 
 from .path_safety import safe_mkdir, safe_output_path
-from .timeutil import compact_utc
-
 
 JSOC_BASE_URL = "http://jsoc.stanford.edu"
 JSOC_INFO_URL = "http://jsoc.stanford.edu/cgi-bin/ajax/jsoc_info"
@@ -112,7 +107,7 @@ MDI_DISK_KEYS = (
 )
 MDI_SYNOPTIC_IMAGE_SHAPE = [1440, 3600]
 MDI_DISK_IMAGE_SHAPE = [1024, 1024]
-JSOC_CARRINGTON_EPOCH_UTC = datetime(1853, 11, 9, 22, 27, 24, tzinfo=timezone.utc)
+JSOC_CARRINGTON_EPOCH_UTC = datetime(1853, 11, 9, 22, 27, 24, tzinfo=UTC)
 JSOC_CARRINGTON_DAYS_PER_DEGREE = 0.0757644
 HMI_DISK_KEYS = ("**ALL**", "*recnum*")
 HMI_SYNOPTIC_INPUT_PLAN_KEYS = (
@@ -263,14 +258,14 @@ def _parse_jsoc_tai_utc(value: str) -> datetime | None:
     for fmt in ("%Y.%m.%d_%H:%M:%S.%f_TAI", "%Y.%m.%d_%H:%M:%S_TAI"):
         try:
             parsed = Time.strptime(text, format_string=fmt, scale="tai")
-            return parsed.utc.to_datetime(timezone=timezone.utc)
+            return parsed.utc.to_datetime(timezone=UTC)
         except ValueError:
             continue
     return None
 
 
 def _utc_iso_to_jsoc_tai(value: str) -> str:
-    dt = datetime.fromisoformat(value).astimezone(timezone.utc)
+    dt = datetime.fromisoformat(value).astimezone(UTC)
     tai = Time(dt, scale="utc").tai.to_datetime()
     return tai.strftime("%Y.%m.%d_%H:%M:%S_TAI")
 
@@ -294,7 +289,7 @@ def format_export_time(value: str) -> str:
         return f"{base}.{milliseconds:03d}{suffix}"
     if base.endswith(":60"):
         base = base[:-2] + "59"
-    timestamp = datetime.strptime(base, date_format)  # noqa: DTZ007
+    timestamp = datetime.strptime(base, date_format)
     timestamp += timedelta(milliseconds=milliseconds)
     return timestamp.strftime(date_format) + f".{timestamp.microsecond // 1000:03d}" + suffix
 
@@ -526,7 +521,7 @@ def _download_atomic_normalized(
     if destination.exists():
         try:
             validator(destination)
-        except Exception:
+        except Exception:  # noqa: BLE001 (recorded or retried; one bad item must not stop the cycle)
             invalid_existing_sha256 = _sha256_file(destination)
         else:
             return "reused", destination.stat().st_size, _sha256_file(destination), None

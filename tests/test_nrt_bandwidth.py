@@ -1,5 +1,6 @@
-from heliodata.nrt_bandwidth import Budget
 from concurrent.futures import ThreadPoolExecutor
+
+from heliodata.nrt_bandwidth import Budget
 
 
 def test_budget_is_shared_across_clients_and_priorities(tmp_path):
@@ -68,7 +69,7 @@ def test_recent_maps_follow_recent_disks_and_precede_old_disks():
 
 
 def test_recent_transfers_of_any_source_precede_older_ones():
-    from heliodata.nrt_bandwidth import priority_for, transfer_priority, _thread
+    from heliodata.nrt_bandwidth import _thread, priority_for, transfer_priority
     order = sorted([('aia', True), ('phi', False), ('eui', True), ('hmi', False)], key=lambda x: priority_for(*x))
     assert order == [('eui', True), ('aia', True), ('phi', False), ('hmi', False)]
     with transfer_priority(7):
@@ -91,6 +92,7 @@ def test_locked_pacing_database_delays_and_never_fails_a_transfer(tmp_path):
 
 def test_usage_batches_both_threads_by_wall_clock_second(tmp_path, monkeypatch):
     import os
+
     from heliodata import nrt_bandwidth
 
     budget = Budget(tmp_path/'budget.sqlite3')
@@ -157,6 +159,7 @@ budget.record('aia', 20)
 def test_usage_writer_survives_a_connection_that_cannot_open_at_first(tmp_path, monkeypatch):
     import sqlite3
     import time
+
     from heliodata import nrt_bandwidth
 
     monkeypatch.setattr(nrt_bandwidth, 'USAGE_FLUSH_SECONDS', 0.01)
@@ -185,7 +188,9 @@ def test_usage_writer_replaces_a_broken_connection_and_keeps_its_bytes(tmp_path,
     """T09 recheck, medium 5: only a busy database keeps the connection; any other SQLite error replaces it."""
     import sqlite3
     import time
+
     import pytest
+
     from heliodata import nrt_bandwidth
 
     monkeypatch.setattr(nrt_bandwidth, 'USAGE_FLUSH_SECONDS', 0.01)
@@ -241,6 +246,7 @@ def test_pacing_database_does_not_sync_every_reservation(tmp_path):
 def test_requests_are_counted_but_never_wait_behind_higher_priorities(monkeypatch):
     import socket
     import ssl
+
     import heliodata.nrt_bandwidth as module
 
     class Fake:

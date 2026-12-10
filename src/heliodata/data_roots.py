@@ -1,7 +1,9 @@
 """Explicit owners for collected originals and derived PHOMAP products."""
-import json,os
+import json
+import os
 from functools import lru_cache
 from pathlib import Path
+
 from .roots import collection_state_root
 
 # Collection state (receipts, queues, catalogs, reports, logs) moves from D:/phomap to the canonical raw root

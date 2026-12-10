@@ -18,10 +18,10 @@ import json
 import os
 import re
 import time
+from collections.abc import Callable, Iterator
 from dataclasses import dataclass
 from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
-from typing import Callable, Iterator
 from urllib.error import HTTPError
 from urllib.parse import urlsplit
 from urllib.request import Request, urlopen
@@ -154,10 +154,10 @@ DST_KINDS = ("final", "provisional", "realtime")
 
 def dst_text(html: bytes) -> bytes:
     """The WDC-format table inside a Kyoto Dst month page."""
-    match = re.search(rb"<pre[^>]*>(.*?)</pre>", html, re.S)
+    match = re.search(rb"<pre[^>]*>(.*?)</pre>", html, re.DOTALL)
     if not match or b"Dst" not in match.group(1):
         raise ValueError("no Dst table in the page")
-    return re.sub(rb"<!--.*?-->", b"", match.group(1), flags=re.S).strip() + b"\n"
+    return re.sub(rb"<!--.*?-->", b"", match.group(1), flags=re.DOTALL).strip() + b"\n"
 
 
 def dst_final(path: Path) -> bool:
@@ -225,7 +225,7 @@ def donki_cme(start: date, stop: date) -> Iterator[Item]:
 
 def _json_list(data: bytes) -> bytes:
     if not isinstance(json.loads(data or b"[]"), list):
-        raise ValueError("DONKI did not answer with a list")
+        raise ValueError("DONKI did not answer with a list")  # noqa: TRY004 (malformed provider data)
     return data
 
 

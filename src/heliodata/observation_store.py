@@ -15,7 +15,7 @@ import sqlite3
 import time
 import uuid
 from contextlib import closing
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 
 from .archive import enabled as archive_enabled
@@ -31,7 +31,6 @@ from .storage import (
     unified_layout,
 )
 
-UTC = timezone.utc
 SOURCES = {
     'HMI': ('sdo', 'hmi'), 'AIA': ('sdo', 'aia'),
     'EUVI': ('stereo-a', 'euvi'), 'EUI': ('solar-orbiter', 'eui-fsi'),

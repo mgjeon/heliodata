@@ -5,15 +5,15 @@ registration rules; only the order of work changes (complete listing first,
 prioritized downloads second).
 """
 import argparse
-from datetime import datetime, timedelta, timezone
 import hashlib
 import json
 import msvcrt
 import os
-from pathlib import Path
 import re
 import shutil
 import time
+from datetime import UTC, datetime, timedelta
+from pathlib import Path
 from urllib.request import urlopen
 
 from .nrt_queue import Product, Runner
@@ -22,7 +22,7 @@ from .roots import roots
 NRT_ROOT = roots().collection("nrt")
 
 ROOT = NRT_ROOT
-START = datetime(2026, 10, 1, tzinfo=timezone.utc)
+START = datetime(2026, 10, 1, tzinfo=UTC)
 # Listing every retained record reads the whole catalog from the USB disk, so not every cycle.
 RETAINED_SECONDS = 3600
 REPO = Path(__file__).resolve().parents[2]
@@ -39,7 +39,7 @@ def catalogued(instrument):
 
 
 LISTED_MODIFIED = re.compile(r'href="([^"]+\.fits)".*?indexcollastmod">\s*([0-9]{4}-[0-9]{2}-[0-9]{2} [0-9]{2}:[0-9]{2})',
-                             re.S)
+                             re.DOTALL)
 
 
 def listed_modified(html):
@@ -289,7 +289,7 @@ class HMI(Product):
         _, primary = self.structure(payload['series'])
         try:
             recnum = self.recnum(payload)
-        except Exception:
+        except Exception:  # noqa: BLE001 (recorded or retried; one bad item must not stop the cycle)
             recnum = None  # a failed lookup keeps the old path and a header without DRMS_ID rather than discarding the bytes
         verified, url, source = self.raw.acquire(payload, partial, self.provider, self.base)
         # Every JSOC segment is kept with its DRMS keywords in the header (the JSOC export contract).
@@ -320,15 +320,18 @@ CR_FIRST = 2310
 def rotation_start(cr):
     """UTC start of Carrington rotation ``cr``."""
     from sunpy.coordinates.sun import carrington_rotation_time
-    return carrington_rotation_time(cr).to_datetime(timezone=timezone.utc)
+    return carrington_rotation_time(cr).to_datetime(timezone=UTC)
 
 
 def rotations(start, now):
     """(CR number, start, end) of every Carrington rotation overlapping [start, now], newest first."""
     from astropy.time import Time
-    from sunpy.coordinates.sun import carrington_rotation_number, carrington_rotation_time
+    from sunpy.coordinates.sun import (
+        carrington_rotation_number,
+        carrington_rotation_time,
+    )
     first, last = int(carrington_rotation_number(Time(start))), int(carrington_rotation_number(Time(now)))
-    edge = lambda cr: carrington_rotation_time(cr).to_datetime(timezone=timezone.utc)
+    edge = lambda cr: carrington_rotation_time(cr).to_datetime(timezone=UTC)
     return [(cr, edge(cr), edge(cr+1)) for cr in range(last, first-1, -1)]
 
 
@@ -415,13 +418,14 @@ class MapFiles(Product):
 
     def canonical(self, key, name):
         """Where a new map goes while the NRT cutover switch is on (nrt_cutover); None when off or not placeable."""
-        return None
+        return
 
     def check(self, key, header):
         """Raise when the FITS header is not the expected map."""
 
     def download(self, key, item, payload):
         from astropy.io import fits
+
         from .remote_products import _discard_partial, _fetch_ftp_fits
         legacy, failures = self.path(key, item), []
         # The receipt always sits beside the old path; with the cutover switch on, the map itself goes to the raw archive.
@@ -447,13 +451,13 @@ class MapFiles(Product):
                 receipt = dict(product=key, name=item, url=url, file=str(path), sha256=fetched['sha256'],
                                bytes=fetched['size_bytes'], observed_utc=payload['observed_utc'],
                                carrington_rotation=payload.get('carrington_rotation'),
-                               downloaded_utc=datetime.now(timezone.utc).isoformat())
+                               downloaded_utc=datetime.now(UTC).isoformat())
                 legacy.parent.mkdir(parents=True, exist_ok=True)
                 temporary = legacy.with_name(legacy.name+'.json.part')
                 temporary.write_text(json.dumps(receipt, indent=2), encoding='utf-8')
                 temporary.replace(legacy.with_name(legacy.name+'.json'))
                 return
-            except Exception as exc:
+            except Exception as exc:  # noqa: BLE001 (recorded or retried; one bad item must not stop the cycle)
                 if incoming != canonical or fresh:
                     _discard_partial(incoming)
                 failures.append(exc)
@@ -474,7 +478,7 @@ class MapFiles(Product):
 
 SWPC_GONG = 'https://services.swpc.noaa.gov/products/gong/'
 # A rolling feed's scope never ends, so it never settles.
-ROLLING = datetime.max.replace(tzinfo=timezone.utc)
+ROLLING = datetime.max.replace(tzinfo=UTC)
 # Product directories, file names and their time fields (UTC): zqs is a NOAA SWPC
 # rolling feed; zqs days and nqs rotation months also come from the NSO archive.
 GONG_FEEDS = {
@@ -513,7 +517,7 @@ class GONG(MapFiles):
         match = pattern.fullmatch(name)
         if not match:
             return None
-        epoch = datetime.strptime(match['t'], layout).replace(tzinfo=timezone.utc)
+        epoch = datetime.strptime(match['t'], layout).replace(tzinfo=UTC)
         cr = match.groupdict().get('cr')
         if key == 'gong-nqs':
             if int(cr) < CR_FIRST or epoch > now:
@@ -609,7 +613,7 @@ class ADAPT(MapFiles):
             for folder in (f'{first:%Y}/', ''):
                 try:
                     links += self.links(f'{ADAPT_BASE}{ADAPT_PRODUCT_PATHS[key]}/{folder}')
-                except Exception as exc:
+                except Exception as exc:  # noqa: BLE001 (recorded or retried; one bad item must not stop the cycle)
                     if http_status(exc) != 404:
                         failure = exc
             if failure is not None:
@@ -620,7 +624,7 @@ class ADAPT(MapFiles):
                 # The central-meridian frame (adapt41...) repeats the same maps.
                 if not match or match['frame'] != '0':
                     continue
-                epoch = datetime.strptime(match['time'], '%Y%m%d%H%M').replace(tzinfo=timezone.utc)
+                epoch = datetime.strptime(match['time'], '%Y%m%d%H%M').replace(tzinfo=UTC)
                 if first <= epoch < last and self.start <= epoch <= now:
                     out.append((key, name, epoch.timestamp(), dict(urls=[url], observed_utc=epoch.isoformat()), False))
         return out
@@ -655,13 +659,12 @@ class EUVI(Product):
         self.cache = {}
         if self.catalogued is not None or not retained_due(self):
             return
-        self.retained = {u for r in self.archive.query(self.start, datetime.now(timezone.utc), source='EUVI')
+        self.retained = {u for r in self.archive.query(self.start, datetime.now(UTC), source='EUVI')
                          for u in set(r.get('urls', [])) | {r.get('url')} if u}
         self.retained_at = time.monotonic()
 
     def list(self, scope, first, last, now):
-        from .beacon_catalog import discover_beacon
-        from .beacon_catalog import BEACON_NAME
+        from .beacon_catalog import BEACON_NAME, discover_beacon
         discovery = discover_beacon(first.date(), cache=self.cache)
         if discovery.get('status') != 'completed' and not discovery.get('records'):
             # The source creates a day's folder with its first image; until the day settles this is no data yet.
@@ -681,7 +684,7 @@ class EUVI(Product):
             if row.get('wavelength') not in (195, 304):
                 continue
             match = BEACON_NAME.fullmatch(row['filename'])
-            epoch = datetime.strptime(match[1]+match[2], '%Y%m%d%H%M%S').replace(tzinfo=timezone.utc)
+            epoch = datetime.strptime(match[1]+match[2], '%Y%m%d%H%M%S').replace(tzinfo=UTC)
             if not self.start <= epoch <= now:
                 continue
             out.append(('EUVI'+str(row['wavelength']), row['filename'], epoch.timestamp(),
@@ -693,8 +696,8 @@ class EUVI(Product):
         return item in held if held is not None else payload['url'] in self.retained
 
     def download(self, key, item, payload):
-        from .fits_time import image_metadata as _image_metadata
         from .files import sha256_file
+        from .fits_time import image_metadata as _image_metadata
         folder = self.directory/'euvi-downloads'/payload['day']/Path(item).stem
         folder.mkdir(parents=True, exist_ok=True)
         path, partial = folder/item, folder/(item+'.part')
@@ -703,7 +706,7 @@ class EUVI(Product):
                 shutil.copyfileobj(response, output, length=1024*1024)
                 output.flush(); os.fsync(output.fileno())
             epoch, header = _image_metadata(partial)
-            if not self.start <= epoch <= datetime.now(timezone.utc):
+            if not self.start <= epoch <= datetime.now(UTC):
                 raise ValueError('Observed EUVI time is outside collection range')
             instrument, detector = str(header.get('INSTRUME', '')).upper(), str(header.get('DETECTOR', '')).upper()
             if 'EUVI' not in instrument and not (instrument == 'SECCHI' and detector == 'EUVI'):
@@ -715,7 +718,7 @@ class EUVI(Product):
             partial.replace(path)
             self.archive.import_file(path, source='EUVI', channel=str(wave), observed_at=epoch, url=payload['url'],
                                      sha256=digest, stream='beacon',
-                                     metadata={'collected_at': datetime.now(timezone.utc).isoformat(),
+                                     metadata={'collected_at': datetime.now(UTC).isoformat(),
                                                'catalog_url': payload['catalog_url'], 'catalog_record': payload['record']})
             self.retained.add(payload['url'])
         finally:
@@ -745,13 +748,13 @@ class EUI(Product):
         # done() holds by the catalogue when it was read; the observation store is only the fallback (as EUVI, PHI).
         if self.catalogued is not None or not retained_due(self):
             return
-        records = self.store.query(self.start, datetime.now(timezone.utc), source='EUI', stream='nrt')
+        records = self.store.query(self.start, datetime.now(UTC), source='EUI', stream='nrt')
         self.retained = {u.rsplit('/', 1)[-1] for r in records if Path(r['file']).is_file() for u in r.get('urls', [])}
         self.retained_at = time.monotonic()
 
     def list(self, scope, first, last, now):
-        from .sidc_feed import BASE, Listing, nominal, request
         from .network_retry import retry_network
+        from .sidc_feed import BASE, Listing, nominal, request
         found, modified = {}, {}
         db = self.store._connect()
         db.execute('CREATE TABLE IF NOT EXISTS eui_files(name TEXT PRIMARY KEY,payload TEXT NOT NULL)')
@@ -779,7 +782,7 @@ class EUI(Product):
                 saved = json.loads(row[0]) if row else {}
                 saved['urls'] = list(dict.fromkeys([url+name]+saved.get('urls', [])))
                 # Discovery history: when each name was first and last seen in a rolling feed.
-                stamp = datetime.now(timezone.utc).timestamp()
+                stamp = datetime.now(UTC).timestamp()
                 saved.setdefault('first_listed', stamp)
                 saved['last_listed'] = stamp
                 if name in modified:
@@ -818,15 +821,15 @@ class EUI(Product):
         return not (listed and delivered and listed > delivered)
 
     def download(self, key, item, payload):
-        from .sidc_feed import request, validate
         from .fits_time import image_metadata as _image_metadata
         from .network_retry import retry_network
+        from .sidc_feed import request, validate
         self.downloads.mkdir(parents=True, exist_ok=True)
         part, failures = self.downloads/item, []
         for url in payload['urls']:
             try:
                 def get():
-                    with request(url) as response, part.open('wb') as out:
+                    with request(url) as response, part.open('wb') as out:  # noqa: B023 (get runs within this iteration)
                         expected = response.headers.get('Content-Length')
                         for chunk in iter(lambda: response.read(1024*1024), b''):
                             out.write(chunk)
@@ -836,11 +839,11 @@ class EUI(Product):
                     validate(part)
                 retry_network(get)
                 actual, header = _image_metadata(part)
-                if actual < self.start or actual > datetime.now(timezone.utc):
+                if actual < self.start or actual > datetime.now(UTC):
                     raise ValueError('FSI actual time outside collection period')
                 self.store.import_file(part, source='EUI', channel=str(round(float(header['WAVELNTH']))), observed_at=actual,
                                        url=url, stream='eui-lastday' if '/lastDayFSI/' in url else 'eui-lastweek', filename=item,
-                                       metadata={'provider': 'SIDC rolling FSI', 'collected_at': datetime.now(timezone.utc).isoformat()})
+                                       metadata={'provider': 'SIDC rolling FSI', 'collected_at': datetime.now(UTC).isoformat()})
                 self.retained.add(item)
                 if payload.get('modified'):
                     # Remember which listed delivery we hold, so a later re-issue of the name is noticed.
@@ -851,7 +854,7 @@ class EUI(Product):
                     db.execute('INSERT OR REPLACE INTO eui_files VALUES (?,?)', (item, json.dumps(saved)))
                     db.commit()
                 return
-            except Exception as exc:
+            except Exception as exc:  # noqa: BLE001 (recorded or retried; one bad item must not stop the cycle)
                 failures.append(exc)
             finally:
                 part.unlink(missing_ok=True)
@@ -887,7 +890,7 @@ class PHI(Product):
         self.catalogued = catalogued('PHI')
         if self.catalogued is not None or not retained_due(self):
             return
-        records = self.archive.query(self.start, datetime.now(timezone.utc), source='PHI')
+        records = self.archive.query(self.start, datetime.now(UTC), source='PHI')
         self.retained = {name for r in records for name in
                          {Path(u).name for u in r.get('urls', [])} | {r.get('original_filename'), Path(r['file']).name} if name}
         self.retained_at = time.monotonic()
@@ -915,6 +918,7 @@ class PHI(Product):
             rows = [(r['filename'], datetime.fromisoformat(r['nominal_time']), r['url'], 'MPS PHI_LL') for r in discovery['records']]
         else:
             from urllib.parse import urlencode
+
             from .remote_products import SOAR_DATA, SOAR_TAP, _read_json
             query = ("SELECT data_item_id,begin_time,filename FROM v_ll_data_item WHERE instrument='PHI' AND level='LL02' "
                      "AND data_item_id LIKE 'solo_LL02_phi-fdt-blos%' "
@@ -928,7 +932,7 @@ class PHI(Product):
                 row = dict(zip(names, values)); name = Path(row['filename']).name
                 if name.startswith('solo_LL02_phi-fdt-blos_') and name.endswith('.fits'):
                     url = SOAR_DATA+'?'+urlencode({'product_type': 'LOW_LATENCY', 'RETRIEVAL_TYPE': 'PRODUCT', 'data_item_id': row['data_item_id']})
-                    rows.append((name, datetime.fromisoformat(str(row['begin_time'])[:19]).replace(tzinfo=timezone.utc), url, 'SOAR'))
+                    rows.append((name, datetime.fromisoformat(str(row['begin_time'])[:19]).replace(tzinfo=UTC), url, 'SOAR'))
         found = [('PHI', name, nominal.timestamp(), dict(url=url, provider=provider), False)
                  for name, nominal, url, provider in rows if self.start <= nominal <= now]
         if failed:
@@ -942,13 +946,13 @@ class PHI(Product):
 
     def download(self, key, item, payload):
         from .fits_time import image_metadata as _image_metadata
-        from .remote_products import _fetch_soar_fits
         from .network_retry import retry_network
+        from .remote_products import _fetch_soar_fits
         path = self.directory/'phi-downloads'/hashlib.sha256(item.encode()).hexdigest()[:16]/item
         try:
             retry_network(lambda: _fetch_soar_fits(payload['url'], path))
             epoch, header = _image_metadata(path)
-            if not self.start <= epoch <= datetime.now(timezone.utc):
+            if not self.start <= epoch <= datetime.now(UTC):
                 raise ValueError('Observed PHI time is outside collection range')
             if 'PHI' not in str(header.get('INSTRUME', '')).upper() or str(header.get('DETECTOR', '')).upper() != 'FDT':
                 raise ValueError('PHI collection requires a verified PHI-FDT FITS image')
@@ -956,7 +960,7 @@ class PHI(Product):
                 raise ValueError('PHI requires an actual LL02 product')
             self.archive.import_file(path, source='PHI', channel='los', observed_at=epoch, url=payload['url'],
                                      stream='low-latency', filename=item,
-                                     metadata={'provider': payload['provider'], 'collected_at': datetime.now(timezone.utc).isoformat()})
+                                     metadata={'provider': payload['provider'], 'collected_at': datetime.now(UTC).isoformat()})
             self.retained.add(item)
         finally:
             path.unlink(missing_ok=True)
@@ -984,7 +988,7 @@ def main():
     parser.add_argument('--provider', choices=('jsoc', 'auto', 'medoc'), default='jsoc',
                         help='HMI LOS download source: JSOC only, JSOC then MEDOC, or MEDOC only')
     args = parser.parse_args()
-    start = datetime.fromisoformat(args.start.replace('Z', '+00:00')).astimezone(timezone.utc)
+    start = datetime.fromisoformat(args.start.replace('Z', '+00:00')).astimezone(UTC)
     if args.interval < 60:
         parser.error('Interval must be at least 60 seconds')
     kind, status = PRODUCTS[args.product]

@@ -29,7 +29,7 @@ def test_curl_to_an_unlisted_url_is_refused():
 def test_held_originals_need_an_approved_change_but_downloads_in_progress_do_not():
     assert not approvals.change_allowed("D:/raw/sci/sdo/hmi/M_720s/jsoc/2024/01/01/hmi.M_720s.1.magnetogram.fits")
     assert approvals.change_allowed("F:/raw/nrt/sdo/x.fits.part")
-    assert approvals.change_allowed("D:\raw\manifests\moves.jsonl")
+    assert approvals.change_allowed(r"D:\raw\manifests\moves.jsonl")
     assert approvals.change_allowed("H:/heliodata/anything.fits")
     import os
     with pytest.raises(approvals.NotApproved):
@@ -43,7 +43,7 @@ def test_a_held_file_is_not_requested_again_unless_its_source_republishes(monkey
     with sqlite3.connect(db) as con:
         con.execute("CREATE TABLE files (name TEXT, status TEXT)")
         con.execute("INSERT INTO files VALUES ('mrzqs261209t0014c2318_032.fits.gz', 'current')")
-    import heliodata.raw_catalog as raw_catalog
+    from heliodata import raw_catalog
     monkeypatch.setattr(raw_catalog, "CATALOGUE", db)
     assert approvals.already_held("https://gong.nso.edu/data/magmap/QR/zqs/202612/mrzqs261209/mrzqs261209t0014c2318_032.fits.gz")
     assert not approvals.already_held("https://gong.nso.edu/data/magmap/QR/zqs/202612/mrzqs261209/mrzqs261209t0114c2318_032.fits.gz")

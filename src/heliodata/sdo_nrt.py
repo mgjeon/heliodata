@@ -8,19 +8,20 @@ Every JSOC segment is stored with its DRMS keywords in the FITS header (the JSOC
 ``jsoc._normalize_jsoc_fits_headers``, ``M=1`` keywords typed as drms types them): SUMS segments carry only the array. The receipt keeps the
 SHA-256 and size of the bytes JSOC served as ``raw_sha256``/``raw_bytes``.
 """
-from concurrent.futures import ThreadPoolExecutor
-from datetime import datetime, timezone
 import json
 import os
 import re
 import shutil
-import time
 import threading
-from urllib.request import urlopen
+import time
+from concurrent.futures import ThreadPoolExecutor
+from datetime import UTC, datetime
 from urllib.error import HTTPError, URLError
-import requests
+from urllib.request import urlopen
 
+import requests
 from astropy.io import fits
+
 from . import jsoc
 
 SERIES = ('hmi.m_720s_nrt', 'hmi.mrdailysynframe_720s_nrt',
@@ -28,7 +29,7 @@ SERIES = ('hmi.m_720s_nrt', 'hmi.mrdailysynframe_720s_nrt',
 
 
 def now():
-    return datetime.now(timezone.utc).isoformat()
+    return datetime.now(UTC).isoformat()
 
 
 def save(path, value):

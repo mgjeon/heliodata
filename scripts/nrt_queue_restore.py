@@ -24,13 +24,19 @@ import hashlib
 import importlib.util
 import json
 import os
-from datetime import datetime, timezone
-from pathlib import Path
 import sqlite3
 import sys
+from datetime import UTC, datetime
+from pathlib import Path
 
 from heliodata import nrt_queue_maintenance as maintenance
-from heliodata.nrt_queue import RootMissing, RootRefused, checked_root, queue_path, refused_location
+from heliodata.nrt_queue import (
+    RootMissing,
+    RootRefused,
+    checked_root,
+    queue_path,
+    refused_location,
+)
 from heliodata.roots import roots
 
 SIDECARS = ('-wal', '-shm', '-journal')
@@ -67,8 +73,7 @@ def _move(source, target):
 def _copy(source, target):
     """Copies `source` to the new file `target`; a file already at `target` fails (FileExistsError)."""
     with open(source, 'rb') as reader, open(target, 'xb') as writer:
-        for block in iter(lambda: reader.read(1 << 20), b''):
-            writer.write(block)
+        writer.writelines(iter(lambda: reader.read(1 << 20), b''))
         writer.flush()
         os.fsync(writer.fileno())
 
@@ -98,7 +103,7 @@ def restore(root, backup, expected, summary=None):
     busy = maintenance.busy_files(path)  # the queue, and its -wal and -shm that exist
     if busy:
         raise RestoreError('busy', f'Still open by another handle: {", ".join(busy)}; nothing was moved')
-    aside = path.parent/('rollback-aside-'+datetime.now(timezone.utc).strftime('%Y%m%dT%H%M%S%fZ'))
+    aside = path.parent/('rollback-aside-'+datetime.now(UTC).strftime('%Y%m%dT%H%M%S%fZ'))
     aside.mkdir()
     summary['aside'] = str(aside)
     moved = summary['moved'] = []

@@ -1,20 +1,19 @@
 """Read-only live NRT timeline. No discovery, downloads or archive mutations."""
-from collections import Counter
-from collections import defaultdict
-from datetime import datetime, timezone
 import hashlib
 import json
 import os
-from pathlib import Path
 import sqlite3
 import threading
 import time
+from collections import Counter, defaultdict
+from datetime import UTC, datetime
 from functools import lru_cache
+from pathlib import Path
 
 from . import raw_moves
+from .nrt_bandwidth import RATE
 from .nrt_cutover import original
 from .raw_moves import current
-from .nrt_bandwidth import PRIORITIES, RATE
 from .roots import roots
 
 NRT_ROOT = roots().collection("nrt")
@@ -22,7 +21,7 @@ SCIENCE_ROOT = roots().collection("sci")
 
 LIMIT_MBPS = RATE*8/1e6
 
-START = datetime(2026,10,1,tzinfo=timezone.utc).timestamp()
+START = datetime(2026,10,1,tzinfo=UTC).timestamp()
 # Rows follow the shared transport priority (heliodata.nrt_bandwidth.PRIORITIES).
 SPECS = [('so-phi','Solar Orbiter · PHI-FDT LOS','phi','PHI','los','so/phi/raw'),
          ('so-eui174','Solar Orbiter · EUI-FSI 174','eui','EUI','174','so/eui/raw/174'),
@@ -212,7 +211,7 @@ def cached_aia_absences(root, slots, observed, channel, now):
         hours={int((t+delta)//3600)*3600 for delta in (-120,0,120)}
         candidates=[];verified=True
         for hour in hours:
-            stamp=datetime.fromtimestamp(hour,timezone.utc).strftime('%Y%m%dT%H')
+            stamp=datetime.fromtimestamp(hour,UTC).strftime('%Y%m%dT%H')
             p=root/'sdo/aia/hmi-matched/metadata/listings'/(stamp+'.json')
             try:
                 mtime=p.stat().st_mtime
@@ -227,22 +226,6 @@ def cached_aia_absences(root, slots, observed, channel, now):
         if verified and not any(r.get('channel')==channel and abs(int(epoch(r['nominal'])//60)-int(t//60))<=2 for r in candidates):
             missing.append(t)
     return missing
-
-
-def beacon_proof(root):
-    directory=root/'manifests/operations/acquisition/euvi/stereo-a/beacon-catalogs'
-    for path in sorted(directory.glob('*.json'),key=lambda p:p.stat().st_mtime,reverse=True):
-        saved=read(path,{})
-        raw=saved.get('raw_text')
-        if not raw or any(e.get('phase')=='catalog' for e in saved.get('errors',[])):continue
-        try:
-            from .beacon_catalog import parse_beacon_catalog
-            records=parse_beacon_catalog(raw)
-            if records:return dict(counts=dict(Counter(str(r['wavelength']) for r in records)),
-                                   first=min(r['observed_at'] for r in records),last=max(r['observed_at'] for r in records),
-                                   url=saved.get('catalog_url'))
-        except (ValueError,KeyError):continue
-    return None
 
 
 def collector_statuses(root):
@@ -282,7 +265,7 @@ def build(root, now=None):
     db=None;db_error=None
     try:db=connection(root/'manifests/catalog.sqlite3')
     except (OSError,sqlite3.Error) as exc:db_error=str(exc)
-    rows=[];proof=beacon_proof(root)
+    rows=[]
     aia_slots=list(range(int(START),int(now)+1,AIA_SLOT_SECONDS))
     for key,label,priority,source,ch,folder in SPECS:
         row=dict(id=key,label=label,priority=priority,folder=str(root/folder),error=None,missing=0,
@@ -372,7 +355,7 @@ def build(root, now=None):
     phi_queue=read(root/'manifests/operations/acquisition/nrt-refresh/phi/status.json',{})
     values=phi_queue.get('urls',{});values=values.values() if isinstance(values,dict) else values
     phi_errors=[x for x in values if isinstance(x,dict) and x.get('error')]
-    return dict(generated=datetime.fromtimestamp(now,timezone.utc).isoformat(),root=str(root),start=START,end=now,
+    return dict(generated=datetime.fromtimestamp(now,UTC).isoformat(),root=str(root),start=START,end=now,
                 bucket_seconds=3600,rows=rows,bandwidth=bw,total_files=(sum(x['count'] or 0 for x in rows) if any(x['count'] is not None for x in rows) else None),
                 validation=dict(time=report.get('validated_utc') or report.get('report_utc'),checked=len(checks),
                                 passed=sum(bool(x.get('sha_pass',x.get('matches_receipt',False))) for x in checks),
@@ -403,7 +386,7 @@ def build_quick(root, now=None, done=None, *, bw=None):
         rows.append(dict(id=key,label=label,priority=priority,count=count,last=last,error=None,missing=0,latest=None,buckets=[],
                          worker_active=active,state='수집기 중지' if not active else '오류' if lasting_errors(errors,now) else '수집 중',
                          detail=dict(error_count=len(errors))))
-    return dict(generated=datetime.fromtimestamp(now,timezone.utc).isoformat(),root=str(root),start=START,end=now,
+    return dict(generated=datetime.fromtimestamp(now,UTC).isoformat(),root=str(root),start=START,end=now,
                 bucket_seconds=3600,rows=rows,bandwidth=bw)
 
 
@@ -488,7 +471,7 @@ def build_etc(root, now=None):
         elif row['missing'] or row['historical_mismatches']:row['state']='참조 확인 필요'
         elif row['detail']['unindexed_map']:row.update(count=None,observation_times=None,state='목록 보관')
         elif row['count']==0:row['state']='목록 보관'
-    return dict(mode='etc',generated=datetime.fromtimestamp(now,timezone.utc).isoformat(),root=str(root),
+    return dict(mode='etc',generated=datetime.fromtimestamp(now,UTC).isoformat(),root=str(root),
                 start=start,end=now,bucket_seconds=bucket,rows=rows,
                 total_files=(sum(r['count'] or 0 for r in rows) if any(r['count'] is not None for r in rows) else None),
                 bandwidth=dict(rates=None,limit_mbps=LIMIT_MBPS,peak=None,queues=[],clients=[],error=None),

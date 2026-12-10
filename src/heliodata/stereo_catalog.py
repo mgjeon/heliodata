@@ -1,11 +1,14 @@
 """Catalog-only SECCHI/EUVI discovery for Science and beacon NRT."""
-from datetime import datetime,timezone
+import re
+import threading
+import time
+import uuid
+from datetime import UTC, datetime
 from hashlib import sha256
 from urllib.parse import urlsplit
 from urllib.request import urlopen
-import re,uuid,time,threading
-from pathlib import Path
-from .beacon_catalog import COLUMNS,CatalogError,parse_beacon_catalog
+
+from .beacon_catalog import COLUMNS, CatalogError, parse_beacon_catalog
 
 SCIENCE_SUMMARY='https://stereo-ssc.nascom.nasa.gov/data/ins_data/secchi/L0/a/summary/'
 SCIENCE_IMAGES='https://stereo-ssc.nascom.nasa.gov/data/ins_data/secchi/L0_YMD/a/img/euvi/'
@@ -30,7 +33,7 @@ def parse_science_catalog(text):
         if re.fullmatch(r'\d{8}_\d{6}_n7euA\.fts',fields[0]):continue
         if not re.fullmatch(r'\d{8}_\d{6}_[A-Za-z0-9]+\.fts',fields[0]):raise CatalogError('Unsafe Science EUVI filename')
         supported=bool(re.fullmatch(r'\d{8}_\d{6}_n[45]euA\.fts',fields[0]))
-        actual=datetime.strptime(fields[1],'%Y/%m/%d %H:%M:%S').replace(tzinfo=timezone.utc)
+        actual=datetime.strptime(fields[1],'%Y/%m/%d %H:%M:%S').replace(tzinfo=UTC)
         wave=int(fields[7]);missing=int(fields[14])
         if wave not in (171,195,304):continue
         rows.append({'filename':fields[0],'observed_at':actual.isoformat(),'catalog_dateobs_utc':actual.isoformat(),

@@ -3,13 +3,12 @@
 This module reads HTML indexes only. The acquisition owner validates actual FITS
 metadata and preserves every published revision; filename times are nominal.
 """
-from datetime import datetime, timezone
+import re
+from datetime import UTC, datetime
 from hashlib import sha256
 from html.parser import HTMLParser
-import re
 from urllib.parse import urljoin, urlsplit
 from urllib.request import HTTPRedirectHandler, build_opener
-
 
 ARCHIVE_URL = 'https://www2.mps.mpg.de/data/outgoing/valori/PHI_LL/'
 _PREFIX = '/data/outgoing/valori/PHI_LL/'
@@ -49,7 +48,7 @@ def _utc(value):
         value = datetime.fromisoformat(value.replace('Z', '+00:00'))
     if value.tzinfo is None:
         raise ValueError('PHI_LL discovery requires timezone-aware UTC bounds')
-    return value.astimezone(timezone.utc)
+    return value.astimezone(UTC)
 
 
 def _official(url):
@@ -130,7 +129,7 @@ def discover_phi_ll(start, end, *, timeout=30, defer=(), first=()):
     try:
         index = _read(ARCHIVE_URL, timeout)
         result['sources'].append(index)
-    except Exception as exc:
+    except Exception as exc:  # noqa: BLE001 (recorded or retried; one bad item must not stop the cycle)
         error('index', ARCHIVE_URL, exc)
         return result
     directories = {}
@@ -158,7 +157,7 @@ def discover_phi_ll(start, end, *, timeout=30, defer=(), first=()):
         try:
             listing = _read(directory, timeout)
             result['sources'].append(listing)
-        except Exception as exc:
+        except Exception as exc:  # noqa: BLE001 (recorded or retried; one bad item must not stop the cycle)
             error('listing', directory, exc)
             continue
         for href in listing['hrefs']:
@@ -172,7 +171,7 @@ def discover_phi_ll(start, end, *, timeout=30, defer=(), first=()):
                         or urlsplit(linked).path != urlsplit(listing['url']).path+name
                         or any(part in {'.', '..'} for part in urlsplit(href).path.split('/'))):
                     raise ValueError('PHI_LL FITS href escapes its linked date or owner')
-                nominal = datetime.strptime(match[1], '%Y%m%dT%H%M%S').replace(tzinfo=timezone.utc)
+                nominal = datetime.strptime(match[1], '%Y%m%dT%H%M%S').replace(tzinfo=UTC)
                 if not start <= nominal <= end or linked in seen:
                     continue
                 seen.add(linked)

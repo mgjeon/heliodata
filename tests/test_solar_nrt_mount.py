@@ -32,8 +32,9 @@ def test_external_solar_mount_requires_activation(tmp_path):
     assert contained(root, original.resolve()) == original
     assert Layout(root).observation('science', 'EUI', 'raw', '174') == root / 'science/so/eui/raw/174'
     # Real import/reuse keeps one content identity, both receipts and D: bytes.
-    from astropy.io import fits
     import numpy as np
+    from astropy.io import fits
+
     from heliodata.observation_store import ObservationStore
     incoming = tmp_path / 'incoming.fits'
     fits.PrimaryHDU(np.ones((4, 4))).writeto(incoming)

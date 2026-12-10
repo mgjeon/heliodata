@@ -4,10 +4,10 @@ from __future__ import annotations
 import functools
 import json
 import os
-from pathlib import Path
 from dataclasses import dataclass
+from datetime import UTC
 from hashlib import sha256
-
+from pathlib import Path
 
 STAGES = ("download", "preprocess", "map", "figure")
 OWNERS = ("raw", "products", "models", "runs", "site", "cache")
@@ -75,7 +75,7 @@ def contained(root, path):
         for alias, target in archive_junctions(str(ARCHIVE)):
             if path.is_relative_to(target):
                 return alias / path.relative_to(target)
-        from .data_roots import scope,product_root
+        from .data_roots import product_root, scope
         if scope(root) in {'science','nrt'} and path.is_relative_to(product_root(root)):
             return path
         if scope(root) in {'science','nrt'}:
@@ -141,12 +141,12 @@ class Layout:
                 raise ValueError("Observation channel must be a wavelength or los")
             parts.append(channel)
         if observed_at is not None:
-            from datetime import datetime, timezone
+            from datetime import datetime
             epoch = (datetime.fromisoformat(observed_at.replace("Z", "+00:00"))
                      if isinstance(observed_at, str) else observed_at)
             if epoch.tzinfo is None:
-                epoch = epoch.replace(tzinfo=timezone.utc)
-            parts.extend(epoch.astimezone(timezone.utc).strftime("%Y/%m/%d").split("/"))
+                epoch = epoch.replace(tzinfo=UTC)
+            parts.extend(epoch.astimezone(UTC).strftime("%Y/%m/%d").split("/"))
         from .archive import path
         return contained(self.root, path(self.root, Path(*parts)))
 
@@ -177,7 +177,7 @@ def storage_path(root, relative):
         if parts[:2] == ['raw', 'map'] or parts[:2] == ['download', 'synoptic']:
             label = '/'.join(parts).lower()
             family = 'adapt' if 'adapt' in label else 'gong' if 'gong' in label else 'hmi'
-            from .data_roots import scope,observation_root
+            from .data_roots import observation_root, scope
             if scope(root) in {'science','nrt'}:
                 owner=observation_root(root,'science')
                 return contained(owner,owner.joinpath('map',family,*parts[2:]))
@@ -305,7 +305,7 @@ def resolve_locator(value, root):
     from .archive import enabled
     if enabled(root) and text in {'.', './'}:
         return str(Path(root).resolve())
-    from .data_roots import scope,product_root
+    from .data_roots import product_root, scope
     if scope(root) in {'science','nrt'}:
         if text.startswith('phomap:') and (text[7:] in {'.',''} or text[7:].split('/')[0] in {'data','figure','manifests'}):
             return str(contained(root,product_root(root)/text[7:]))

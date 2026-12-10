@@ -1,11 +1,10 @@
-from datetime import datetime, timezone
-from hashlib import sha256
 import io
+from datetime import UTC, datetime
+from hashlib import sha256
 
 import pytest
 
 from heliodata import phi_ll
-
 
 BASE = phi_ll.ARCHIVE_URL
 DAY = BASE+'2026-10-01/'
@@ -138,6 +137,6 @@ def test_url_helper_requires_exact_official_native_fdt_blos_path():
 
 def test_timezone_aware_bounds_and_reversed_window_are_rejected():
     with pytest.raises(ValueError, match='timezone-aware'):
-        phi_ll.discover_phi_ll(datetime(2026, 10, 1), datetime(2026, 10, 2, tzinfo=timezone.utc))
+        phi_ll.discover_phi_ll(datetime(2026, 10, 1), datetime(2026, 10, 2, tzinfo=UTC))
     with pytest.raises(ValueError, match='start exceeds'):
         phi_ll.discover_phi_ll('2026-10-02T00:00:00Z', '2026-10-01T00:00:00Z')

@@ -1,18 +1,17 @@
-from concurrent.futures import ThreadPoolExecutor
-from datetime import datetime, timezone
 import json
+from concurrent.futures import ThreadPoolExecutor
+from datetime import UTC, datetime
 from pathlib import Path
 from unittest.mock import Mock
 
-from astropy.io import fits
 import numpy as np
 import pytest
+from astropy.io import fits
 
-from heliodata.nrt_archive import RawNRTArchive
 from heliodata.files import sha256_file
+from heliodata.nrt_archive import RawNRTArchive
 
-
-OBSERVED = datetime(2026, 10, 1, 0, 15, 1, tzinfo=timezone.utc)
+OBSERVED = datetime(2026, 10, 1, 0, 15, 1, tzinfo=UTC)
 
 
 def test_default_archive_uses_configured_root_and_explicit_root_wins(tmp_path, monkeypatch):

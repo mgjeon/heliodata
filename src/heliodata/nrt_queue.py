@@ -19,17 +19,19 @@ Listing requests go before every download (``listing_requests``), so a
 collector's listing is not starved by another collector's backlog, and each
 listing request has a whole-request time limit.
 """
-from datetime import datetime, timezone
 import json
 import os
-from pathlib import Path
 import re
 import sqlite3
 import threading
 import time
 import traceback
-from .roots import roots
+from datetime import UTC, datetime
+from pathlib import Path
+
 from . import nrt_queue_metrics
+from .roots import roots
+
 
 def queue_path(root):
     return root / "manifests/operations/nrt-queue/queue.sqlite3"
@@ -103,7 +105,7 @@ STATUS_RETRY_SECONDS = (0.05, 0.1, 0.2, 0.5, 1, 2)
 
 
 def utc_now():
-    return datetime.now(timezone.utc)
+    return datetime.now(UTC)
 
 
 class Queue:
@@ -304,7 +306,7 @@ class Runner:
                         rows = product.list(scope, first, last, now)
                 except PartialListing as exc:
                     rows, partial = exc.rows, exc
-                except Exception as exc:
+                except Exception as exc:  # noqa: BLE001 (recorded or retried; one bad item must not stop the cycle)
                     self.error('listing', exc, scope=scope)
                     for key in product.keys:
                         self.queue.record_scope(key, scope, settled=False, error=str(exc))
@@ -340,7 +342,7 @@ class Runner:
             with self.lock:
                 self.state['downloaded'] += 1
             self.report(phase='collecting', activity=None, last_download=utc_now().isoformat())
-        except Exception as exc:
+        except Exception as exc:  # noqa: BLE001 (recorded or retried; one bad item must not stop the cycle)
             state = 'withdrawn' if self.product.unavailable(exc) else 'failed'
             self.queue.finish(key, item, state, f'{type(exc).__name__}: {exc}')
             if state == 'failed':
@@ -354,7 +356,7 @@ class Runner:
             try:
                 if not self.download_once():
                     stop.wait(30)
-            except Exception as exc:
+            except Exception as exc:  # noqa: BLE001 (recorded or retried; one bad item must not stop the cycle)
                 self.error('download', exc, trace=traceback.format_exc()[-800:])
                 stop.wait(30)
 
@@ -375,7 +377,7 @@ class Runner:
             while True:
                 try:
                     self.list_once()
-                except Exception as exc:
+                except Exception as exc:  # noqa: BLE001 (recorded or retried; one bad item must not stop the cycle)
                     self.error('listing', exc, trace=traceback.format_exc()[-800:])
                 self.report(phase='collecting', progress=self.queue.progress(self.product.keys))
                 time.sleep(self.interval)

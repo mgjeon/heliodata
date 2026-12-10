@@ -7,22 +7,21 @@ NMISS. These are discovery metadata: downloaded FITS remain authoritative for
 fractional DATE-OBS, DATE-AVG, wavelength, geometry, and physical integrity.
 Only FITS hrefs actually present in the official daily beacon index are returned.
 """
-from datetime import date, datetime, timezone
+import math
+import re
+from datetime import UTC, date, datetime
 from hashlib import sha256
 from html.parser import HTMLParser
-import math
 from pathlib import PurePosixPath
-import re
 from urllib.parse import unquote, urljoin, urlsplit
 from urllib.request import urlopen
-
 
 HOST = 'stereo-ssc.nascom.nasa.gov'
 SUMMARY = f'https://{HOST}/data/beacon/ahead/secchi/summary/'
 IMAGES = f'https://{HOST}/pub/beacon/ahead/secchi/img/euvi/'
 NAME = re.compile(r'^(\d{8})_(\d{6})_n7euA\.fts$')
-BEACON_NAME = re.compile(r'^(\d{8})_(\d{6})_n7euA\.fts$', re.I)
-COLUMNS = 'FileName DateObs Tel Exptime Xsize Ysize Filter Polar Prog OSnum Dest FPS LED CMPRS NMISS'.split()
+BEACON_NAME = re.compile(r'^(\d{8})_(\d{6})_n7euA\.fts$', re.IGNORECASE)
+COLUMNS = ['FileName', 'DateObs', 'Tel', 'Exptime', 'Xsize', 'Ysize', 'Filter', 'Polar', 'Prog', 'OSnum', 'Dest', 'FPS', 'LED', 'CMPRS', 'NMISS']
 WAVELENGTHS = (171, 195, 304)
 FORMAT_SOURCE = f'https://{HOST}/instruments/software/secchi/secchi_software_in_ssw/idl/pipeline/sccwritesummary.pro'
 
@@ -34,7 +33,7 @@ class CatalogError(ValueError):
 def _day(value):
     if isinstance(value, datetime):
         if value.tzinfo is None:raise ValueError('Beacon datetime must be timezone-aware')
-        return value.astimezone(timezone.utc).date()
+        return value.astimezone(UTC).date()
     if isinstance(value, date):return value
     text = str(value)
     return datetime.strptime(text, '%Y%m%d' if re.fullmatch(r'\d{8}', text) else '%Y-%m-%d').date()
@@ -63,7 +62,7 @@ class _Links(HTMLParser):
 
 def _links(text):
     parser = _Links();parser.feed(text)
-    if not re.search(r'<(?:html|!doctype|pre|a)\b', text, re.I):
+    if not re.search(r'<(?:html|!doctype|pre|a)\b', text, re.IGNORECASE):
         raise CatalogError('Expected an official HTML directory listing')
     return parser.links
 
@@ -85,8 +84,8 @@ def parse_beacon_catalog(text, *, day=None):
         if not match or fields[2] != 'EUVI' or fields[10] != 'SW':
             raise CatalogError(f'Row {number} is not a STEREO-A EUVI n7 space-weather original')
         try:
-            filename_time = datetime.strptime(match[1] + match[2], '%Y%m%d%H%M%S').replace(tzinfo=timezone.utc)
-            observed = datetime.strptime(fields[1], '%Y/%m/%d %H:%M:%S').replace(tzinfo=timezone.utc)
+            filename_time = datetime.strptime(match[1] + match[2], '%Y%m%d%H%M%S').replace(tzinfo=UTC)
+            observed = datetime.strptime(fields[1], '%Y/%m/%d %H:%M:%S').replace(tzinfo=UTC)
             wavelength = int(fields[7]);exposure = float(fields[3]);shape = [int(fields[5]), int(fields[4])]
             missing = int(fields[14]);observation_number = int(fields[9])
         except ValueError as exc:raise CatalogError(f'Invalid SECCHI summary values at row {number}') from exc
@@ -166,7 +165,7 @@ def discover_beacon(day, *, timeout=30, cache=None):
         result.update(catalog_url=source['url'],source_sha256=source['sha256'],raw_text=source['text'],
                       source_bytes=source['bytes'],catalog_last_modified=source['last_modified'])
         metadata={r['filename']:r for r in parse_beacon_catalog(source['text'],day=day)};catalog_ok=True
-    except Exception as exc:
+    except Exception as exc:  # noqa: BLE001 (recorded or retried; one bad item must not stop the cycle)
         if isinstance(exc,CatalogError) and catalog_problem!='catalog_not_listed':catalog_problem='catalog_malformed'
         result['errors'].append({'phase':'catalog','status':catalog_problem,'error':f'{type(exc).__name__}: {exc}','data_absence_verified':False})
     links={}
@@ -181,7 +180,7 @@ def discover_beacon(day, *, timeout=30, cache=None):
             if match[1]!=day.strftime('%Y%m%d'):raise CatalogError('Native beacon href has an inconsistent day')
             datetime.strptime(match[1]+match[2],'%Y%m%d%H%M%S');links[filename]=linked
         listing_ok=True
-    except Exception as exc:
+    except Exception as exc:  # noqa: BLE001 (recorded or retried; one bad item must not stop the cycle)
         links={};result['errors'].append({'phase':'listing','status':'listing_query_failed',
             'error':f'{type(exc).__name__}: {exc}','data_absence_verified':False})
     for filename,linked in sorted(links.items()):
@@ -189,7 +188,7 @@ def discover_beacon(day, *, timeout=30, cache=None):
         if row is None:
             match=NAME.fullmatch(filename)
             row={'filename':filename,'observed_at':None,'wavelength':None,'telescope':'EUVI','spacecraft':'stereo-a','stream':'beacon',
-                'filename_time_utc':datetime.strptime(match[1]+match[2],'%Y%m%d%H%M%S').replace(tzinfo=timezone.utc).isoformat(),
+                'filename_time_utc':datetime.strptime(match[1]+match[2],'%Y%m%d%H%M%S').replace(tzinfo=UTC).isoformat(),
                 'time_reference':'filename only; actual FITS metadata not yet validated'}
         if row.get('wavelength') is not None and row['wavelength'] not in WAVELENGTHS:continue
         result['records'].append({**row,'url':linked,'catalog_match':filename in metadata,

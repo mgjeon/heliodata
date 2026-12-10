@@ -1,5 +1,5 @@
 """Observation times read from collected FITS headers."""
-from datetime import timezone
+from datetime import UTC
 
 from astropy.io import fits
 
@@ -18,7 +18,7 @@ def image_metadata(path):
     with fits.open(path, memmap=False) as hdus:
         hdus.verify('exception')
         hdu = next(h for h in hdus if h.header.get('NAXIS', 0) >= 2 and h.data is not None)
-        epoch = representative_time(hdu.header).to_datetime(timezone=timezone.utc)
+        epoch = representative_time(hdu.header).to_datetime(timezone=UTC)
         return epoch, hdu.header.copy()
 
 
@@ -53,7 +53,7 @@ def native_time(path, source):
                 value = value.replace('/', '-') + ('T' + str(header['TIME-OBS']).strip() if header.get('TIME-OBS') else '')
             if value and value.upper() not in {'MISSING', 'NAN'}:
                 try:
-                    observed = Time(value.replace('Z', '')).to_datetime(timezone=timezone.utc)
+                    observed = Time(value.replace('Z', '')).to_datetime(timezone=UTC)
                     break
                 except ValueError:
                     continue

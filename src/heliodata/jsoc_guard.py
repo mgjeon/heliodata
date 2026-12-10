@@ -27,16 +27,16 @@ This file uses only the standard library. Since 2026-12-08 the HELIODATA copy ke
 D:/raw/manifests/jsoc-guard/requests.log; copies in other repositories that still use
 %LOCALAPPDATA%/jsoc-guard count separately unless JSOC_GUARD_LEDGER points them here.
 """
-from contextlib import contextmanager
 import hashlib
 import http.client
 import os
-from pathlib import Path
 import re
 import socket
 import sys
 import threading
 import time
+from contextlib import contextmanager
+from pathlib import Path
 from urllib.parse import urlsplit
 
 MIN_INTERVAL = 1.0

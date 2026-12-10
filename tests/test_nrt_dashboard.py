@@ -1,11 +1,19 @@
-from datetime import datetime, timezone
 import hashlib
 import json
 import os
 import sqlite3
-from pathlib import Path
+from datetime import UTC, datetime
 
-from heliodata.nrt_dashboard import START, build, build_etc, timeline, alive, aia_gap_reasons, cached_aia_absences, recent_error, retry_error
+from heliodata.nrt_dashboard import (
+    START,
+    aia_gap_reasons,
+    alive,
+    build,
+    cached_aia_absences,
+    recent_error,
+    retry_error,
+    timeline,
+)
 
 
 def setup(root):
@@ -68,7 +76,7 @@ def test_live_process_check_is_read_only():
 
 
 def test_ready_source_remains_visible_without_product_volume(tmp_path,monkeypatch):
-    from heliodata import nrt_dashboard,data_roots
+    from heliodata import data_roots, nrt_dashboard
     native=tmp_path/'source';native.mkdir();db=setup(native);db.close()
     (native/'manifests/source-ready.json').write_text('{"status":"ready"}')
     monkeypatch.setattr(data_roots,'observation_root',lambda root,mode:tmp_path/'unavailable-products')
@@ -119,7 +127,7 @@ def test_resolved_hmi_error_is_not_inherited_by_other_series(tmp_path):
 
 def test_only_recent_lasting_errors_change_the_state():
     now=START+86400
-    at=lambda seconds:datetime.fromtimestamp(now-seconds,timezone.utc).isoformat()
+    at=lambda seconds:datetime.fromtimestamp(now-seconds,UTC).isoformat()
     assert recent_error({'at':at(600)},now) and not recent_error({'at':at(7200)},now) and not recent_error({},now)
     for message in ('HTTP Error 408: Request Time-out','Remote end closed connection without response',
                     '[WinError 10053] aborted','database is locked','HTTP Error 503: Service Unavailable',
@@ -162,7 +170,7 @@ def test_quick_model_reads_the_queue_and_never_touches_originals(tmp_path, monke
     monkeypatch.setattr(module, 'connection', lambda path: (_ for _ in ()).throw(AssertionError('catalog opened')))
     aia = tmp_path/'sdo/aia/hmi-matched'
     aia.mkdir(parents=True)
-    (aia/'status.json').write_text(json.dumps(dict(errors=[dict(stage='listing', error='boom', at=datetime.fromtimestamp(START+50, timezone.utc).isoformat())])))
+    (aia/'status.json').write_text(json.dumps(dict(errors=[dict(stage='listing', error='boom', at=datetime.fromtimestamp(START+50, UTC).isoformat())])))
     rows = {row['id']: row for row in build_quick(tmp_path, START+100)['rows']}
     assert len(rows) == 19
     assert (rows['aia171']['count'], rows['aia171']['last']) == (2, 20.)

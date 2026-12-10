@@ -1,9 +1,10 @@
 """OS-owned locks: a killed worker releases ownership without stale lock repair."""
-from .archive import path as archive_path
 import os
 import time
 from contextlib import contextmanager
 from pathlib import Path
+
+from .archive import path as archive_path
 
 
 @contextmanager

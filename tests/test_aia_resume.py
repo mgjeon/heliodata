@@ -1,8 +1,10 @@
 import hashlib
 import json
-from datetime import datetime,timezone
+from datetime import UTC, datetime
+
 import pytest
 import requests
+
 from heliodata import aia_hmi_retention as policy
 from heliodata.aia_nrt import BASE
 from heliodata.network_retry import retry_network
@@ -25,7 +27,7 @@ def fixture(monkeypatch):
         return dict(sha256=hashlib.sha256(p.read_bytes()).hexdigest(),bytes=p.stat().st_size,
                     observed_utc='2026-10-01T00:00:05+00:00',quality='0',shapes=[[1,1]])
     monkeypatch.setattr(policy,'validate',validate)
-    return dict(filename='AIA20261001_000000_0171.fits',channel='171',nominal=datetime(2026,10,1,tzinfo=timezone.utc),url=BASE+'original.fits')
+    return dict(filename='AIA20261001_000000_0171.fits',channel='171',nominal=datetime(2026,10,1,tzinfo=UTC),url=BASE+'original.fits')
 
 
 def test_connection_reset_resumes_exact_validated_offset(tmp_path,monkeypatch):
@@ -34,7 +36,7 @@ def test_connection_reset_resumes_exact_validated_offset(tmp_path,monkeypatch):
                     Response(206,{'Content-Range':'bytes 4-9/10','ETag':'"v1"'},[b'456789'])])
     def get(url,**kwargs):calls.append(kwargs['headers']);return next(responses)
     monkeypatch.setattr(policy.requests,'get',get)
-    receipt,new=policy.fetch(row,tmp_path)
+    _receipt,new=policy.fetch(row,tmp_path)
     assert (tmp_path/row['filename']).read_bytes()==b'0123456789'
     assert calls[0]=={} and calls[1]=={'Range':'bytes=4-','If-Range':'"v1"'} and new
 

@@ -14,7 +14,10 @@ dependencies = [
 ]
 
 [dependency-groups]
-dev = ["pytest>=8.0"]
+dev = [
+    "pytest>=8.0",
+    "ruff>=0.17.6",
+]
 
 [tool.uv.sources]
 # The D:/raw placement rules, shared with MERONA (C:/codes/merona/packages/rawarchive).
@@ -29,6 +32,20 @@ packages = ["src/heliodata"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+
+[tool.ruff]
+extend-exclude = ["reference"]
+
+[tool.ruff.lint]
+# Rules the code breaks on purpose; single sites use noqa with a reason instead.
+ignore = [
+  "C408",     # dict(key=value) is the house style for records
+  "PLW1510",  # the calls check returncode or read stdout on a best-effort basis
+  "SIM115", "SIM117",  # files held open across a loop, and nested with kept for readability
+  "FURB162",  # fromisoformat(s.replace('Z', ...)) in running collectors, left as it is
+  "RUF012",   # class-level tables are read-only constants
+  "B008", "B017", "UP031",
+]
 
 [tool.uv]
 # The versions the PHOMAP collectors ran with when the code moved here (phomap uv.lock, 2026-12-08). pandas: the version

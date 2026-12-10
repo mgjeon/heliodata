@@ -1,21 +1,21 @@
 """New NRT originals land at their rawarchive.layout path under the archive and are found there again (the cutover of
 2026-11-11, without a switch since 2026-11-24)."""
-from datetime import datetime, timezone
 import gzip
 import io
 import json
+from datetime import UTC, datetime
 from pathlib import Path
 
-from astropy.io import fits
 import numpy as np
 import pytest
+from astropy.io import fits
 
 from heliodata import nrt_cutover, raw_moves
 from heliodata.archive import initialize
 from heliodata.data_roots import initialize_source
 from heliodata.nrt_archive import RawNRTArchive
 
-OBSERVED = datetime(2026, 10, 1, 0, 15, 1, tzinfo=timezone.utc)
+OBSERVED = datetime(2026, 10, 1, 0, 15, 1, tzinfo=UTC)
 EUI = 'solo_L2_eui-fsi174-image_20261001T001501_V00.fits'
 PHI = 'solo_LL02_phi-fdt-blos_20261001T001501_V202610011029C_0610017621.fits'
 EUVI = '20261001_001501_n7euA.fts'
@@ -219,7 +219,7 @@ def test_aia_retained_minutes_find_originals_at_the_layout_path(roots):
     canonical = archive / 'nrt/sdo/aia/synoptic/171/jsoc/2026/10/01' / name
     canonical.parent.mkdir(parents=True)
     canonical.write_bytes(b'aia')
-    minute = int(datetime(2026, 10, 1, 0, 12, tzinfo=timezone.utc).timestamp() // 60)
+    minute = int(datetime(2026, 10, 1, 0, 12, tzinfo=UTC).timestamp() // 60)
     switch_on(archive)
     assert nrt_cutover.aia(name) == canonical
     assert minute in retained_minutes(root)['171']

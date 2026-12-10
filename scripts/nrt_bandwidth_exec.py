@@ -2,7 +2,8 @@
 import argparse
 import runpy
 import sys
-from heliodata.nrt_bandwidth import install, PRIORITIES
+
+from heliodata.nrt_bandwidth import PRIORITIES, install
 
 if __name__=='__main__':
     parser=argparse.ArgumentParser(description=__doc__)

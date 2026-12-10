@@ -1,12 +1,13 @@
-from contextlib import closing
-import os
 import sqlite3
+from contextlib import closing
 
 import numpy as np
 from astropy.io import fits
 
 from heliodata import raw_catalog
-from heliodata.fits_catalog import DAILY, index_headers
+from heliodata.fits_catalog import index_headers
+
+
 def test_index_another_product_by_catalogued_path_preserves_its_clock(tmp_path):
     relative = "nrt/sta/euvi/L0/304/ssc/2026/12/03/20261203_020000_n7euA.fts"
     path = tmp_path / relative

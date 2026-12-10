@@ -13,10 +13,10 @@ in the report groups (``GROUPS``).
 """
 from __future__ import annotations
 
-from datetime import datetime
 import json
-from pathlib import Path
 import statistics
+from datetime import datetime
+from pathlib import Path
 
 KINDS = ('download', 'freshness', 'source', 'collection')
 STALE = 3600  # a source listing older than this at T is shown beside the source delay

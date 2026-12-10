@@ -1,8 +1,7 @@
 """Staleness limits follow each product's publication cadence; the checked tasks are the HELIODATA collectors."""
 import importlib.util
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
-
 
 spec = importlib.util.spec_from_file_location(
     'nrt_health', Path(__file__).parents[1] / 'scripts/nrt_health.py')
@@ -38,7 +37,7 @@ def test_recent_worker_exits_are_history_only_after_verified_recovery(tmp_path, 
         f'2026-12-09T20:{minute}:00.1234567+09:00 child=10 exit_code=-1; retry_seconds=30\n'
         for minute in ('21', '22', '23')
     ), encoding='utf-8')
-    now = datetime(2026, 12, 9, 12, tzinfo=timezone.utc).timestamp()
+    now = datetime(2026, 12, 9, 12, tzinfo=UTC).timestamp()
     tasks = dict.fromkeys(health.TASKS, 'Running')
     monkeypatch.setattr(health, 'task_states', lambda: tasks)
     row = dict(id='hmi', label='HMI', priority='hmi', count=100, last=now - 3600,

@@ -11,14 +11,14 @@ JSOC SUMS bytes and stay as they are; only the header of the HDU holding DRMS_ID
 from __future__ import annotations
 
 import argparse
-import os
-import re
-import threading
-from concurrent.futures import ThreadPoolExecutor
 import hashlib
 import io
 import json
+import os
+import re
 import sys
+import threading
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 from astropy.io import fits
@@ -155,7 +155,7 @@ def verify(path: Path, out: Path) -> dict:
         key = aliases.get(name, name)
         if name in {"*recnum*", "T_REC_roun", "COMMENT", "HISTORY"} or key not in header or isinstance(value, str):
             continue
-        if isinstance(value, float) and value != value:
+        if isinstance(value, float) and value != value:  # noqa: PLR0124 (NaN)
             continue
         if header[key] != value and not (isinstance(value, float) and abs(header[key] - value) <= 1e-15 * abs(value)):
             # A FITS card holds 20 characters: a float may lose its 17th significant digit (INVSVDTL 1e-32).
@@ -210,7 +210,7 @@ def header_spans(data: bytes) -> list[tuple[int, int]]:
 
 def reheader(path: Path, row: dict, journal) -> str:
     """Rebuild `path`'s header from its M=1 listing row and write only the header bytes in place. Returns the outcome."""
-    series, recnum, segment, *_ = held_identity(path)
+    series, _recnum, segment, *_ = held_identity(path)
     keywords = jsoc._keyword_map(row)
     held = path.read_bytes()
     bare = b"DRMS_ID" not in held[:200_000]

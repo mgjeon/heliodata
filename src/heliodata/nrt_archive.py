@@ -1,17 +1,17 @@
 """Immutable native NRT originals with one canonical, queryable catalog."""
 from __future__ import annotations
 
-from datetime import datetime, timezone
-from contextlib import contextmanager, closing
 import hashlib
 import json
 import os
-from pathlib import Path
 import re
 import shutil
 import sqlite3
 import time
 import uuid
+from contextlib import closing, contextmanager
+from datetime import UTC, datetime
+from pathlib import Path
 from urllib.parse import parse_qs, urlparse
 
 from astropy.io import fits
@@ -20,8 +20,6 @@ from .files import sha256_file
 from .roots import roots
 from .storage import contained
 
-
-UTC = timezone.utc
 SOURCES = {'HMI': ('sdo', 'hmi'), 'AIA': ('sdo', 'aia'), 'EUVI': ('stereo-a', 'euvi'),
            'EUI': ('solar-orbiter', 'eui'), 'PHI': ('solar-orbiter', 'phi')}
 CHANNELS = {'HMI': {'los'}, 'AIA': {'171', '193', '304'}, 'EUVI': {'171', '195', '284', '304'},
@@ -163,11 +161,11 @@ class RawNRTArchive:
                 parameters={key.lower():values for key,values in parse_qs(parsed.query).items()}
                 repository_query=re.fullmatch(
                     r"\s*SELECT\s+filepath\s*,\s*filename\s+FROM\s+v_ll_repository_file\s+WHERE\s+filename\s*=\s*'([^'/]+\.fits)'\s*",
-                    parameters.get('query',[''])[0],re.I)
+                    parameters.get('query',[''])[0],re.IGNORECASE)
                 repository_ll=(parsed.scheme=='https' and parsed.hostname=='soar.esac.esa.int'
                     and parsed.path=='/soar-sl-tap/data' and parameters.get('retrieval_type')==['PRODUCT']
                     and repository_query is not None and repository_query[1]==path.name
-                    and re.fullmatch(r'solo_LL02_phi-fdt-blos[^/\\]*\.fits',path.name,re.I)
+                    and re.fullmatch(r'solo_LL02_phi-fdt-blos[^/\\]*\.fits',path.name,re.IGNORECASE)
                     and detector=='FDT' and str(header.get('LEVEL','')).upper()=='LL02')
                 if ('PHI' not in instrument or detector not in {'FDT', 'HRT'}
                         or not (is_phi_ll_url(url)
@@ -177,7 +175,7 @@ class RawNRTArchive:
                     raise ValueError('PHI NRT requires original FDT/HRT low-latency BLOS FITS')
                 if is_phi_ll_url(url) and (detector!='FDT' or str(header.get('LEVEL','')).upper()!='LL02'):
                     raise ValueError('PHI_LL requires actual PHI-FDT LL02 BLOS')
-                if not re.fullmatch(r'solo_LL\d*_phi-(?:fdt|hrt)-blos[^/\\]*\.fits', path.name, re.I):
+                if not re.fullmatch(r'solo_LL\d*_phi-(?:fdt|hrt)-blos[^/\\]*\.fits', path.name, re.IGNORECASE):
                     raise ValueError('PHI canonical import is not a native low-latency BLOS image')
         return {'observed_at': _iso(observed), 't_rec_utc': _iso(recorded) if recorded else None,
                 'series': series, 'recnum': recnum, 'detector': detector,

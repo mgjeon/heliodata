@@ -14,9 +14,9 @@ no other handle on the queue files, then an exclusive SQLite lock until it ends
 """
 import argparse
 import json
-from pathlib import Path
 import sqlite3
 import sys
+from pathlib import Path
 
 from heliodata import nrt_queue_maintenance as maintenance
 from heliodata.roots import roots

@@ -5,7 +5,7 @@ from pathlib import Path
 import numpy as np
 import pytest
 
-import heliodata.jsoc as jsoc
+from heliodata import jsoc
 
 DATA = Path(__file__).parent / "data" / "jsoc"
 # The SUMS file of hmi.M_720s recnum 745833 (2022.01.22_12:00:00_TAI) and the copy old SOLRES/AISFM wrote from it.

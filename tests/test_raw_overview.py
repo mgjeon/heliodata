@@ -1,9 +1,10 @@
-import json
 import os
 import time
 from datetime import date
 
 from heliodata.raw_overview import classify, survey
+
+
 def _write(root, relative, size=30_000, age_hours=0.0):
     path = root / relative
     path.parent.mkdir(parents=True, exist_ok=True)

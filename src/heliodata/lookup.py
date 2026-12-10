@@ -208,8 +208,8 @@ def _pointing(db, day: datetime) -> list:
 
 def scene(time, *, aia_tolerance: float = 60.0, hmi_tolerance: float = 720.0, db_path: Path | None = None) -> dict[str, list[Found]]:
     """One SDO learning scene at `time` (00 or 12 UTC slots): each key a list of `Found` (empty when missing)."""
-    import sunpy.coordinates.sun as sun
     from astropy.time import Time
+    from sunpy.coordinates import sun
 
     target = _utc(time)
     out = {f"aia_{wave}": nearest(f"aia.lev1_euv_12s/{wave}", target, aia_tolerance, db_path=db_path) for wave in (171, 193, 304)}

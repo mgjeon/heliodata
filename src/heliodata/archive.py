@@ -42,7 +42,7 @@ def path(root, relative):
     if not enabled(root):
         return root/relative
     head, *tail = relative.parts
-    from .data_roots import scope, product_root
+    from .data_roots import product_root, scope
     mode=scope(root)
     if mode in {'science','nrt'}:
         if head in {'science','nrt'}:
@@ -94,8 +94,8 @@ def metadata(value, root):
         if candidate.is_absolute() and candidate.is_relative_to(Path(root).absolute()):
             return candidate.relative_to(Path(root).absolute()).as_posix()
         if candidate.is_absolute() and enabled(root):
+            from .data_roots import configured, product_root, scope
             from .storage import contained
-            from .data_roots import scope,product_root,configured
             if scope(root) in {'science','nrt'}:
                 sources=configured(root)
                 allowed=[product_root(root)]+([Path(sources[m]) for m in ('science','nrt')] if sources else [])
@@ -106,7 +106,7 @@ def metadata(value, root):
             else:
                 if logical.is_relative_to(Path(root).absolute()):
                     return logical.relative_to(Path(root).absolute()).as_posix()
-                from .data_roots import scope,product_root
+                from .data_roots import product_root, scope
                 if scope(root) in {'science','nrt'}:
                     products=product_root(root)
                     try:reference=contained(products,logical)
@@ -197,7 +197,7 @@ def original(root, proposed, *, source_url=None):
     else:
         identity=str(proposed.absolute())
     key = hashlib.sha256(identity.replace('\\','/').encode()).hexdigest()[:20]
-    from .data_roots import configured,scope
+    from .data_roots import configured, scope
     sources=configured(root)
     if sources:
         mode=scope(root) or ('nrt' if any(s in label for s in ('hmi-daily','beacon','lastday','lastweek','low-latency')) else 'science')

@@ -1,5 +1,5 @@
-from http.server import BaseHTTPRequestHandler, HTTPServer
 import threading
+from http.server import BaseHTTPRequestHandler, HTTPServer
 from urllib.request import urlopen
 
 import pytest
@@ -179,7 +179,9 @@ for index in range(int(sys.argv[1])):
 
 
 def test_many_processes_lose_nothing_and_never_fall_back(tmp_path):
-    import os, subprocess, sys
+    import os
+    import subprocess
+    import sys
     env = {**os.environ, 'JSOC_GUARD_LEDGER': str(tmp_path/'requests.log')}
     workers = [subprocess.Popen([sys.executable, '-c', WRITER, '100', str(n)], env=env, stderr=subprocess.PIPE, text=True)
                for n in range(8)]
@@ -236,6 +238,7 @@ def test_no_hour_limit_by_default(monkeypatch):
 
 def test_default_ledger_is_under_the_heliodata_raw_archive(monkeypatch):
     from pathlib import Path
+
     from heliodata import jsoc_guard as guard
 
     monkeypatch.delenv('JSOC_GUARD_LEDGER', raising=False)

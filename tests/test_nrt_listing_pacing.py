@@ -1,6 +1,4 @@
 """Listing requests go before every download and each has a whole-request limit (2026-11-30 starvation fix)."""
-from datetime import datetime, timedelta, timezone
-from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import io
 import json
 import socket
@@ -9,16 +7,26 @@ import ssl
 import threading
 import time
 import urllib.request
+from datetime import UTC, datetime, timedelta
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 import pytest
 
 import heliodata.nrt_bandwidth as bandwidth
-from heliodata.nrt_bandwidth import (LISTING_PRIORITY, Budget, ListingAbandoned, PRIORITIES, RequestDeadline,
-                                  listing_requests, priority_for, transfer_priority)
 from heliodata.network_retry import retry_network, transient
+from heliodata.nrt_bandwidth import (
+    LISTING_PRIORITY,
+    PRIORITIES,
+    Budget,
+    ListingAbandoned,
+    RequestDeadline,
+    listing_requests,
+    priority_for,
+    transfer_priority,
+)
 from heliodata.nrt_queue import PartialListing, Product, Queue, Runner
 
-NOW = datetime.now(timezone.utc).replace(microsecond=0)
+NOW = datetime.now(UTC).replace(microsecond=0)
 
 
 class Remote:
@@ -225,9 +233,8 @@ def test_listing_context_cannot_be_reentered_and_nested_contexts_restore(install
         with listing_requests(seconds=3) as inner:
             assert bandwidth._thread.listing is inner and inner is not outer
         assert bandwidth._thread.listing is outer and bandwidth._thread.priority == LISTING_PRIORITY
-    with pytest.raises((RuntimeError, AttributeError, TypeError)):
-        with context:
-            pass
+    with pytest.raises((RuntimeError, AttributeError, TypeError)), context:
+        pass
     assert getattr(bandwidth._thread, 'listing', None) is None
     assert getattr(bandwidth._thread, 'priority', None) is None
 
@@ -366,13 +373,13 @@ def beacon_server(monkeypatch, catalog_failure):
 @pytest.mark.parametrize('failure', [RequestDeadline('listing request timed out after 180 s'),
                                      ConnectionResetError(10054, 'reset')])
 def test_euvi_day_without_its_catalog_stays_unsettled_with_a_listing_error(tmp_path, monkeypatch, failure):
-    from heliodata import nrt_products
     import heliodata.nrt_queue as module
+    from heliodata import nrt_products
     calls, month = beacon_server(monkeypatch, failure)
     monkeypatch.setattr(nrt_products, 'catalogued', lambda instrument: set())
-    monkeypatch.setattr(module, 'utc_now', lambda: datetime(2026, 11, 30, tzinfo=timezone.utc))
+    monkeypatch.setattr(module, 'utc_now', lambda: datetime(2026, 11, 30, tzinfo=UTC))
     product = nrt_products.EUVI(tmp_path)
-    day = datetime(2026, 10, 1, tzinfo=timezone.utc)
+    day = datetime(2026, 10, 1, tzinfo=UTC)
     product.scopes = lambda start, now: [('20261001', day, day+timedelta(days=1))]
     queue = Queue(tmp_path/'queue.sqlite3')
     run = Runner(product, day, queue=queue, status=tmp_path/'status.json')
@@ -386,13 +393,13 @@ def test_euvi_day_without_its_catalog_stays_unsettled_with_a_listing_error(tmp_p
 
 
 def test_euvi_day_with_its_catalog_settles_with_its_candidates(tmp_path, monkeypatch):
-    from heliodata import nrt_products
     import heliodata.nrt_queue as module
+    from heliodata import nrt_products
     beacon_server(monkeypatch, None)
     monkeypatch.setattr(nrt_products, 'catalogued', lambda instrument: set())
-    monkeypatch.setattr(module, 'utc_now', lambda: datetime(2026, 11, 30, tzinfo=timezone.utc))
+    monkeypatch.setattr(module, 'utc_now', lambda: datetime(2026, 11, 30, tzinfo=UTC))
     product = nrt_products.EUVI(tmp_path)
-    day = datetime(2026, 10, 1, tzinfo=timezone.utc)
+    day = datetime(2026, 10, 1, tzinfo=UTC)
     product.scopes = lambda start, now: [('20261001', day, day+timedelta(days=1))]
     queue = Queue(tmp_path/'queue.sqlite3')
     Runner(product, day, queue=queue, status=tmp_path/'status.json').list_once()
@@ -402,8 +409,8 @@ def test_euvi_day_with_its_catalog_settles_with_its_candidates(tmp_path, monkeyp
 
 def test_phi_partial_discovery_keeps_candidates_and_reports_failed_directories(tmp_path, monkeypatch):
     """Review 4: date directories that failed after their retries are listing errors; found files are queued."""
-    from heliodata import nrt_products, phi_ll
     import heliodata.nrt_queue as module
+    from heliodata import nrt_products, phi_ll
     monkeypatch.setattr(nrt_products, 'catalogued', lambda instrument: set())
     monkeypatch.setattr(module, 'utc_now', lambda: NOW)
     name = 'solo_L2_phi-fdt-blos_20261129T000000_V01_0000000001.fits'
@@ -500,8 +507,9 @@ def test_a_stalling_old_phi_date_never_starves_the_newer_dates(tmp_path, monkeyp
     candidates arrive in every pass and the stalled directory is read last next pass, at most twice per pass."""
     from urllib.parse import urlsplit
     from urllib.request import urlopen
-    from heliodata import nrt_products, phi_ll
+
     import heliodata.nrt_queue as module
+    from heliodata import nrt_products, phi_ll
     days = ['2026-11-26', '2026-11-27', '2026-11-28', '2026-11-29']
     prefix = urlsplit(phi_ll.ARCHIVE_URL).path
 
@@ -532,8 +540,8 @@ def test_a_stalling_old_phi_date_never_starves_the_newer_dates(tmp_path, monkeyp
     monkeypatch.setattr(bandwidth, 'LISTING_REQUEST_SECONDS', 0.2)
     monkeypatch.setattr('heliodata.network_retry.time.sleep', lambda seconds: None)
     monkeypatch.setattr(nrt_products, 'catalogued', lambda instrument: set())
-    now = datetime(2026, 11, 29, 12, tzinfo=timezone.utc)
-    start = datetime(2026, 11, 26, tzinfo=timezone.utc)
+    now = datetime(2026, 11, 29, 12, tzinfo=UTC)
+    start = datetime(2026, 11, 26, tzinfo=UTC)
     monkeypatch.setattr(module, 'utc_now', lambda: now)
     product = nrt_products.PHI(tmp_path, start=start)
     product.scopes = lambda first, last: [('mps', first, last)]
@@ -557,8 +565,9 @@ def test_a_stalling_old_phi_date_never_starves_the_newer_dates(tmp_path, monkeyp
 
 
 def test_phi_reads_deferred_directories_after_the_others():
-    from heliodata import phi_ll
     import io
+
+    from heliodata import phi_ll
     order = []
     index = ''.join(f'<a href="2026-11-2{d}/">x</a>' for d in (6, 7, 8))
 
@@ -587,6 +596,7 @@ def phi_archive(monkeypatch, days, stalled, hold):
     """A local MPS archive with these date directories (one FITS each) behind phi_ll.urlopen; ``stalled`` hold."""
     from urllib.parse import urlsplit
     from urllib.request import urlopen
+
     from heliodata import phi_ll
     prefix = urlsplit(phi_ll.ARCHIVE_URL).path
     bodies = {prefix: ''.join(f'<a href="{day}/">{day}</a>' for day in days)}
@@ -615,8 +625,8 @@ def phi_archive(monkeypatch, days, stalled, hold):
 
 
 def phi_runner(tmp_path, monkeypatch, start, now):
-    from heliodata import nrt_products
     import heliodata.nrt_queue as module
+    from heliodata import nrt_products
     monkeypatch.setattr(nrt_products, 'catalogued', lambda instrument: set())
     monkeypatch.setattr(module, 'utc_now', lambda: now)
     product = nrt_products.PHI(tmp_path, start=start)
@@ -631,8 +641,8 @@ def test_a_normal_phi_date_behind_two_stalling_newer_dates_is_listed_within_two_
     days = ['2026-10-01', '2026-10-02', '2026-10-03']
     archive, prefix = phi_archive(monkeypatch, days, stalled=days[1:], hold=0.6)
     monkeypatch.setattr(bandwidth, 'LISTING_REQUEST_SECONDS', 0.1)
-    product, queue, run = phi_runner(tmp_path, monkeypatch, datetime(2026, 10, 1, tzinfo=timezone.utc),
-                                     datetime(2026, 10, 3, 12, tzinfo=timezone.utc))
+    product, queue, run = phi_runner(tmp_path, monkeypatch, datetime(2026, 10, 1, tzinfo=UTC),
+                                     datetime(2026, 10, 3, 12, tzinfo=UTC))
     try:
         run.list_once()
         assert [hit for hit in archive.hits if hit != prefix] == [f'{prefix}2026-10-03/']*2+[f'{prefix}2026-10-02/']*2
@@ -640,7 +650,7 @@ def test_a_normal_phi_date_behind_two_stalling_newer_dates_is_listed_within_two_
         assert product.deferred == {phi_ll_url('2026-10-03'), phi_ll_url('2026-10-02')}
         archive.hits.clear()
         run.list_once()
-        assert [hit for hit in archive.hits if hit != prefix][0] == f'{prefix}2026-10-01/'
+        assert next(hit for hit in archive.hits if hit != prefix) == f'{prefix}2026-10-01/'
         items = {item for item, in queue.db().execute("SELECT item FROM items WHERE product='PHI'")}
         assert items == {phi_name('2026-10-01')}
     finally:
@@ -653,8 +663,8 @@ def test_every_phi_date_is_requested_within_finite_passes_when_all_stall(tmp_pat
     days = [f'2026-10-0{d}' for d in range(1, 7)]
     archive, prefix = phi_archive(monkeypatch, days, stalled=days, hold=0.3)
     monkeypatch.setattr(bandwidth, 'LISTING_REQUEST_SECONDS', 0.05)
-    product, queue, run = phi_runner(tmp_path, monkeypatch, datetime(2026, 10, 1, tzinfo=timezone.utc),
-                                     datetime(2026, 10, 6, 12, tzinfo=timezone.utc))
+    _product, _queue, run = phi_runner(tmp_path, monkeypatch, datetime(2026, 10, 1, tzinfo=UTC),
+                                     datetime(2026, 10, 6, 12, tzinfo=UTC))
     try:
         requested = []
         for _ in range(3):
@@ -739,6 +749,7 @@ def test_a_redirected_index_using_three_cuts_still_leaves_one_date_per_pass(tmp_
     only date requested: every pass whose index succeeds requests at least one date (k passes at worst)."""
     from urllib.parse import urlsplit
     from urllib.request import urlopen
+
     from heliodata import phi_ll
     days = ['2026-10-01', '2026-10-02', '2026-10-03']
     prefix = urlsplit(phi_ll.ARCHIVE_URL).path
@@ -776,8 +787,8 @@ def test_a_redirected_index_using_three_cuts_still_leaves_one_date_per_pass(tmp_
     monkeypatch.setattr(phi_ll, 'urlopen', lambda url, *, timeout=30: Mapped(url, timeout))
     monkeypatch.setattr('heliodata.network_retry.time.sleep', lambda seconds: None)
     monkeypatch.setattr(bandwidth, 'LISTING_REQUEST_SECONDS', 0.05)
-    product, queue, run = phi_runner(tmp_path, monkeypatch, datetime(2026, 10, 1, tzinfo=timezone.utc),
-                                     datetime(2026, 10, 3, 12, tzinfo=timezone.utc))
+    _product, _queue, run = phi_runner(tmp_path, monkeypatch, datetime(2026, 10, 1, tzinfo=UTC),
+                                     datetime(2026, 10, 3, 12, tzinfo=UTC))
     try:
         requested = []
         for _ in range(3):

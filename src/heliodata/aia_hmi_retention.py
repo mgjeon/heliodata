@@ -2,16 +2,17 @@
 
 Uses the canonical AIA listing parser; never prunes another collector's archive.
 """
-from datetime import datetime, timezone
 import hashlib
 import json
 import os
-from pathlib import Path
-import time
 import re
+import time
+from datetime import UTC, datetime
+from pathlib import Path
 
 import requests
 from astropy.io import fits
+
 from .aia_nrt import NAME
 from .fits_time import image_metadata as _image_metadata
 from .network_retry import retry_network
@@ -21,7 +22,7 @@ SLOT_SECONDS = 720  # HMI 720 s cadence grid
 
 
 def utc(value):
-    return datetime.fromisoformat(value.replace('Z', '+00:00')).astimezone(timezone.utc)
+    return datetime.fromisoformat(value.replace('Z', '+00:00')).astimezone(UTC)
 
 
 def save(path, value):
@@ -124,7 +125,7 @@ def fetch(row, directory, target=None):
         from .raw_store import put
         dest = Path(put(partial, dest, source=row['url'])['path'])
     value = dict(**checked, url=row['url'], filename=row['filename'], channel=row['channel'],
-                 nominal_utc=row['nominal'].isoformat(), collected_utc=datetime.now(timezone.utc).isoformat(),
+                 nominal_utc=row['nominal'].isoformat(), collected_utc=datetime.now(UTC).isoformat(),
                  file=str(dest), mtime_ns=dest.stat().st_mtime_ns)
     save(receipt, value)
     return value, True
@@ -134,7 +135,7 @@ def slots(start, end, interval=SLOT_SECONDS):
     """Fixed UTC slots on the HMI 720 s grid, independent of HMI arrivals."""
     first = start.timestamp()
     first = -(-first // interval) * interval
-    return [datetime.fromtimestamp(t, timezone.utc) for t in range(int(first), int(end.timestamp())+1, interval)]
+    return [datetime.fromtimestamp(t, UTC) for t in range(int(first), int(end.timestamp())+1, interval)]
 
 
 _RETAINED: dict[Path, set[str]] = {}
@@ -156,7 +157,7 @@ def retained_minutes(root):
             if match and (receipt.name in confirmed or receipt.with_suffix('').exists()
                           or held(receipt.with_suffix(''), canonical=aia(receipt.name[:-5]))):
                 confirmed.add(receipt.name)
-                nominal = datetime.strptime(match[1]+match[2], '%Y%m%d%H%M%S').replace(tzinfo=timezone.utc)
+                nominal = datetime.strptime(match[1]+match[2], '%Y%m%d%H%M%S').replace(tzinfo=UTC)
                 found[channel].add(int(nominal.timestamp()//60))
     return found
 

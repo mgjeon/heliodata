@@ -340,8 +340,9 @@ def test_manual_sync_exits_75_when_interrupted(tmp_path, monkeypatch, capsys):
 def test_watch_requires_time_for_sync_and_uses_previous_duration(
     tmp_path, monkeypatch, capsys, duration, defer_minute, retry_minute, budget,
 ):
-    from heliodata import raw_overview
     from rawarchive import apply
+
+    from heliodata import raw_overview
 
     held = _write(tmp_path, "nrt/sta/euvi/L0/304/ssc/2026/11/01/20261101_001545_n7euA.fts")
     now = datetime(2026, 12, 1, 9, 54)
@@ -388,8 +389,9 @@ def test_watch_requires_time_for_sync_and_uses_previous_duration(
 
 
 def test_watch_resumes_committed_tops_and_keeps_last_complete_duration(tmp_path, monkeypatch, capsys):
-    from heliodata import raw_overview
     from rawarchive import apply
+
+    from heliodata import raw_overview
 
     day = "sta/euvi/L0/304/ssc/2026/11/01"
     old_sci = _write(tmp_path, f"sci/{day}/old-sci.fts")
@@ -460,8 +462,9 @@ def test_watch_resumes_committed_tops_and_keeps_last_complete_duration(tmp_path,
 
 
 def test_watch_rechecks_gate_after_aggregation_before_publication(tmp_path, monkeypatch, capsys):
-    from heliodata import raw_overview
     from rawarchive import apply
+
+    from heliodata import raw_overview
 
     now = datetime(2026, 12, 1, 9, 12)
     disk_gate = catalog.disk_gate

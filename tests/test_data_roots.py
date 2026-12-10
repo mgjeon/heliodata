@@ -1,16 +1,18 @@
 import json
 import os
-from pathlib import Path
 import subprocess
-import pytest
+from pathlib import Path
 
 import numpy as np
 from astropy.io import fits
 
-from heliodata.archive import initialize, path, observation_receipt, manifest_path, metadata
+from heliodata.archive import (
+    initialize,
+)
 from heliodata.data_roots import initialize_source
 from heliodata.observation_store import ObservationStore
-from heliodata.nrt_archive import RawNRTArchive
+
+
 def owners(tmp_path):
     product=initialize(tmp_path/'products')
     nrt=initialize_source(tmp_path/'nrt','nrt',product)
@@ -37,7 +39,7 @@ def test_default_collection_state_uses_the_shared_resolver():
 
 
 def test_relocated_source_owner_preserves_original_and_legacy_reference(tmp_path):
-    product,nrt,science=owners(tmp_path)
+    product,nrt,_science=owners(tmp_path)
     incoming=tmp_path/'incoming.fits'
     fits.PrimaryHDU(np.ones((4,4)),fits.Header({'INSTRUME':'EUI','DETECTOR':'FSI','WAVELNTH':174})).writeto(incoming)
     original=ObservationStore(product).import_file(incoming,source='EUI',channel='174',observed_at='2026-10-01T00:00:00Z',stream='nrt')
@@ -59,7 +61,7 @@ def test_relocated_source_owner_preserves_original_and_legacy_reference(tmp_path
 
 def test_state_root_switches_with_the_directory_and_legacy_paths_follow(tmp_path, monkeypatch):
     import json
-    from pathlib import Path
+
     from heliodata import data_roots, raw_moves
     old, state = tmp_path/'phomap'/'nrt', tmp_path/'raw'/'manifests'/'phomap'
     monkeypatch.setattr(data_roots, 'ALIASES', ((old, state/'nrt'), (tmp_path/'phomap'/'sci', state/'sci')))

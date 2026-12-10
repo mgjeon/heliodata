@@ -16,14 +16,22 @@ import threading
 import time
 from collections import defaultdict, deque
 from concurrent.futures import FIRST_COMPLETED, ThreadPoolExecutor, wait
-from urllib.parse import urlsplit
 from contextlib import closing
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
+from urllib.parse import urlsplit
 
-from .sci_archive import SIDC_L2, START, archive, connect, is_eui, kept, phi_flags, sidc_url  # noqa: F401  (SIDC_L2 for callers)
+from .sci_archive import (  # noqa: F401  (SIDC_L2 for callers)
+    SIDC_L2,
+    START,
+    archive,
+    connect,
+    is_eui,
+    kept,
+    phi_flags,
+    sidc_url,
+)
 
-UTC = timezone.utc
 PRIMARY = {"hmi.M_720s": "T_REC, CAMERA", "aia.lev1_euv_12s": "T_REC, WAVELNTH", "hmi.mrdailysynframe_720s": "T_REC",
            "hmi.mrdailysynframe_polfil_720s": "T_REC", "hmi.mrdailysynframe_polfil_720s_nrt": "T_REC",
            "hmi.Synoptic_Mr_720s": "CAR_ROT", "hmi.synoptic_mr_polfil_720s": "CAR_ROT",
@@ -186,8 +194,8 @@ def list_group(series: str, segment: str, wave: str, rows: list[tuple]) -> dict[
 def fetch_http(kind: str, url: str, path: Path) -> dict:
     from astropy.io import fits
 
-    from .sci_transfer import fetch_map_file
     from .remote_products import _fetch_soar_fits
+    from .sci_transfer import fetch_map_file
 
     # A file already at its canonical place (moved from the former Science owner, or fetched by an earlier run) is never fetched again:
     # the HTTP map download below would replace it, and `held` in the database lags until `sci-archive.py list` runs.
@@ -252,8 +260,8 @@ def fetch_eui(name: str, soar_url: str | None, path: Path, size: int | None, dat
     """One EUI L2 file from the SIDC, kept only when check_eui passes (with the catalogue's `datasum` when known) and, for a row
     listed from SOAR, at the exact size SOAR lists (`size`); from SOAR (`soar_url`) when the SIDC keeps no such file or serves
     another size. A row listed from the SIDC has no SOAR address: the SIDC's 404 then ends it as no data."""
-    from .sci_transfer import fetch_map_file
     from .remote_products import _fetch_soar_fits
+    from .sci_transfer import fetch_map_file
 
     if path.is_file():
         return {"status": "present", "file": str(path)}

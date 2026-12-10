@@ -1,10 +1,17 @@
+import itertools
 import json
 import time
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
 from heliodata import sci_archive
-from heliodata.sci_archive import connect, list_sdo, mark_held, months, near_phi, phi_release, summary, within_phi
-UTC = timezone.utc
+from heliodata.sci_archive import (
+    connect,
+    list_sdo,
+    months,
+    near_phi,
+    phi_release,
+    within_phi,
+)
 
 
 def test_local_euvi304_checks_disk_and_uses_half_open_utc_range(tmp_path):
@@ -77,7 +84,10 @@ def test_status_source_counts_respects_selection_and_counts_unavailable(monkeypa
     import runpy
     import sqlite3
     from pathlib import Path
-    from heliodata import sci_fetch  # Load its imported helpers before patching sci_archive.
+
+    from heliodata import (
+        sci_fetch,  # Load its imported helpers before patching sci_archive.
+    )
 
     assert callable(sci_fetch.key_lane)
     monkeypatch.setattr(sci_archive, "phi_flags", lambda db: lambda key, observed: {"phi-nearest": observed == 2})
@@ -147,6 +157,7 @@ def test_quick_status_real_child_counts_read_only_and_caches(tmp_path):
 
 def test_fetch_updates_snapshot_while_disk_gate_waits(tmp_path, monkeypatch):
     import threading
+
     from heliodata import sci_fetch
 
     path = tmp_path / "db.sqlite3"
@@ -228,7 +239,7 @@ def test_the_hourly_choice_takes_the_304_nearest_each_hour_and_the_others_neares
     from heliodata.sci_archive import hourly_choice, mark_hourly
 
     base = datetime(2024, 1, 1, tzinfo=UTC).timestamp()
-    t = lambda hhmm: base + int(hhmm[:2]) * 3600 + int(hhmm[3:]) * 60  # noqa: E731
+    t = lambda hhmm: base + int(hhmm[:2]) * 3600 + int(hhmm[3:]) * 60
     times = {"EUVI304": sorted(map(t, ["00:20", "00:40", "01:05"])), "EUVI195": sorted(map(t, ["00:42", "00:28", "02:10"])),
              "EUVI171": sorted(map(t, ["00:58", "01:31"]))}
     chosen, empty = hourly_choice(times, base, base + 3 * 3600, "EUVI304", ("EUVI195", "EUVI171"))
@@ -427,7 +438,7 @@ def test_a_lane_failing_in_a_row_rests_before_its_next_file(tmp_path, monkeypatc
     tally = sci_fetch.run(path, "hourly+phi-nearest", root=tmp_path, progress=lines.append, workers=1)
     assert tally == {"failed": 20} and any("sidc: 2 failures in a row" in line for line in lines)
     # settling runs beside the workers, so a file or two may start before the rest begins; a later one waits for it
-    assert max(b - a for a, b in zip(started, started[1:])) >= 0.25
+    assert max(b - a for a, b in itertools.pairwise(started)) >= 0.25
 
 
 def test_eui_comes_from_the_sidc_checked_against_the_soar_size(tmp_path, monkeypatch):
@@ -477,7 +488,7 @@ def test_eui_comes_from_the_sidc_checked_against_the_soar_size(tmp_path, monkeyp
 
 def test_eui_is_listed_from_the_sidc_catalogue_then_its_day_folders(tmp_path):
     import sqlite3
-    from datetime import datetime, timezone
+    from datetime import datetime
 
     from heliodata.sci_archive import list_sidc_eui
 
@@ -497,8 +508,8 @@ def test_eui_is_listed_from_the_sidc_catalogue_then_its_day_folders(tmp_path):
         days.append(day.day)
         return ["solo_L2_eui-fsi174-image_20260901T010055000_V01.fits"] if day.day == 1 else []
 
-    utc = timezone.utc
-    items, note = list_sidc_eui(datetime(2026, 8, 1, tzinfo=utc), datetime(2026, 9, 2, tzinfo=utc), "eui-sidc:x", tmp_path,
+    utc = UTC
+    items, _note = list_sidc_eui(datetime(2026, 8, 1, tzinfo=utc), datetime(2026, 9, 2, tzinfo=utc), "eui-sidc:x", tmp_path,
                                 catalog=catalog, day_listing=folder)
     by = {item["name"]: item for item in items}
     assert len(items) == 3 and days == [31, 1]  # the short exposure is left out; folders from the catalogue's last day
@@ -538,11 +549,11 @@ def test_a_download_the_jsoc_limit_refused_is_fetched_again_in_the_same_pass(tmp
 
 
 def test_scopes_keep_the_families_asked_for(tmp_path):
-    from datetime import datetime, timezone
+    from datetime import datetime
 
     from heliodata.sci_archive import list_phi_held, scopes
 
-    utc = timezone.utc
+    utc = UTC
     start, stop = datetime(2022, 1, 1, tzinfo=utc), datetime(2022, 3, 1, tzinfo=utc)
     names = [scope for scope, _ in scopes(start, stop, tmp_path)]
     assert "sdo:2022-01" in names and "phi-held:2022-01" not in names
@@ -559,8 +570,8 @@ def test_the_hourly_choice_covers_rows_listed_before_start(tmp_path):
     from heliodata.sci_archive import mark_hourly
 
     path = tmp_path / "sci.sqlite3"
-    early = datetime(2022, 6, 1, 0, 1, tzinfo=timezone.utc).timestamp()
-    late = datetime(2025, 6, 1, 0, 1, tzinfo=timezone.utc).timestamp()
+    early = datetime(2022, 6, 1, 0, 1, tzinfo=UTC).timestamp()
+    late = datetime(2025, 6, 1, 0, 1, tzinfo=UTC).timestamp()
     with connect(path) as db:
         db.executemany("INSERT INTO items (key,name,observed,bytes,exact,target,source,scope,updated) VALUES ('EUVI304',?,?,1,0,'t','{}','s',0)",
                        [("a", early), ("b", late)])
@@ -629,7 +640,7 @@ def test_coverage_counts_the_plan_held_days_folders_and_gaps(tmp_path, monkeypat
     from heliodata.sci_archive import coverage
 
     monkeypatch.setattr(sci_archive, "phi_flags", lambda db: lambda key, observed: {})
-    day = lambda d, h=0: datetime(2024, 1, d, h, tzinfo=UTC).timestamp()  # noqa: E731
+    day = lambda d, h=0: datetime(2024, 1, d, h, tzinfo=UTC).timestamp()
     path = tmp_path / "sci.sqlite3"
     with connect(path) as db:
         rows = [("HMI", f"h{d}", day(d), f"sci/sdo/hmi/M_720s/jsoc/2024/01/{d:02d}/h{d}.fits", int(d != 5), "downloaded" if d != 5 else "failed", None)

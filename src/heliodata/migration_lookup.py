@@ -1,9 +1,9 @@
 """Resolve addresses recorded before an archive migration (the import index under <root>/manifests/migration)."""
-from functools import lru_cache
 import json
-from pathlib import Path
 import sqlite3
 import threading
+from functools import lru_cache
+from pathlib import Path
 
 _CONNECTIONS = {}
 _LOOKUP_LOCK = threading.RLock()

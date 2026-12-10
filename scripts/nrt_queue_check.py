@@ -13,11 +13,11 @@ Exit codes: 0 the queue is usable, 1 it is not (a failed integrity check, a miss
 damaged file, a SQLite or I/O error), 2 the queue file is missing.
 """
 import argparse
-from contextlib import closing
 import json
-from pathlib import Path
 import sqlite3
 import sys
+from contextlib import closing
+from pathlib import Path
 
 from heliodata import nrt_queue_maintenance as maintenance
 from heliodata.roots import roots
