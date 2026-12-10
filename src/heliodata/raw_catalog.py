@@ -435,7 +435,7 @@ def enrich(root: Path | None = None, db_path: Path | None = None, limit: int = 3
                 if instrument in HEADER_TIME:
                     try:  # a file without an observation time (phasemaps cubes) still gets its SHA-256
                         observed = native_time(path, HEADER_TIME[instrument])[0].timestamp()
-                    except (ValueError, StopIteration, KeyError) as exc:
+                    except Exception as exc:  # noqa: BLE001  e.g. non-standard cards (OSCNMEAN = nan, 2011 AIA)
                         progress(f"enrich {relative}: no header time ({type(exc).__name__}: {exc})")
             except Exception as exc:  # noqa: BLE001  an unreadable file is left for the next pass and reported
                 failed += 1
