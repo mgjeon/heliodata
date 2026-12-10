@@ -34,3 +34,18 @@ def test_held_originals_need_an_approved_change_but_downloads_in_progress_do_not
     import os
     with pytest.raises(approvals.NotApproved):
         os.remove("E:/raw/sci/does-not-exist-held.fits")
+
+
+def test_a_held_file_is_not_requested_again_unless_its_source_republishes(monkeypatch, tmp_path):
+    import sqlite3
+
+    db = tmp_path / "catalogue.sqlite3"
+    with sqlite3.connect(db) as con:
+        con.execute("CREATE TABLE files (name TEXT, status TEXT)")
+        con.execute("INSERT INTO files VALUES ('mrzqs261209t0014c2318_032.fits.gz', 'current')")
+    import heliodata.raw_catalog as raw_catalog
+    monkeypatch.setattr(raw_catalog, "CATALOGUE", db)
+    assert approvals.already_held("https://gong.nso.edu/data/magmap/QR/zqs/202612/mrzqs261209/mrzqs261209t0014c2318_032.fits.gz")
+    assert not approvals.already_held("https://gong.nso.edu/data/magmap/QR/zqs/202612/mrzqs261209/mrzqs261209t0114c2318_032.fits.gz")
+    assert not approvals.already_held("https://jsoc1.stanford.edu/SUM1/D1/S00000/mrzqs261209t0014c2318_032.fits.gz")
+    assert not approvals.already_held("https://www.sidc.be/EUI/data/mrzqs261209t0014c2318_032.fits.gz")

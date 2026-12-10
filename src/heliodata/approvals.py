@@ -12,6 +12,8 @@ pass when an approved prefix names that host; urllib and curl are checked agains
 """
 from __future__ import annotations
 
+import re
+import sqlite3
 import sys
 import tomllib
 from pathlib import Path
@@ -32,6 +34,8 @@ def _load() -> dict:
 
 _LIST = _load()
 PREFIXES = tuple(entry["prefix"] for entry in _LIST.get("source", []))
+REFRESH = tuple(entry["prefix"] for entry in _LIST.get("source", []) if entry.get("refresh"))
+DATA_SUFFIXES = (".fits", ".fts", ".fit", ".fz", ".gz", ".cdf", ".nc", ".zip", ".tar", ".h5", ".sav")
 CHANGES = tuple(entry["glob"].replace("\\", "/").lower() for entry in _LIST.get("change", []))
 RAW_ROOTS = ("d:/raw/", "e:/raw/", "f:/raw/")
 TEMPORARY = (".part", ".tmp", ".keywords", ".incoming", ".partial")
@@ -43,6 +47,21 @@ def url_allowed(url: str) -> bool:
     if parts.scheme not in {"http", "https", "ftp"} or (parts.hostname or "") in LOCAL_HOSTS:
         return True
     return url.startswith(PREFIXES)
+
+
+def already_held(url: str) -> bool:
+    """A provider data file this archive already holds under the same name (catalogue, current rows). JSOC SUMS segments
+    have generic names (magnetogram.fits) and are left to the record-level checks and the per-URL limit."""
+    parts = urlsplit(url)
+    name = parts.path.rsplit("/", 1)[-1]
+    if not name.lower().endswith(DATA_SUFFIXES) or "/SUM" in parts.path or url.startswith(REFRESH):
+        return False
+    try:
+        from .raw_catalog import CATALOGUE
+        with sqlite3.connect(CATALOGUE.as_uri() + "?mode=ro", uri=True, timeout=5) as db:
+            return db.execute("SELECT 1 FROM files WHERE name=? AND status='current' LIMIT 1", (name,)).fetchone() is not None
+    except sqlite3.Error:
+        return False
 
 
 def host_allowed(host: str) -> bool:
@@ -71,6 +90,8 @@ def _hook(event: str, args: tuple) -> None:
     if event == "urllib.Request":
         if not url_allowed(str(args[0])):
             raise NotApproved(f"not in approvals.toml: {args[0]}")
+        if already_held(str(args[0])):
+            raise NotApproved(f"already held, not requested again: {args[0]}")
     elif event in {"http.client.connect", "ftplib.connect"}:
         host = str(args[1])
         if not host_allowed(host):
@@ -84,6 +105,8 @@ def _hook(event: str, args: tuple) -> None:
                 text = text.strip("'\"")
                 if "://" in text and not url_allowed(text):
                     raise NotApproved(f"not in approvals.toml: {text}")
+                if "://" in text and already_held(text):
+                    raise NotApproved(f"already held, not requested again: {text}")
 
 
 _INSTALLED = False

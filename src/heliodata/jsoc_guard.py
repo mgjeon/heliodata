@@ -1,4 +1,7 @@
-"""Machine-wide limit on requests to JSOC, so a mistake cannot flood it.
+"""Machine-wide limit on repeated requests to any provider, and on the request rate to JSOC, so a mistake cannot flood one.
+
+Every request from a HELIODATA process to any host is counted by URL: the same URL more than SAME_URL_HOUR times an hour
+is refused (JsocLimitExceeded), whichever process and collector asks. JSOC requests are also spaced and capped as below.
 
 JSOC blocked our range for repeating downloads and will block it again if the load stays
 high. Importing this module hooks ``http.client``, which ``urllib``, ``requests`` and ``drms``
@@ -132,15 +135,20 @@ def _read(path):
 
 
 def _decide(rows, key, clock, same_url, url):
-    """The slot this request may use among ``rows``, or JsocLimitExceeded."""
+    """The slot this request may use among ``rows``, or JsocLimitExceeded. Keys are '<host bucket>:<url hash>'; the rate
+    limits and spacing count only the rows of the same bucket (JSOC hosts share one), the per-URL limit holds for every host."""
     share = 1.0 if _nrt else BULK_SHARE
+    bucket = key.split(':', 1)[0]
     same = sum(1 for at, k in rows if k == key and at > clock-3600)
+    rows = [row for row in rows if row[1].split(':', 1)[0] == bucket]
     hour = sum(1 for at, _ in rows if at > clock-3600)
     day = sum(1 for at, _ in rows if at > clock-86400)
     if same_url and same >= SAME_URL_HOUR:
         raise JsocLimitExceeded(f'{same} requests for this URL in the last hour: {url}')
     if (HOUR_LIMIT is not None and hour >= HOUR_LIMIT*share) or (DAY_LIMIT is not None and day >= DAY_LIMIT*share):
         raise JsocLimitExceeded(f'{hour} JSOC requests in the last hour and {day} in the last day: {url}')
+    if bucket != 'jsoc':
+        return clock  # other providers: only the per-URL limit, their spacing is each collector's own
     return max(clock, max((at for at, _ in rows), default=0)+MIN_INTERVAL)
 
 
@@ -162,7 +170,9 @@ def admit(url, now=None, same_url=True):
 
     ``same_url=False`` skips the per-URL limit, for a connection whose URL is not known.
     """
-    key = hashlib.sha256(url.encode()).hexdigest()[:32]
+    host = (urlsplit(url if '://' in url else 'http://'+url.split('connection:')[-1]).hostname or '').lower()
+    bucket = 'jsoc' if JSOC_HOST.search(host) else host
+    key = f"{bucket}:{hashlib.sha256(url.encode()).hexdigest()[:32]}"
     clock = time.time() if now is None else now
     try:
         with _ledger() as path:
@@ -209,8 +219,9 @@ def usage(now=None):
 def _putrequest(self, method, url, *args, **kwargs):
     # HTTPS through a proxy names the host in the tunnel, plain HTTP through a proxy in the URL.
     host = getattr(self, '_tunnel_host', None) or (urlsplit(url).hostname if url.startswith('http') else None) or self.host
-    if host and JSOC_HOST.search(host):
-        admit(f'{host}{url}')
+    # Every provider: one machine-wide count per URL; JSOC also spaced and capped. The local machine is not a provider.
+    if host and (JSOC_HOST.search(host) or host not in ('localhost', '127.0.0.1', '::1')):
+        admit(f'{host}{url}' if not url.startswith('http') else url)
     return _ORIGINAL(self, method, url, *args, **kwargs)
 
 

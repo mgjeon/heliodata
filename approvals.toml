@@ -1,6 +1,7 @@
 # Provider addresses HELIODATA may reach (user decision 2026-12-10: downloads only from approved sources, enforced in code).
 # heliodata.approvals refuses any other http, https or ftp request from a HELIODATA process. Only the user adds or changes an
 # entry (the agent guard asks for approval on edits of this file). Each entry: a URL prefix, what it serves, the approval.
+# A file whose name the catalogue already holds is not requested again, unless its source has refresh = true.
 
 [[source]]
 prefix = "http://jsoc.stanford.edu/"
@@ -34,11 +35,13 @@ approved = "NRT collection"
 
 [[source]]
 prefix = "https://www.sidc.be/EUI/"
+refresh = true  # the provider republishes files under the same name
 serves = "EUI-FSI feeds and releases"
 approved = "NRT collection; science"
 
 [[source]]
 prefix = "https://data.observatory.be/"
+refresh = true  # the provider republishes files under the same name
 serves = "EUI data releases"
 approved = "science"
 
@@ -59,41 +62,49 @@ approved = "NRT collection"
 
 [[source]]
 prefix = "https://spdf.gsfc.nasa.gov/pub/data/"
+refresh = true  # the provider republishes files under the same name
 serves = "OMNI and other SPDF series"
 approved = "series; MERONA OMNI 2024-06..2026-11 (board A33, A34)"
 
 [[source]]
 prefix = "https://wdc.kugi.kyoto-u.ac.jp/"
+refresh = true  # the provider republishes files under the same name
 serves = "Dst"
 approved = "series"
 
 [[source]]
 prefix = "https://kp.gfz.de/"
+refresh = true  # the provider republishes files under the same name
 serves = "Kp"
 approved = "series"
 
 [[source]]
 prefix = "https://services.swpc.noaa.gov/"
+refresh = true  # the provider republishes files under the same name
 serves = "SWPC real-time solar wind"
 approved = "series"
 
 [[source]]
 prefix = "https://api.nasa.gov/DONKI/"
+refresh = true  # the provider republishes files under the same name
 serves = "DONKI CME analyses"
 approved = "series"
 
 [[source]]
 prefix = "https://ssd.jpl.nasa.gov/api/"
+refresh = true  # the provider republishes files under the same name
 serves = "JPL Horizons vectors"
 approved = "series; AISFM Next request"
 
 [[source]]
 prefix = "https://geo.phys.spbu.ru/~tsyganenko/"
+refresh = true  # the provider republishes files under the same name
 serves = "TS05 input"
 approved = "series"
 
 [[source]]
 prefix = "https://iswa.ccmc.gsfc.nasa.gov/"
+refresh = true  # the provider republishes files under the same name
 serves = "iSWA WSA and WSA-ENLIL time lines"
 approved = "MERONA requests"
 
@@ -104,21 +115,25 @@ approved = "MERONA requests"
 
 [[source]]
 prefix = "https://helioforecast.space/"
+refresh = true  # the provider republishes files under the same name
 serves = "ICMECAT"
 approved = "series"
 
 [[source]]
 prefix = "https://izw1.caltech.edu/ACE/"
+refresh = true  # the provider republishes files under the same name
 serves = "Richardson and Cane ICME list"
 approved = "series"
 
 [[source]]
 prefix = "https://api.github.com/repos/University-of-Reading-Space-Science/"
+refresh = true  # the provider republishes files under the same name
 serves = "Reading time-dependent solar wind inputs (listing)"
 approved = "MERONA requests"
 
 [[source]]
 prefix = "https://raw.githubusercontent.com/University-of-Reading-Space-Science/"
+refresh = true  # the provider republishes files under the same name
 serves = "Reading time-dependent solar wind inputs (files)"
 approved = "MERONA requests"
 

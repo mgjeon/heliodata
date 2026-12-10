@@ -26,10 +26,18 @@ def test_same_url_is_refused_past_its_hourly_limit():
     guard.admit('jsoc1.stanford.edu/a.fits', now+7200)  # and the hour passes
 
 
-def test_requests_are_spaced_across_all_callers():
-    assert guard.admit('h/a', 1000.0) == 1000.0
-    assert guard.admit('h/b', 1000.0) == 1000.0+guard.MIN_INTERVAL
-    assert guard.admit('h/c', 1000.0) == 1000.0+2*guard.MIN_INTERVAL
+def test_jsoc_requests_are_spaced_across_all_callers_and_other_hosts_are_not():
+    assert guard.admit('jsoc1.stanford.edu/a', 1000.0) == 1000.0
+    assert guard.admit('jsoc.stanford.edu/b', 1000.0) == 1000.0+guard.MIN_INTERVAL
+    assert guard.admit('jsoc1.stanford.edu/c', 1000.0) == 1000.0+2*guard.MIN_INTERVAL
+    assert guard.admit('https://gong.nso.edu/x.fits', 1000.0) == 1000.0
+
+
+def test_a_repeated_url_is_refused_for_any_provider():
+    for index in range(guard.SAME_URL_HOUR):
+        guard.admit('https://gong.nso.edu/data/a.fits.gz', 5000.0+index)
+    with pytest.raises(guard.JsocLimitExceeded, match='this URL'):
+        guard.admit('https://gong.nso.edu/data/a.fits.gz', 5100.0)
 
 
 def test_bulk_stops_first_and_leaves_room_for_collectors(monkeypatch):
