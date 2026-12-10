@@ -32,6 +32,14 @@
 - D:의 JSOC 파일 헤더를 M=1 값으로 교체하는 일을 끝내거나, 하지 않기로 결정해 기록한다.
 - 위의 정리 중 사용자 승인이 필요한 삭제(TS05 2026 HTML 파일, E: 중복 51개 등)가 처리됐다.
 
+## (e) NRT 수집
+
+안정화 동안 NRT 수집을 멈췄다(사용자 지시 2026-12-10). 기준은 "재개 뒤 정상 동작 확인": 예약 작업 9개가 Running이고, 다음 정각 보고에서 점검 문제가 없으며, 멈춘 구간을 메워 받았다.
+
+- 멈춤: 2026-12-10 09:07:47 KST. 대상: 예약 작업 `HELIODATA NRT 1`~`8`과 `HELIODATA NRT status report`(Disabled), 그 감독·`heliodata.nrt_products` 프로세스. `HELIODATA Raw Catalog`(변경 감시)는 계속 돈다.
+- 재개: `Get-ScheduledTask | ? TaskName -match '^HELIODATA (NRT \d|NRT status report)' | % { Enable-ScheduledTask -TaskName $_.TaskName; Start-ScheduledTask -TaskName $_.TaskName }`. 수집기는 시작 기간을 다시 목록에 올려 멈춘 구간을 스스로 메운다.
+- 메울 수 있는지(제공처 보관 기간): JSOC NRT(HMI·AIA synoptic NRT·HMI NRT 지도)는 수 주, STEREO 비콘·GONG·ADAPT·SOAR PHI LL는 보관 폴더로 계속 남는다. 가장 짧은 것은 SIDC EUI-FSI의 lastWeek 피드(7일)다. 멈춤이 7일을 넘지 않으면 잃는 자료는 없다.
+
 ## 확인 기록
 
 (안정화 단계를 마칠 때마다 날짜, 명령, 결과 수치를 적는다.)
