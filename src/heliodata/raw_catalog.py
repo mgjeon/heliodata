@@ -433,7 +433,10 @@ def enrich(root: Path | None = None, db_path: Path | None = None, limit: int = 3
                 digest = sha256_file(path, max_rate_mb=max_rate_mb)
                 observed = None
                 if instrument in HEADER_TIME:
-                    observed = native_time(path, HEADER_TIME[instrument])[0].timestamp()
+                    try:  # a file without an observation time (phasemaps cubes) still gets its SHA-256
+                        observed = native_time(path, HEADER_TIME[instrument])[0].timestamp()
+                    except (ValueError, StopIteration, KeyError) as exc:
+                        progress(f"enrich {relative}: no header time ({type(exc).__name__}: {exc})")
             except Exception as exc:  # noqa: BLE001  an unreadable file is left for the next pass and reported
                 failed += 1
                 progress(f"enrich {relative}: {type(exc).__name__}: {exc}")
