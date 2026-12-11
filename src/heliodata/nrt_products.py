@@ -468,11 +468,19 @@ class MapFiles(Product):
 
     def links(self, url):
         # Directory listings are reread at most every ten minutes.
+        from urllib.error import HTTPError
+
         from .network_retry import retry_network
         from .remote_products import _archive_links
         cached = self.cache.get(url)
         if cached is None or time.time()-cached[0] > 600:
-            cached = self.cache[url] = (time.time(), retry_network(lambda: _archive_links(url)))
+            try:
+                links = retry_network(lambda: _archive_links(url))
+            except HTTPError as exc:
+                if exc.code != 404:
+                    raise
+                links = []  # ADAPT often lists current files at the product root, with no year directory.
+            cached = self.cache[url] = (time.time(), links)
         return cached[1]
 
 

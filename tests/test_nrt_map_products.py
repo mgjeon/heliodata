@@ -114,6 +114,29 @@ def test_adapt_listing_failure_other_than_404_is_retried():
         Down(Path('root')).list(first, first, datetime(2026, 10, 27, tzinfo=UTC), NOW)
 
 
+def test_adapt_reuses_missing_year_directory_results_across_days(monkeypatch):
+    from urllib.error import HTTPError
+
+    from heliodata import remote_products
+    from heliodata.nrt_products import ADAPT
+
+    calls = []
+
+    def links(url):
+        calls.append(url)
+        if url.endswith('/2026/'):
+            raise HTTPError(url, 404, 'Not Found', None, None)
+        return [url+'adapt40411_045012_202610261900_a00000000n1.fts.gz']
+
+    monkeypatch.setattr(remote_products, '_archive_links', links)
+    start = datetime(2026, 10, 25, tzinfo=UTC)
+    adapt = ADAPT(Path('root'), start)
+    recent, previous = adapt.scopes(start, NOW)
+    assert len(adapt.list(*recent, NOW)) == 3
+    assert adapt.list(*previous, NOW) == []
+    assert len(calls) == len(set(calls)) == 6
+
+
 def test_a_timed_out_listing_is_retried_before_it_becomes_an_error(monkeypatch):
     from urllib.error import HTTPError
 

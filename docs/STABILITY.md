@@ -34,7 +34,7 @@
 
 ## (e) NRT 수집
 
-안정화 동안 NRT 수집을 멈췄다(사용자 지시 2026-12-10). 기준은 "재개 뒤 정상 동작 확인": 예약 작업 9개가 Running이고, 다음 정각 보고에서 점검 문제가 없으며, 멈춘 구간을 메워 받았다.
+안정화 동안 NRT 수집을 멈췄다(사용자 지시 2026-12-10). 재개 뒤에는 수집 예약 작업 8개가 Running이고, 별도 정각 보고 작업이 성공해 점검 문제를 보고하지 않으며, 멈춘 구간을 메워 받았는지 확인한다.
 
 - 멈춤: 2026-12-10 09:07:47 KST. 대상: 예약 작업 `HELIODATA NRT 1`~`8`과 `HELIODATA NRT status report`(Disabled), 그 감독·`heliodata.nrt_products` 프로세스. `HELIODATA Raw Catalog`(변경 감시)는 계속 돈다.
 - 재개: `Get-ScheduledTask | ? TaskName -match '^HELIODATA (NRT \d|NRT status report)' | % { Enable-ScheduledTask -TaskName $_.TaskName; Start-ScheduledTask -TaskName $_.TaskName }`. 수집기는 시작 기간을 다시 목록에 올려 멈춘 구간을 스스로 메운다.
@@ -67,3 +67,6 @@
 - 2026-12-11 11:14 KST 보관본 3,900개(14,552,662,852 B)의 SHA-256을 삭제 후에 다시 계산해 모두 일치함을 확인했다. 보관본의 크기·수정 시각과 카탈로그도 일치했다. 정리 후 비어 있던 폴더 1,390개(D: 1,334개, E: 56개)를 비재귀 방식으로 확인해 제거했다. 기록은 `H:/heliodata/stability-audit-20261211/original-cleanup-postflight.json` 및 `cleanup-resulting-empty-dirs.jsonl`에 있다.
 - 2026-12-11 11:15 KST NRT 예약 작업 8개와 상태 보고 작업을 활성화·시작했고 모두 Running 상태를 확인했다. 다음 정각 보고는 12:00 KST다. 중단 구간 보충과 정각 보고 검증은 진행 중이다.
 - 2026-12-11 11:24 KST EUVI 목록 처리 중 완료된 파일의 큐 항목이 같은 목록 읽기에서 다시 열리는 경쟁 상태를 수정했다. 재다운로드는 `heliodata.approvals`가 차단했고, 운영 EUVI 수집기만 재시작했다. 11:25 KST에 해당 두 항목이 재요청 없이 완료 상태로 돌아왔고 중단 구간 EUVI 75개가 모두 완료됐다. 전체 시험 435개 통과, 1개 건너뜀이다.
+- 2026-12-11 12:00 KST 정각 보고 예약 작업은 종료 코드 0으로 보고서를 생성했다. 수집기 8개는 실행 중이었고, 제품 19개 중 18개가 재개 이후 제공처 목록을 확인했다. 중단 구간은 완료 218개, 대기 453개, 실패 후 재시도 18개였다. PHI는 SOAR 점검 페이지 전환과 MPS SSL 연결 종료로 목록을 확인하지 못했다. 보고서에는 EUI·ADAPT의 자료 지연과 PHI·ADAPT의 오류가 남아 있어 안정화 완료 조건은 아직 충족하지 못했다. 보고서: `D:/raw/manifests/phomap/nrt/manifests/operations/status-reports/202612/20261211T0300Z.md`.
+- 2026-12-11 12:03 KST ADAPT가 여러 날짜를 확인할 때 존재하지 않는 연도 폴더의 404 응답을 반복 요청해 URL당 시간 제한에 걸리는 원인을 확인했다. 기존 목록 캐시의 10분 유효 시간 동안 404도 빈 목록으로 보관하도록 수정했다. 다른 오류는 기존 재시도 규칙을 따른다. 전체 시험 436개 통과, 1개 건너뜀이다.
+- 2026-12-11 12:16–12:17 KST 기존 URL 요청 제한이 풀린 뒤 운영 ADAPT 수집기를 다시 시작했다. 3일치 목록(제품별 큐 행 9개)이 모두 오류 없이 갱신됐고, 장부에서 주소 6개를 각각 한 번 요청했음을 확인했다. 자료 전송 중 일부 연결 종료는 기존 큐에서 재시도 중이다. 검증 기록: `H:/heliodata/stability-audit-20261211/adapt-cache-fix-observed.json`.
