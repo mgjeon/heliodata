@@ -145,11 +145,15 @@ def _aia_rec(t_rec: str) -> str:
 
 
 def wanted(db, rule: str, keys: tuple[str, ...] | None = None, limit: int | None = None, stage: int = 1,
-           span: tuple[float, float] | None = None) -> list[tuple]:
+           span: tuple[float, float] | None = None, scopes: tuple[str, ...] | None = None) -> list[tuple]:
     """Rows not yet held that the plan keeps (sci_archive.kept: EUVI by the hourly choice, EUI by `rule`), oldest first:
-    (key, name, observed, target, source, tries, bytes, exact). `span` (Unix seconds, [start, stop)) keeps one period."""
+    (key, name, observed, target, source, tries, bytes, exact). `span` (Unix seconds, [start, stop)) keeps one period, `scopes`
+    the rows of these listings (heliodata.collect: one request)."""
     flags_of = phi_flags(db)
-    clause, values = ("AND observed >= ? AND observed < ? ", span) if span else ("", ())
+    clause, values = ("AND observed >= ? AND observed < ? ", tuple(span)) if span else ("", ())
+    if scopes:
+        clause += f"AND scope IN ({','.join('?' * len(scopes))}) "
+        values += tuple(scopes)
     rows = db.execute("SELECT key, name, observed, target, source, tries, hourly, bytes, exact FROM items WHERE held=0 "
                       f"AND state IN ('listed','failed') {clause}ORDER BY observed", values).fetchall()
     out = [row[:6] + row[7:] for row in rows if (keys is None or row[0] in keys)
@@ -165,7 +169,8 @@ def jsoc_groups(rows: list[tuple]) -> dict[tuple, list[tuple]]:
         if source["kind"] != "jsoc":
             continue
         # the AIA wavelength is the number after "AIA" in the product key (AIA193, or AIA211-noon of heliodata.on_demand)
-        wave = source["series"] == "aia.lev1_euv_12s" and re.match(r"AIA(\d+)", row[0])[1]
+        named = re.match(r"AIA(\d+)", row[0])  # a record set of its own (heliodata.collect) names no wavelength in its key
+        wave = source["series"] == "aia.lev1_euv_12s" and named and named[1]
         tag = source["t_rec"][:10] if not source["series"].lower().startswith("hmi.synoptic") else source["t_rec"]
         tag = source.get("ds", tag)
         groups[(source["series"], source["segment"], wave or "", tag)].append(row)
@@ -192,6 +197,9 @@ def list_group(series: str, segment: str, wave: str, rows: list[tuple]) -> dict[
     return {jsoc._keyword_map(record).get("*recnum*"): record for record in jsoc._record_rows_from_payload(payload)}
 
 
+FITS_NAMES = (".fits", ".fts", ".fit", ".fits.gz", ".fts.gz", ".fz")
+
+
 def fetch_http(kind: str, url: str, path: Path) -> dict:
     from astropy.io import fits
 
@@ -212,6 +220,8 @@ def fetch_http(kind: str, url: str, path: Path) -> dict:
         # Outside the handler, so a failure here is never read as the first path's 404 (no_data follows only explicit causes).
         return _fetch_soar_fits(other, path)
     fetch_map_file(url, path)
+    if not path.name.lower().endswith(FITS_NAMES):  # a table, CDF or archive a project asked for (heliodata.collect files)
+        return {"status": "downloaded", "file": str(path)}
     try:
         with fits.open(path, memmap=False) as hdus:
             hdus.verify("ignore")
@@ -358,7 +368,7 @@ def run_until_complete(path: Path, rule: str, *, stage: int = 1, rest_s: float =
         tally = run(path, rule, stage=stage, progress=progress, **options)
         passes += 1
         with closing(connect(path)) as db:
-            left = len(wanted(db, rule, options.get("keys"), None, stage, options.get("span")))
+            left = len(wanted(db, rule, options.get("keys"), None, stage, options.get("span"), options.get("scopes")))
         if not left:
             return {"complete": True, "passes": passes, "left": 0}
         idle = 0 if tally.get("downloaded") or tally.get("nofile") else idle + 1
@@ -453,7 +463,7 @@ class Progress:
 
 def run(path: Path, rule: str, *, keys: tuple[str, ...] | None = None, rate_mb: float = 20.0, workers=None, limit: int | None = None,
         progress=print, root: Path | None = None, snapshot: Path | None = None, every: float = 60.0, stage: int = 1,
-        gate=None, span: tuple[float, float] | None = None) -> dict:
+        gate=None, span: tuple[float, float] | None = None, scopes: tuple[str, ...] | None = None) -> dict:
     """Download the rows `wanted` gives, each source lane (LANES, lane_workers) in its own workers under one byte rate. With `snapshot`, the overall progress (Progress) is written there at least every `every`
     seconds and once at the end (`running` false). `gate` (a DiskGate; none by default) is passed before every download starts."""
     from .sci_transfer import FAILURES, ByteLimit, fetch_listed, over_jsoc_limit
@@ -478,7 +488,7 @@ def run(path: Path, rule: str, *, keys: tuple[str, ...] | None = None, rate_mb: 
         while (left := resting[lane] - time.time()) > 0:
             time.sleep(min(30.0, left))
     with closing(connect(path)) as db:
-        rows = wanted(db, rule, keys, limit, stage, span)
+        rows = wanted(db, rule, keys, limit, stage, span, scopes)
         # The rows failed before this run, as the progress report counted them (tries alone also counts rows listed again).
         failed_before = {(key, name) for key, name in db.execute("SELECT key, name FROM items WHERE held=0 AND state='failed'")}
         progress(f"stage {stage}: {len(rows):,} files to fetch (EUI rule {rule})")

@@ -1,0 +1,408 @@
+"""Collect public originals into the raw archive, run by any project that needs them: list what the request names, leave out
+what the raw catalogue already holds, and fetch the rest (heliodata.sci_fetch: a lane per source, the JSOC guard, a byte rate,
+catalogue registration). Files go to E:/raw through the f-raw junction, under the canonical rawarchive layout.
+
+HELIODATA is a library, not a service: a project runs this command itself; there is no HELIODATA session to ask or notify.
+Only provider addresses in approvals.toml are reached (heliodata.approvals). A request for any other address stops before it
+lists anything, naming the address; the user decides whether to add it to approvals.toml.
+
+    uv run --project C:/codes/heliodata --locked --no-sync python -m heliodata.collect --by PROJECT jsoc \\
+        "hmi.M_720s[2011.10.01_12:00:00_TAI]" --segment magnetogram
+    ... python -m heliodata.collect --by PROJECT files https://gong.nso.edu/.../file.fits.gz
+    ... python -m heliodata.collect --by PROJECT product GONG-zqs --start 2019-08-18 --stop 2019-11-01
+    ... python -m heliodata.collect products            # the named products and what each lists
+    ... python -m heliodata.collect status              # rows per product in the collection listing
+
+`--plan` lists and counts without downloading. One collection downloads at a time on this PC; another waits for it (the
+lock names who holds it). A request is one scope of `<raw>/manifests/on-demand/on-demand.sqlite3`, the listing
+heliodata.on_demand keeps, so the same file asked twice, by one project or two, is one row and one download.
+"""
+from __future__ import annotations
+
+import argparse
+import hashlib
+import json
+import os
+import re
+import sqlite3
+import sys
+import time
+from contextlib import closing, contextmanager
+from datetime import UTC, datetime, timedelta
+from pathlib import Path, PurePosixPath
+from urllib.parse import unquote, urlsplit
+
+from . import approvals, on_demand, sci_archive
+
+MAX_RECORDS = 5000  # records of one JSOC record set; a larger set is split by the caller (by day or month)
+LOCKS = Path(os.environ.get("LOCALAPPDATA", Path.home())) / "heliodata" / "locks"
+SAFE_PART = re.compile(r"^[A-Za-z0-9._+-]+$")
+ASK_USER = ("HELIODATA reaches only the provider prefixes in C:/codes/heliodata/approvals.toml. Ask the user to add a prefix for "
+            "this address (provider, what it serves, how many files and why); do not ask a HELIODATA session, there is none.")
+
+
+class NotApproved(approvals.NotApproved):
+    """A requested address outside approvals.toml, with what to do about it."""
+
+
+def require_approved(url: str) -> None:
+    if not approvals.url_allowed(url):
+        raise NotApproved(f"not in approvals.toml: {url}\n{ASK_USER}")
+
+
+# ---------------------------------------------------------------------------------------------------------------- listing
+
+
+def _observed(row: dict) -> datetime | None:
+    from . import jsoc
+
+    for name in ("T_OBS", "DATE-OBS", "T_REC"):
+        text = (row.get(name) or "").strip()
+        if not text:
+            continue
+        moment = jsoc._parse_jsoc_tai_utc(text)
+        if moment is None:
+            try:
+                moment = sci_archive._aia_time(text)
+            except ValueError:
+                continue
+        return moment
+    return None
+
+
+def jsoc_items(recordset: str, segments: list[str] | None, scope: str) -> tuple[list[dict], str]:
+    """Every record of a DRMS record set, each segment in `segments` (default: all of the series), as listing rows. The fetch
+    lists the same record set again with every keyword (sci_fetch.list_group, the row's `ds`), so the files carry them."""
+    from . import jsoc
+
+    require_approved(jsoc.jsoc_info_url({"op": "rs_list", "ds": recordset}))
+    series = recordset.split("[", 1)[0].strip()
+    struct = jsoc.series_struct(series)
+    known = [segment["name"] for segment in struct.get("segments", [])]
+    segments = segments or known
+    unknown = [segment for segment in segments if segment not in known]
+    if unknown:
+        raise ValueError(f"{series} has no segment {', '.join(unknown)}; it has {', '.join(known)}")
+    keywords = {item["name"] for item in struct.get("keywords", [])}
+    wave = "WAVELNTH" in keywords and series.lower().startswith("aia.")
+    keys = ",".join([name for name in ("T_REC", "T_OBS", "DATE-OBS") if name in keywords] + (["WAVELNTH"] if wave else [])
+                    + ["*recnum*"])
+    rows = sci_archive._rows(recordset, keys)
+    if len(rows) > MAX_RECORDS:
+        raise ValueError(f"{recordset} holds {len(rows)} records, more than {MAX_RECORDS}: split it (by day or month) into "
+                         "several record sets of one request")
+    items, skipped = [], 0
+    for row in rows:
+        observed = _observed(row)
+        if observed is None or not row.get("T_REC"):
+            skipped += 1
+            continue
+        wavelength = int(float(row["WAVELNTH"])) if wave and row.get("WAVELNTH") else None
+        for segment in segments:
+            try:
+                item = sci_archive._jsoc_item(series, series, row["*recnum*"], segment, row["T_REC"], observed, scope,
+                                              wavelength=wavelength)
+            except ValueError:
+                skipped += 1
+                break
+            item["target"] = on_demand.on_f(PurePosixPath(item["target"]))
+            item["source"]["ds"] = recordset
+            items.append(item)
+    note = f"{len(rows)} records, {len(items)} segment files" + (f", {skipped} records without a T_REC date left out" if skipped else "")
+    return items, note
+
+
+def file_target(url: str) -> PurePosixPath:
+    """archive/<host>/<the provider's own path>: a provider file no layout of rawarchive names, under its own name."""
+    parts = urlsplit(url)
+    path = [unquote(part) for part in parts.path.split("/") if part]
+    if not parts.hostname or not path or not all(SAFE_PART.match(part) and part not in {".", ".."} for part in path):
+        raise ValueError(f"not a plain provider file address: {url}")
+    return PurePosixPath("archive", parts.hostname.lower(), *path)
+
+
+def file_items(urls: list[str], scope: str) -> tuple[list[dict], str]:
+    from .raw_catalog import name_time
+
+    for url in urls:
+        require_approved(url)
+    items = []
+    for url in dict.fromkeys(urls):
+        target = file_target(url)
+        items.append({"key": f"files:{urlsplit(url).hostname}", "name": target.name, "observed": name_time(target.name) or 0.0,
+                      "bytes": None, "exact": 0, "target": on_demand.on_f(target), "source": {"kind": "http", "url": url},
+                      "scope": scope})
+    return items, f"{len(items)} files"
+
+
+def _keyed(name: str, items: list[dict], keep=lambda item: True) -> list[dict]:
+    out = []
+    for item in items:
+        if keep(item):
+            item = dict(item, key=name)
+            if not item["target"].startswith(on_demand.F_RAW + "/"):
+                item["target"] = on_demand.on_f(PurePosixPath(item["target"]))
+            out.append(item)
+    return out
+
+
+def _gong(kind):
+    return lambda name, first, stop, scope: (_keyed(name, sci_archive.list_gong(first, stop, scope)[0],
+                                                    lambda item: item["key"] == f"gong-{kind}"), f"GONG mr{kind}")
+
+
+def _adapt(folder):
+    return lambda name, first, stop, scope: (_keyed(name, sci_archive.list_adapt(folder, first, stop, scope)[0]), f"ADAPT {folder}")
+
+
+def _jsoc_maps(lister, key):
+    return lambda name, first, stop, scope: (_keyed(name, lister(first, stop, scope)[0], lambda item: item["key"] == key), key)
+
+
+def _phi(product):
+    def lister(name, first, stop, scope):
+        return on_demand.list_phi(product, first, stop, scope, on_demand._catalogue_releases())
+    return lister
+
+
+def _aia_noon(name, first, stop, scope):
+    wave = int(re.fullmatch(r"AIA(\d+)-noon", name)[1])
+    first = first.replace(hour=0, minute=0, second=0, microsecond=0)
+    return on_demand.list_aia_noon(wave, first, stop, scope)
+
+
+# name -> (how a period is split into listings, lister(name, first, stop, scope), what it lists)
+PRODUCTS = {
+    "GONG-zqs": ("month", _gong("zqs"), "NSO GONG hourly mrzqs maps"),
+    "GONG-nqs": ("month", _gong("nqs"), "NSO GONG rotation mrnqs maps (the folder of the first month)"),
+    **{f"ADAPT-{key[len('adapt-'):]}": ("year" if yearly else "whole", _adapt(key), f"NSO ADAPT {folder}/, Carrington frame")
+       for key, (folder, yearly) in sci_archive.ADAPT_FOLDERS.items()},
+    "ADAPT-gong-noon": ("year", lambda name, f, s, scope: on_demand.list_adapt_gong_noon(f, s, scope),
+                        "NSO ADAPT GONG maps made at 12:00 UTC, one a day"),
+    **{f"PHI-{product}": ("month", _phi(product), f"SOAR PHI-FDT L2 {product}: latest version, and versions held in a release folder")
+       for product in on_demand.PHI_PRODUCTS},
+    "PHI-LL02-icnt-soar": ("month", lambda name, f, s, scope: on_demand.list_ll02_icnt(f, s, scope), "SOAR PHI-FDT LL02 icnt"),
+    "MDI": ("month", lambda name, f, s, scope: on_demand.list_mdi(f, s, scope), "JSOC mdi.fd_M_96m_lev182, every record"),
+    "HMI-daily": ("month", _jsoc_maps(sci_archive.list_daily, "daily"), "JSOC hmi.mrdailysynframe_720s"),
+    "HMI-daily-polfil": ("month", _jsoc_maps(sci_archive.list_daily, "polfil"), "JSOC hmi.mrdailysynframe_polfil_720s"),
+    "HMI-synoptic": ("whole", _jsoc_maps(sci_archive.list_synoptic, "synoptic"), "JSOC hmi.Synoptic_Mr_720s, rotations overlapping"),
+    "HMI-synoptic-polfil": ("whole", _jsoc_maps(sci_archive.list_synoptic, "synoptic-polfil"),
+                            "JSOC hmi.synoptic_mr_polfil_720s, rotations overlapping"),
+    "STEREO-EUVI": ("month", lambda name, f, s, scope: (_keyed(name, sci_archive.list_euvi(f, s, scope)[0]), "EUVI"),
+                    "STEREO-A EUVI 304/195/171 science images without missing blocks, every one"),
+}
+AIA_NOON = re.compile(r"AIA\d+-noon")  # AIA<wavelength>-noon: aia.lev1_euv_12s nearest 12:00 UTC each day (on_demand.noon_choice)
+
+
+def product_kind(name: str):
+    if name in PRODUCTS:
+        return PRODUCTS[name]
+    if AIA_NOON.fullmatch(name):
+        return ("month", _aia_noon, "aia.lev1_euv_12s image nearest 12:00 UTC each day, QUALITY 0, within 30 s")
+    raise ValueError(f"no product {name}; `collect products` lists them, and `collect jsoc` or `collect files` takes any other")
+
+
+def periods(split: str, start: datetime, stop: datetime) -> list[tuple[datetime, datetime]]:
+    if split == "month":
+        return sci_archive.months(start, stop)
+    if split == "year":
+        return [(max(start, datetime(year, 1, 1, tzinfo=UTC)), min(stop, datetime(year + 1, 1, 1, tzinfo=UTC)))
+                for year in range(start.year, (stop - timedelta(microseconds=1)).year + 1)]
+    return [(start, stop)]
+
+
+def request_listers(args, scope: str) -> list[tuple[str, object]]:
+    """(scope, lister) of every listing of the request."""
+    if args.what == "jsoc":
+        return [(f"{scope}:{index}", lambda r=recordset, s=f"{scope}:{index}": jsoc_items(r, args.segment, s))
+                for index, recordset in enumerate(args.recordset)]
+    if args.what == "files":
+        return [(scope, lambda: file_items(args.url, scope))]
+    split, lister, _ = product_kind(args.name)
+    return [(f"{scope}:{first:%Y-%m-%d}", lambda f=first, l=last, s=f"{scope}:{first:%Y-%m-%d}": lister(args.name, f, l, s))
+            for first, last in periods(split, args.start, args.stop)]
+
+
+def request_scope(by: str, args) -> str:
+    spec = {"jsoc": [args.what, sorted(getattr(args, "recordset", []) or []), sorted(getattr(args, "segment", None) or [])],
+            "files": [args.what, sorted(getattr(args, "url", []) or [])],
+            "product": [args.what, getattr(args, "name", None), str(getattr(args, "start", "")), str(getattr(args, "stop", ""))]}
+    digest = hashlib.sha256(json.dumps(spec[args.what]).encode()).hexdigest()[:12]
+    return f"collect:{by}:{digest}"
+
+
+# ---------------------------------------------------------------------------------------------------------------- the run
+
+
+@contextmanager
+def one_at_a_time(name: str, by: str, progress=print, poll: float = 30.0):
+    """A machine-wide lock with its holder written beside it; a second caller waits and says whom it waits for."""
+    import msvcrt
+
+    LOCKS.mkdir(parents=True, exist_ok=True)
+    lock, holder = LOCKS / f"{name}.lock", LOCKS / f"{name}.holder.json"
+    with open(lock, "a+b") as stream:
+        if os.fstat(stream.fileno()).st_size == 0:
+            stream.write(b"0")
+            stream.flush()
+        said = False
+        while True:
+            stream.seek(0)
+            try:
+                msvcrt.locking(stream.fileno(), msvcrt.LK_NBLCK, 1)
+                break
+            except OSError:
+                if not said:
+                    try:
+                        who = holder.read_text(encoding="utf-8")
+                    except OSError:
+                        who = "unknown"
+                    progress(f"waiting: {name} is held by {who}")
+                    said = True
+                time.sleep(poll)
+        holder.write_text(json.dumps({"by": by, "pid": os.getpid(), "since": datetime.now(UTC).isoformat(timespec="seconds"),
+                                      "command": " ".join(sys.argv)}), encoding="utf-8")
+        try:
+            yield
+        finally:
+            stream.seek(0)
+            msvcrt.locking(stream.fileno(), msvcrt.LK_UNLCK, 1)
+
+
+def store(path: Path, scope: str, items: list[dict], note: str) -> None:
+    stamp = time.time()
+    with closing(sci_archive.connect(path)) as db, db:
+        for item in items:
+            db.execute("INSERT INTO items (key,name,observed,bytes,exact,target,source,scope,updated) VALUES (?,?,?,?,?,?,?,?,?) "
+                       "ON CONFLICT(key,name) DO UPDATE SET observed=excluded.observed, bytes=COALESCE(excluded.bytes, items.bytes), "
+                       "exact=MAX(excluded.exact, items.exact), source=excluded.source, scope=excluded.scope",
+                       (item["key"], item["name"], item["observed"], item["bytes"], item["exact"], item["target"],
+                        json.dumps(item["source"]), scope, stamp))
+        db.execute("INSERT OR REPLACE INTO scopes VALUES (?,?,?,?,NULL)", (scope, stamp, len(items), note))
+
+
+def mark_present(path: Path, root: Path, scopes: list[str]) -> int:
+    """Rows of these scopes whose target file is already in place (a provider file under archive/, which the catalogue keeps
+    as kind `series` and on_demand.mark_held does not match by name)."""
+    changed = 0
+    with closing(sci_archive.connect(path)) as db, db:
+        marks = ",".join("?" * len(scopes))
+        for key, name, target in db.execute(f"SELECT key, name, target FROM items WHERE held=0 AND scope IN ({marks})",
+                                            scopes).fetchall():
+            file = root / target
+            if file.is_file():
+                db.execute("UPDATE items SET held=1, bytes=?, exact=1, state='held' WHERE key=? AND name=?",
+                           (file.stat().st_size, key, name))
+                changed += 1
+    return changed
+
+
+def tally(path: Path, scopes: list[str]) -> dict:
+    marks = ",".join("?" * len(scopes))
+    with closing(sci_archive.connect(path)) as db:
+        rows = db.execute(f"SELECT held, state, count(*), sum(CASE WHEN exact THEN bytes ELSE 0 END), sum(NOT exact) FROM items "
+                          f"WHERE scope IN ({marks}) GROUP BY held, state", scopes).fetchall()
+        errors = db.execute(f"SELECT scope, error FROM scopes WHERE scope IN ({marks}) AND error IS NOT NULL", scopes).fetchall()
+    out = {"files": 0, "held": 0, "nofile": 0, "failed": 0, "left": 0, "left_bytes_known": 0, "left_size_unknown": 0}
+    for held, state, count, size, unknown in rows:
+        out["files"] += count
+        if held:
+            out["held"] += count
+        elif state == "nofile":
+            out["nofile"] += count
+        else:
+            out["left"] += count
+            out["left_bytes_known"] += size or 0
+            out["left_size_unknown"] += unknown or 0
+            out["failed"] += count if state == "failed" else 0
+    if errors:
+        out["listing_errors"] = dict(errors)
+    return out
+
+
+def collect(args, progress=print) -> dict:
+    root = sci_archive.archive()
+    path = on_demand.database(root)
+    scope = request_scope(args.by, args)
+    listers = request_listers(args, scope)
+    with one_at_a_time("collect", args.by, progress):
+        scopes = []
+        for name, lister in listers:
+            try:
+                items, note = lister()
+            except NotApproved:
+                raise
+            except Exception as exc:  # noqa: BLE001  one failed listing is kept with its error; the others go on
+                with closing(sci_archive.connect(path)) as db, db:
+                    db.execute("INSERT OR REPLACE INTO scopes VALUES (?,?,?,?,?)", (name, None, None, None, f"{type(exc).__name__}: {exc}"))
+                progress(f"{name} failed: {type(exc).__name__}: {exc}"[:400])
+                scopes.append(name)
+                continue
+            store(path, name, items, f"by {args.by}: {note}")
+            progress(f"{name}: {note}")
+            scopes.append(name)
+        on_demand.mark_held(path)
+        mark_present(path, root, scopes)
+        result = {"request": scope, "plan": tally(path, scopes)}
+        if args.plan:
+            return result
+        from . import sci_fetch
+
+        on_demand.ensure_f_raw(root)
+        result["fetch"] = sci_fetch.run_until_complete(path, "all", scopes=tuple(scopes), rate_mb=args.rate_mb, root=root,
+                                                       progress=progress, rest_s=args.rest, idle_passes=args.idle_passes)
+        result["done"] = tally(path, scopes)
+    return result
+
+
+def _moment(text: str) -> datetime:
+    moment = datetime.fromisoformat(text.replace("Z", "+00:00"))
+    return moment.replace(tzinfo=UTC) if moment.tzinfo is None else moment.astimezone(UTC)
+
+
+def main(argv=None) -> int:
+    parser = argparse.ArgumentParser(prog="python -m heliodata.collect", description=__doc__.split("\n", 1)[0],
+                                     formatter_class=argparse.RawDescriptionHelpFormatter, epilog=__doc__.split("\n\n", 1)[1])
+    parser.add_argument("--by", help="the project asking (kept with the request)")
+    parser.add_argument("--plan", action="store_true", help="list and count only; download nothing")
+    parser.add_argument("--rate-mb", type=float, default=5.0, help="MB/s for the whole download (default 5)")
+    parser.add_argument("--rest", type=float, default=600.0, help="seconds between passes that fetched nothing")
+    parser.add_argument("--idle-passes", type=int, default=3, help="passes that fetched nothing before giving up")
+    sub = parser.add_subparsers(dest="what", required=True)
+    jsoc = sub.add_parser("jsoc", help="records of DRMS record sets")
+    jsoc.add_argument("recordset", nargs="+", help=f'e.g. "hmi.M_720s[2011.10.01_TAI/1d@12h]"; at most {MAX_RECORDS} records each')
+    jsoc.add_argument("--segment", nargs="+", help="segments to fetch (default: every segment of the series)")
+    files = sub.add_parser("files", help="provider files by address")
+    files.add_argument("url", nargs="+")
+    product = sub.add_parser("product", help="a named product over a period")
+    product.add_argument("name")
+    product.add_argument("--start", type=_moment, required=True, help="UTC, e.g. 2019-08-18")
+    product.add_argument("--stop", type=_moment, required=True, help="UTC, exclusive")
+    sub.add_parser("products", help="the named products")
+    sub.add_parser("status", help="rows per product in the collection listing")
+    args = parser.parse_args(argv)
+    if args.what == "products":
+        for name, (split, _, what) in PRODUCTS.items():
+            print(f"{name:22} {what} (listed per {split})")
+        print(f"{'AIA<wave>-noon':22} {product_kind('AIA211-noon')[2]} (listed per month)")
+        return 0
+    if args.what == "status":
+        print(json.dumps(on_demand.status(on_demand.database(sci_archive.archive())), indent=1))
+        return 0
+    if not args.by or not re.fullmatch(r"[A-Za-z0-9_.-]+", args.by):
+        parser.error("--by PROJECT is required (letters, digits, '.', '_', '-')")
+    if args.what == "product":
+        product_kind(args.name)
+        if args.stop <= args.start:
+            parser.error("--stop must be after --start")
+    try:
+        result = collect(args)
+    except NotApproved as exc:
+        print(exc, file=sys.stderr)
+        return 2
+    print(json.dumps(result, indent=1))
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

@@ -1,0 +1,151 @@
+import json
+import sqlite3
+import threading
+import time
+from datetime import UTC, datetime
+
+import pytest
+
+from heliodata import bulk_read, collect, jsoc, on_demand, raw_catalog, sci_archive, sci_fetch
+
+
+@pytest.fixture(autouse=True)
+def _own_locks(tmp_path, monkeypatch):
+    monkeypatch.setattr(collect, "LOCKS", tmp_path / "locks")
+    monkeypatch.setattr(bulk_read, "LOCKS", tmp_path / "locks")
+
+
+def test_an_address_outside_approvals_stops_before_listing_and_says_to_ask_the_user(monkeypatch, capsys):
+    called = []
+    monkeypatch.setattr(collect, "store", lambda *a: called.append(a))
+    code = collect.main(["--by", "merona", "files", "https://example.org/data/a.fits"])
+    assert code == 2 and not called
+    error = capsys.readouterr().err
+    assert "approvals.toml" in error and "ask the user" in error.lower()
+
+
+def test_provider_files_keep_their_provider_path_under_archive():
+    target = collect.file_target("https://spdf.gsfc.nasa.gov/pub/data/omni/low_res_omni/omni2_2019.dat")
+    assert target.as_posix() == "archive/spdf.gsfc.nasa.gov/pub/data/omni/low_res_omni/omni2_2019.dat"
+    with pytest.raises(ValueError):
+        collect.file_target("https://spdf.gsfc.nasa.gov/pub/data/../x.dat")
+    with pytest.raises(ValueError):
+        collect.file_target("https://spdf.gsfc.nasa.gov/")
+    row = raw_catalog.describe(None, "f-raw/" + target.as_posix(), 10, 1.0)
+    assert row[2] == "series" and row[7] == "spdf.gsfc.nasa.gov"
+
+
+def test_jsoc_record_sets_list_each_segment_to_f_with_the_record_set_for_the_fetch(monkeypatch):
+    jsoc._SERIES_STRUCT["aia.lev1_euv_12s"] = {"segments": [{"name": "image"}, {"name": "spikes"}],
+                                               "keywords": [{"name": "T_REC"}, {"name": "T_OBS"}, {"name": "WAVELNTH"}]}
+    asked = []
+
+    def rows(ds, key):
+        asked.append((ds, key))
+        return [{"T_REC": "2011-10-01T12:00:02Z", "T_OBS": "2011-10-01T12:00:02.62Z", "WAVELNTH": "211", "*recnum*": "123"}]
+
+    monkeypatch.setattr(sci_archive, "_rows", rows)
+    ds = "aia.lev1_euv_12s[2011-10-01T12:00:00Z/12s][211]"
+    items, note = collect.jsoc_items(ds, ["image"], "collect:x:1:0")
+    assert asked == [(ds, "T_REC,T_OBS,WAVELNTH,*recnum*")]
+    [item] = items
+    assert item["name"] == "aia.lev1_euv_12s.123.image.fits"
+    assert item["target"] == "f-raw/sci/sdo/aia/lev1_euv_12s/211/jsoc/2011/10/01/aia.lev1_euv_12s.123.image.fits"
+    assert item["source"]["ds"] == ds and "1 records" in note
+    with pytest.raises(ValueError, match="no segment"):
+        collect.jsoc_items(ds, ["magnetogram"], "s")
+
+
+def test_a_record_set_too_large_is_refused_with_how_to_split(monkeypatch):
+    jsoc._SERIES_STRUCT["hmi.m_720s"] = {"segments": [{"name": "magnetogram"}], "keywords": [{"name": "T_REC"}]}
+    monkeypatch.setattr(sci_archive, "_rows", lambda ds, key: [{}] * (collect.MAX_RECORDS + 1))
+    with pytest.raises(ValueError, match="split"):
+        collect.jsoc_items("hmi.M_720s[2011.10.01_TAI/100d]", None, "s")
+
+
+def test_jsoc_groups_of_an_aia_record_set_need_no_wavelength_in_the_key():
+    source = {"kind": "jsoc", "series": "aia.lev1_euv_12s", "recnum": "1", "segment": "image", "t_rec": "2011-10-01T12:00:02Z",
+              "ds": "aia.lev1_euv_12s[2011-10-01T12:00:00Z/12s][211]"}
+    groups = sci_fetch.jsoc_groups([("aia.lev1_euv_12s", "n", 0.0, "t", json.dumps(source), 0)])
+    assert list(groups) == [("aia.lev1_euv_12s", "image", "", source["ds"])]
+
+
+def _catalogue_holds(root, relative):
+    path = root / relative
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_bytes(b"x" * 10)
+    raw_catalog.register([path], root)
+
+
+def test_a_planned_request_counts_held_files_and_downloads_nothing(monkeypatch, _isolated_raw_archive):
+    root = _isolated_raw_archive
+    _catalogue_holds(root, "map/gong/mrzqs/2019/08/18/mrzqs190818t0004c2221_349.fits.gz")
+
+    def lister(name, first, stop, scope):
+        return [{"key": "gong-zqs", "name": name_, "observed": first.timestamp(), "bytes": None, "exact": 0,
+                 "target": f"map/gong/mrzqs/2019/08/18/{name_}", "source": {"kind": "http", "url": "https://gong.nso.edu/x/" + name_},
+                 "scope": scope} for name_ in ("mrzqs190818t0004c2221_349.fits.gz", "mrzqs190818t0104c2221_349.fits.gz")], "2"
+
+    monkeypatch.setitem(collect.PRODUCTS, "GONG-zqs", ("month", lambda *a: (collect._keyed("GONG-zqs", lister(*a)[0]), "2"), ""))
+    monkeypatch.setattr(sci_fetch, "run_until_complete", lambda *a, **k: pytest.fail("a plan downloads nothing"))
+    parsed = collect.main(["--by", "merona", "--plan", "product", "GONG-zqs", "--start", "2019-08-18", "--stop", "2019-08-19"])
+    assert parsed == 0
+    with sqlite3.connect(on_demand.database(root)) as db:
+        rows = db.execute("SELECT key, held, target, scope FROM items ORDER BY name").fetchall()
+    assert [(key, held) for key, held, _, _ in rows] == [("GONG-zqs", 1), ("GONG-zqs", 0)]
+    assert all(target.startswith("f-raw/map/gong/") and scope.startswith("collect:merona:") for _, _, target, scope in rows)
+
+
+def test_a_request_fetches_only_its_own_rows(monkeypatch, _isolated_raw_archive):
+    root = _isolated_raw_archive
+    path = on_demand.database(root)
+    item = {"key": "k", "observed": 0.0, "bytes": None, "exact": 0, "target": "f-raw/archive/h/a", "source": {"kind": "http", "url": "u"}}
+    collect.store(path, "mine", [dict(item, name="a")], "")
+    collect.store(path, "other", [dict(item, name="b")], "")
+    with sqlite3.connect(path) as db:
+        assert [row[1] for row in sci_fetch.wanted(db, "all", scopes=("mine",))] == ["a"]
+        assert len(sci_fetch.wanted(db, "all")) == 2
+
+
+def test_a_file_that_is_not_fits_is_kept_as_served(monkeypatch, tmp_path):
+    from heliodata import sci_transfer
+
+    monkeypatch.setattr(sci_transfer, "fetch_map_file", lambda url, path: path.write_text("year doy hour"))
+    target = tmp_path / "omni2_2019.dat"
+    assert sci_fetch.fetch_http("http", "https://spdf.gsfc.nasa.gov/pub/data/omni2_2019.dat", target)["status"] == "downloaded"
+    assert target.read_text() == "year doy hour"
+
+
+def test_named_products_include_every_on_demand_kind():
+    for name in ("GONG-zqs", "ADAPT-gong", "ADAPT-gong-noon", "PHI-bmag", "PHI-LL02-icnt-soar", "MDI", "HMI-synoptic", "AIA171-noon"):
+        collect.product_kind(name)
+    with pytest.raises(ValueError, match="collect jsoc"):
+        collect.product_kind("nothing")
+    assert collect.periods("year", datetime(2019, 6, 1, tzinfo=UTC), datetime(2021, 1, 1, tzinfo=UTC))[-1][0].year == 2020
+
+
+def test_a_second_bulk_reader_of_a_drive_waits_for_the_first():
+    events = []
+    with bulk_read.bulk_read("D:", by="first", progress=events.append):
+        assert bulk_read.status()["D:"]["by"] == "first" and bulk_read.status()["E:"] is None
+
+        def second():
+            with collect.one_at_a_time("bulk-read-D", "second", events.append, poll=0.05):
+                events.append("second reads")
+
+        thread = threading.Thread(target=second)
+        thread.start()
+        time.sleep(0.3)
+        assert "second reads" not in events and any("held by" in str(e) and "first" in str(e) for e in events)
+    thread.join(5)
+    assert events[-1] == "second reads"
+    with pytest.raises(ValueError):
+        bulk_read.drive_of("C:")
+
+
+def test_the_throttle_keeps_the_average_rate():
+    clock, slept = [0.0], []
+    throttle = bulk_read.Throttle(100.0, clock=lambda: clock[0], sleep=slept.append)  # capped at 50 MB/s
+    throttle(0)
+    throttle(100_000_000)
+    assert slept == [pytest.approx(2.0)]

@@ -1,4 +1,5 @@
-"""On-demand collections: public originals a project asked HELIODATA for, listed once per request and fetched into F:.
+"""On-demand collections: the listers and the listing (on-demand.sqlite3) behind heliodata.collect, which projects run
+themselves; the products below were requested before that command existed and are listed and fetched from here.
 
 Each product is listed from its provider into ``<raw>/manifests/on-demand/on-demand.sqlite3`` (the heliodata.sci_archive
 schema) and fetched by heliodata.sci_fetch.run, which gives every source its own lane, the JSOC guard, a byte rate and the raw

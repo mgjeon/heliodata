@@ -1,6 +1,6 @@
 # HELIODATA 사용법
 
-이 PC에서 공개 태양·우주날씨 자료는 `heliodata.lookup`으로 찾는다. 이미 보관된 자료는 NRT 보충과 별개로 이용할 수 있다.
+HELIODATA는 공통 라이브러리다. 다른 프로젝트는 이 패키지의 명령을 직접 실행해 자료를 조회(`heliodata.lookup`)하고 수집(`heliodata.collect`)한다. HELIODATA 작업 세션에 요청하거나 알릴 일은 없다. 중복 수집 차단, 접속 허용 목록, JSOC 요청 제한, 대량 읽기 조율은 모두 코드가 맡는다.
 
 ## 보유 자료 조회
 
@@ -18,15 +18,38 @@ uv run --project C:/codes/heliodata --locked --no-sync python -m heliodata.looku
 
 결과에 절대 경로, 바이트 수, SHA-256, 파일 식별자(JSOC는 DRMS ID), 관측 시각이 포함된다. 관측 시각이 없는 제품은 해당 값이 비어 있다. 반환된 경로로 원본을 연다.
 
-## 없는 자료 요청
+## 없는 자료 수집
 
-HELIODATA 작업 공간에 수집을 요청한다. 제공처나 제품명, 필요한 시각 또는 기간, 채널·세그먼트나 필요한 파일 목록, 예상 수량과 사용 목적을 적는다. 카탈로그에 이미 있는 파일은 재사용한다. 새 제공처 주소를 추가해야 하면 HELIODATA에서 범위와 이유를 정리해 사용자에게 `approvals.toml` 등록을 요청한다.
+없는 자료는 `heliodata.collect`로 직접 받는다. `--by`에 프로젝트 이름을 적는다. `--plan`을 붙이면 목록과 수량만 확인하고 내려받지 않는다. 대량 수집이면 먼저 `--plan`으로 수량을 확인해 사용자에게 알린다.
+
+```powershell
+# JSOC 레코드 집합(DRMS 문법). 한 집합은 5000 레코드 이하이고, 더 크면 날짜나 달로 나눠 여러 개를 준다.
+uv run --project C:/codes/heliodata --locked --no-sync python -m heliodata.collect --by merona jsoc "hmi.M_720s[2011.10.01_12:00:00_TAI]" --segment magnetogram
+# 승인된 provider의 파일 주소
+uv run --project C:/codes/heliodata --locked --no-sync python -m heliodata.collect --by merona files https://spdf.gsfc.nasa.gov/pub/data/omni/low_res_omni/omni2_2019.dat
+# 이름 있는 제품의 기간(목록: collect products)
+uv run --project C:/codes/heliodata --locked --no-sync python -m heliodata.collect --by merona product GONG-zqs --start 2019-08-18 --stop 2019-11-01
+uv run --project C:/codes/heliodata --locked --no-sync python -m heliodata.collect products
+```
+
+- 카탈로그에 이미 있는 파일은 내려받지 않는다. 같은 파일을 두 프로젝트가 요청해도 한 번만 받는다.
+- 받은 파일은 `E:/raw`(카탈로그 경로 `f-raw/...`)에 rawarchive 배치 규칙대로 저장되고 카탈로그에 등록된다. 레이아웃 규칙이 없는 provider 파일은 `f-raw/archive/<host>/<provider 경로>`에 원래 이름으로 저장된다. 끝나면 `heliodata.lookup`이나 카탈로그로 찾는다.
+- 수집은 이 PC에서 한 번에 하나만 실행된다. 다른 수집이 진행 중이면 누가 잡고 있는지 출력하고 기다린다.
+- 접속 허용 목록(`C:/codes/heliodata/approvals.toml`)에 없는 주소는 목록을 만들기 전에 종료 코드 2로 멈춘다. 이때는 provider, 주소 접두어, 받을 파일 수와 이유를 정리해 사용자에게 목록 등록을 요청한다. 이 파일은 사용자만 고친다.
+- 수집 방식 자체가 없는 자료(새 provider의 목록 규칙, 새 배치 규칙 등)는 `C:/codes/heliodata`의 코드를 고쳐 추가한다. 이 저장소의 `AGENTS.md`와 시험을 따른다.
 
 ## 읽기 전용과 대량 읽기
 
 - 다른 프로젝트는 `D:/raw`, `E:/raw`, `F:/raw`와 카탈로그를 읽기 전용으로 사용한다. 산출물은 각 프로젝트의 경로에 쓴다. 시험에서도 운영 경로를 쓰기로 열지 않는다.
 - 조회는 `heliodata.lookup`을 사용한다. 추가 조회가 필요하면 운영 카탈로그 `E:/raw/manifests/raw-catalog.sqlite3`를 `mode=ro`로 열어 `SELECT`만 실행한다. 원본 폴더를 직접 훑지 않는다.
-- 한 번에 100 MB를 초과하거나 파일 100개를 초과해 읽으면 대량 읽기다. 시작 전에 HELIODATA 주 세션에 알린다. 드라이브마다 모든 프로젝트를 합쳐 한 세션만 실행하고 50 MB/s 이하로 읽는다.
+- 한 번에 100 MB를 초과하거나 파일 100개를 초과해 읽으면 대량 읽기다. 대량 읽기는 `heliodata.bulk_read`의 드라이브 잠금을 잡고 실행한다. 드라이브마다 모든 프로젝트를 합쳐 한 번에 하나만 실행되고, 다른 읽기가 진행 중이면 누가 잡고 있는지 출력하고 기다린다. 50 MB/s 이하로 읽는다.
+
+  ```powershell
+  uv run --project C:/codes/heliodata --locked --no-sync python -m heliodata.bulk_read --by merona D: -- python scripts/scan.py
+  uv run --project C:/codes/heliodata --locked --no-sync python -m heliodata.bulk_read status
+  ```
+
+  heliodata를 import하는 Python 프로세스에서는 `with heliodata.bulk_read.bulk_read("D:", by="merona") as pace:` 블록 안에서 읽고, 읽은 바이트 수를 `pace(n)`에 넘기면 50 MB/s 이하로 맞춰진다.
 - D:에서는 동시에 여는 파일을 4개 이하로 두고 무작위 읽기를 몰아서 하지 않는다. F:는 NRT 수집기가 계속 쓰는 드라이브이므로 다른 프로젝트는 읽기만 한다.
 
 드라이브 역할과 검증 기록은 [안정화 기록](STABILITY.md)에 있다.
