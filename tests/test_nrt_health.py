@@ -52,6 +52,12 @@ def test_recent_worker_exits_are_history_only_after_verified_recovery(tmp_path, 
     assert not problems
     assert any('3 recent worker exits' in line and 'collection resumed' in line for line in lines)
 
+    row['last'] = now - 3600  # No new file was due, but the replacement worker listed the source.
+    monkeypatch.setattr(health, 'successful_listings', lambda root: {'HMI': now - 600})
+    lines, problems = health.inspect_health(tmp_path, now, model=model)
+    assert not problems
+    assert any('3 recent worker exits' in line and 'collection resumed' in line for line in lines)
+
     tasks[health.TASKS[3]] = 'Ready'
     _, problems = health.inspect_health(tmp_path, now, model=model)
     assert any('3 recent worker exits' in problem for problem in problems)

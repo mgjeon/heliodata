@@ -5,13 +5,16 @@ Exit code 1 means at least one collector needs attention.
 """
 import argparse
 import json
+import sqlite3
 import subprocess
 import sys
 import time
 from datetime import datetime
 from pathlib import Path
 
-from heliodata.nrt_dashboard import snapshot
+from heliodata.nrt_dashboard import QUEUE_KEYS, snapshot
+from heliodata.nrt_queue import queue_path
+from heliodata.nrt_queue_metrics import read_snapshot, scope_times
 from heliodata.roots import roots
 
 NRT_ROOT = roots().collection("nrt")
@@ -63,6 +66,14 @@ def task_states():
     return {task: states.get(task, 'Missing') for task in TASKS}
 
 
+def successful_listings(root):
+    try:
+        with read_snapshot(queue_path(root), timeout=5) as db:
+            return dict(scope_times(db, checked=True))
+    except (OSError, sqlite3.Error):
+        return {}
+
+
 def inspect_health(root, now, mode='nrt', model=None):
     """Return the printable per-dataset lines and the list of problems."""
     lines = []
@@ -83,6 +94,7 @@ def inspect_health(root, now, mode='nrt', model=None):
             problems.append(f"{row['label']}: newest observation " + ('missing' if age is None else f'{age:.1f} h old'))
         lines.append(f"{row['label']:<28} {row['count'] or 0:>6}  last {'-' if age is None else f'{age:5.1f} h'}  "
                      f"{'live' if row['active'] else 'DOWN'}  {row['state']}")
+    checked = None
     for task, service in zip(TASKS, ('phi', 'eui', 'euvi', 'hmi', 'aia', 'hmimap', 'gong', 'adapt'), strict=True):
         log = root / 'manifests/operations/services/solar-raw' / service / 'supervisor.log'
         try:
@@ -96,8 +108,11 @@ def inspect_health(root, now, mode='nrt', model=None):
             last_exit, last_line = recent[-1]
             message = f'{service}: {len(recent)} recent worker exits ({last_line[-80:]})'
             priority = 'sta' if service == 'euvi' else service
+            if checked is None:
+                checked = successful_listings(root)
             recovered = tasks[task] == 'Running' and any(
-                row['priority'] == priority and row['active'] and (row['last'] or 0) > last_exit
+                row['priority'] == priority and row['active']
+                and max(row['last'] or 0, checked.get(QUEUE_KEYS.get(row['id'])) or 0) > last_exit
                 for row in model['rows']
             )
             if recovered:
