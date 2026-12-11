@@ -266,12 +266,13 @@ def zip_only(data: bytes) -> bytes:
     such on 2026-12-08), and its own 2024 archive is cut short (central directory missing, checked 2026-12-10)."""
     import io
     import zipfile
+    import zlib
 
     try:
         with zipfile.ZipFile(io.BytesIO(data)) as archive:
             if archive.testzip() is not None:
                 raise ValueError("zip member fails its CRC")
-    except zipfile.BadZipFile as exc:
+    except (zipfile.BadZipFile, zlib.error) as exc:
         raise ValueError(f"not a valid zip archive: {exc}") from exc
     return data
 

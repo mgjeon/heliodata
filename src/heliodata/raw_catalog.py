@@ -47,7 +47,7 @@ def _root(root=None) -> Path:
     from . import raw_moves
 
     return Path(root) if root is not None else Path(raw_moves.ARCHIVE)
-TOPS = ("sci", "nrt", "map", "series", "archive", "index", "e-sdo", "f-raw", "f-nrt", "superseded")
+TOPS = ("sci", "nrt", "map", "series", "archive", "index", "e-sdo", "f-raw", "f-nrt", "superseded", "legacy")
 # e-sdo: a junction to E:/sdo, the AIA and HMI science set AISFM Next fetched (12 h steps, 2010-2025), kept in place.
 # f-raw: a junction to E:/raw (F:/raw until 2026-12-09, when F: became NRT only), the same layout as the archive root for
 # requested originals kept off D: (D: is nearly full; user decision 2026-12-08: D:, E: and F: hold data). Its files are classified by the path below f-raw/ and keep the f-raw/ path.
@@ -55,6 +55,9 @@ F_RAW = "f-raw/"
 # f-nrt: a junction to F:/raw, where new NRT originals and maps go (heliodata.nrt_cutover.F_NRT); classified like f-raw.
 F_NRT = "f-nrt/"
 OBSERVATION = (".fits", ".fts", ".fits.gz", ".fts.gz", ".fit", ".fz", ".cdf", ".nc")
+LEGACY_EUI = "legacy/solres/solar-orbiter/eui/"
+LEGACY_EUI_NAME = re.compile(r"solo_L2_eui-([a-z0-9-]+)_(\d{8}T\d{9})_(V\d+)\.fits", re.IGNORECASE)
+MDI_CONTINUUM_EXPORT = "sci/soho/mdi/rwbin_Ic/continuum/sha/"
 UNFINISHED = (".part", ".tmp", ".incomplete")
 TINY_BYTES = 20_000  # smaller than any image this archive keeps (a FITS header alone, or a stub)
 SCHEMA = """
@@ -145,7 +148,20 @@ def describe(root: Path, relative: str, size: int, mtime: float) -> tuple | None
     if relative.startswith((F_RAW, F_NRT)):
         row = describe(root, relative.split("/", 1)[1], size, mtime)
         return row and (relative, *row[1:])
-    if not unfinished and not lowered.endswith(OBSERVATION):
+    if relative.startswith(LEGACY_EUI):
+        # The preserved contact L2 files are producer FITS originals. Their folders encode contacts, not dates or releases.
+        match = LEGACY_EUI_NAME.fullmatch(name)
+        if match is None:
+            return None
+        product, stamp, version = match.groups()
+        try:
+            observed = datetime.strptime(stamp, "%Y%m%dT%H%M%S%f").replace(tzinfo=UTC)
+        except ValueError:
+            return None
+        return (relative, name, "observation", "sci", "Solar Orbiter", "EUI", f"L2/{product.lower()}", "", version.upper(),
+                "current", 0, observed.date().isoformat(), observed.timestamp(), size, mtime, None, None, time.time())
+    is_mdi_export = relative.startswith(MDI_CONTINUUM_EXPORT) and lowered.endswith(".tar")
+    if not unfinished and not lowered.endswith(OBSERVATION) and not is_mdi_export:
         return None
     row = classify(relative.split("/variants/")[0] + "/" + name if "/variants/" in relative else relative)
     if row is None:

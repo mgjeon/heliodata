@@ -516,3 +516,13 @@ def test_goes_netcdf_is_an_observation():
 
     row = catalog.describe(None, "sci/goes16/xrs/L2/avg1m/ncei/2024/05/08/dn_xrsf-l2-avg1m_g16_d20240508_v2-2-2.nc", 9, 1.0)
     assert row[2] == "observation" and row[5] == "XRS" and row[11] == "2024-05-08"
+
+
+def test_mdi_continuum_provider_export_is_catalogued():
+    import heliodata.raw_catalog as catalog
+
+    path = "sci/soho/mdi/rwbin_Ic/continuum/sha/2007/08/31/mdi_rwbin_Ic_642654_642654.tar"
+    row = catalog.describe(None, path, 40448, 1.0)
+    assert row[2] == "observation" and row[5:8] == ("MDI", "rwbin_Ic/continuum", "sha")
+    assert row[11] == "2007-08-31"
+    assert catalog.describe(None, path.replace("rwbin_Ic", "other_product", 1), 40448, 1.0) is None

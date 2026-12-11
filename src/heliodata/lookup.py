@@ -184,14 +184,15 @@ def _record(name: str) -> str:
 
 
 def _one_per_record(rows) -> list:
-    """One file per record identity (series names compared case-insensitively): the copy under f-raw/ (E:, written with the
-    M=1 export headers) over an older copy elsewhere."""
+    """One file per record identity: prefer the E: copy, then a copy in the current archive layout."""
     best = {}
     for row in rows:
         key = identity(row["name"]).lower()
-        if key not in best or row["path"].startswith("f-raw/") and not best[key]["path"].startswith("f-raw/"):
-            best[key] = row
-    return sorted(best.values(), key=lambda row: row["path"])
+        path = row["path"]
+        rank = (not path.startswith("f-raw/"), path.startswith(raw_catalog.LEGACY_EUI))
+        if key not in best or rank < best[key][0]:
+            best[key] = (rank, row)
+    return sorted((row for _, row in best.values()), key=lambda row: row["path"])
 
 
 def _synoptic(db, observation: str, rotation: int) -> list:

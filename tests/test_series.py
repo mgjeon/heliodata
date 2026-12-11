@@ -197,9 +197,12 @@ def test_ts05_keeps_only_archives_that_open():
     from heliodata import series
 
     good = io.BytesIO()
-    with zipfile.ZipFile(good, "w") as archive:
-        archive.writestr("2025_OMNI_5m_with_TS05_variables.dat", "x")
+    member = "2025_OMNI_5m_with_TS05_variables.dat"
+    with zipfile.ZipFile(good, "w", compression=zipfile.ZIP_DEFLATED) as archive:
+        archive.writestr(member, "x")
     assert series.zip_only(good.getvalue()) == good.getvalue()
-    for bad in (b"<!doctype html><html></html>", good.getvalue()[:-30] + b"\0" * 30):
+    invalid_deflate = bytearray(good.getvalue())
+    invalid_deflate[30 + len(member)] = 0x07  # Reserved DEFLATE block type, after the local ZIP header and filename.
+    for bad in (b"<!doctype html><html></html>", good.getvalue()[:-30] + b"\0" * 30, invalid_deflate):
         with pytest.raises(ValueError):
             series.zip_only(bad)

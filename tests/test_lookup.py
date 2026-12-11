@@ -39,3 +39,19 @@ def test_one_copy_per_record_prefers_the_e_copy():
     rows = [{"name": "hmi.Synoptic_Mr_720s.195.synopMr.fits", "path": "map/hmi/Synoptic_Mr_720s/CR2255/x"},
             {"name": "hmi.synoptic_mr_720s.195.synopMr.fits", "path": "f-raw/map/hmi/synoptic_mr_720s/CR2255/y"}]
     assert [row["path"] for row in lookup._one_per_record(rows)] == ["f-raw/map/hmi/synoptic_mr_720s/CR2255/y"]
+
+
+def test_preserved_contact_eui_is_lookupable_from_its_filename(tmp_path, monkeypatch):
+    root = tmp_path / "raw"
+    name = "solo_L2_eui-hrieuv174-image-short_20260619T000050222_V00.fits"
+    path = root / raw_catalog.LEGACY_EUI / "contact" / name
+    path.parent.mkdir(parents=True)
+    path.write_bytes(b"x")
+    assert raw_catalog.sync(root, top="legacy")["added"] == 1
+    monkeypatch.setattr(lookup, "_root", lambda: root)
+    found = lookup.nearest("eui.L2/hrieuv174-image-short", "2026-06-19T00:00:50.222Z", 0.001, db_path=raw_catalog.database(root))
+    assert [item.path for item in found] == [str(path)]
+    assert found[0].release == "V00"
+    canonical = "sci/so/eui/L2/hrieuv174-image-short/soar-V00/2026/06/19/" + name
+    rows = [{"name": name, "path": path.relative_to(root).as_posix()}, {"name": name, "path": canonical}]
+    assert [row["path"] for row in lookup._one_per_record(rows)] == [canonical]
