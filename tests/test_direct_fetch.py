@@ -73,8 +73,8 @@ def test_jsoc_goes_direct_only_with_its_own_switch_and_through_the_guard(monkeyp
     monkeypatch.setenv(direct_fetch.JSOC_SWITCH, "1")
     assert direct_fetch.is_direct_jsoc(url) and not direct_fetch.is_direct_jsoc("https://gong.nso.edu/a.fits")
     admitted, asked = [], []
-    from heliodata import jsoc_guard
-    monkeypatch.setattr(jsoc_guard, "admit", lambda u, now=None, same_url=True: admitted.append((u, same_url)))
+    from heliodata import request_guard
+    monkeypatch.setattr(request_guard, "admit", lambda u, now=None, same_url=True: admitted.append((u, same_url)))
     monkeypatch.setattr(direct_fetch, "curl_to_file", lambda u, p, redirects=None: (asked.append((u, redirects)), p.write_bytes(b"x")))
     direct_fetch.curl_jsoc_to_file("http://jsoc.stanford.edu/SUM89/D1/S00003/magnetogram.fits", tmp_path / "f")
     final = "https://jsoc1.stanford.edu/SUM89/D1/S00003/magnetogram.fits"

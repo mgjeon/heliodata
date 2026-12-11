@@ -75,9 +75,9 @@ def ago(seconds):
 
 
 def jsoc_usage(now):
-    from heliodata import jsoc_guard
+    from heliodata import request_guard
     try:
-        return jsoc_guard.usage(now)
+        return request_guard.usage(now)
     except OSError as error:  # the table is always saved
         return dict(error=str(error)[:200])
 
@@ -135,7 +135,7 @@ def health_lines(problems):
 def jsoc_lines(use):
     if not use:
         return []
-    from heliodata.jsoc_guard import DAY_LIMIT, HOUR_LIMIT
+    from heliodata.request_guard import DAY_LIMIT, HOUR_LIMIT
     if use.get('error'):
         return [f"JSOC 요청 장부를 읽지 못함: {use['error']}"]
     refused = f" · ⚠️ 거부 {use['refused_day']:,}건" if use['refused_day'] else ''
@@ -143,8 +143,7 @@ def jsoc_lines(use):
     limit = lambda value: '제한 없음' if value is None else f'{value:,}'
     lines = [f"JSOC 요청(이 PC) 최근 1시간 {use['hour']:,} / {limit(HOUR_LIMIT)} · 최근 하루 {use['day']:,} / {limit(DAY_LIMIT)}{refused}"]
     if use.get('refused_other_day'):
-        from heliodata.jsoc_guard import SAME_URL_HOUR
-        lines.append(f"⚠️ 다른 제공처 같은 주소 반복 거부(1시간 {SAME_URL_HOUR}회 초과) 최근 하루 {use['refused_other_day']:,}건")
+        lines.append(f"⚠️ 요청 가드가 거부한 다른 제공처 요청 최근 하루 {use['refused_other_day']:,}건")
     return lines
 
 

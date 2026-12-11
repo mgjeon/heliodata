@@ -26,7 +26,7 @@ VPN_FASTER = ("soar.esac.esa.int",)
 SECONDS = 600
 # JSOC files (SUMS segments) outside the VPN, a separate switch the NRT collectors do not set. On 2026-11-12 an HMI magnetogram
 # came at 0.51-0.69 MB/s from the university line against 0.12-0.16 MB/s through the Korean and Seattle VPN exits, with no
-# block (PHOMAP 935ed7c1^:docs/JSOC_VPN_OPERATIONS.md). curl bypasses the http.client hook of jsoc_guard, so each transfer is admitted there
+# block (PHOMAP 935ed7c1^:docs/JSOC_VPN_OPERATIONS.md). curl bypasses the http.client hook of request_guard, so each transfer is admitted there
 # explicitly. http://jsoc.stanford.edu/SUM... always answers 302 to the same path on https://jsoc1.stanford.edu, so curl asks
 # there at once and follows no redirect: one admitted request is one request (a redirect fails and falls back to the VPN).
 JSOC_SWITCH = "PHOMAP_DIRECT_JSOC"
@@ -53,7 +53,7 @@ def sums_url(url: str) -> str:
 
 def curl_jsoc_to_file(url: str, path: Path) -> None:
     """One JSOC file by curl outside the VPN, counted in the machine-wide JSOC ledger first (JsocLimitExceeded beyond it)."""
-    from .jsoc_guard import admit
+    from .request_guard import admit
 
     url = sums_url(url)
     admit(url)

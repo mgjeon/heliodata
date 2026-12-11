@@ -5,7 +5,7 @@ from urllib.request import urlopen
 import pytest
 import requests
 
-from heliodata import jsoc_guard as guard
+from heliodata import request_guard as guard
 
 
 @pytest.fixture(autouse=True)
@@ -176,7 +176,7 @@ def test_other_hosts_are_not_counted():
 
 WRITER = """
 import sys
-from heliodata import jsoc_guard as g
+from heliodata import request_guard as g
 g.MIN_INTERVAL = 0.0
 g.HOUR_LIMIT = g.DAY_LIMIT = 10**9
 g.SAME_URL_HOUR = 10**9
@@ -246,7 +246,7 @@ def test_no_hour_limit_by_default(monkeypatch):
 def test_default_ledger_is_under_the_heliodata_raw_archive(monkeypatch):
     from pathlib import Path
 
-    from heliodata import jsoc_guard as guard
+    from heliodata import request_guard as guard
 
     monkeypatch.delenv('JSOC_GUARD_LEDGER', raising=False)
     monkeypatch.setenv('HELIODATA_ROOT_RAW', 'E:/raw')
@@ -267,6 +267,7 @@ def test_a_host_with_too_many_polled_urls_is_refused_more():
     with pytest.raises(guard.RequestLimitExceeded, match='polled'):
         guard.admit(f'archive.example/day-{guard.POLLED_URLS_PER_HOST}/', later)
     guard.admit('archive.example/new-file.fits', later)  # a URL asked for the first time passes
+    guard.admit('archive.example/day-0/', later)  # the URLs polled longest keep going
     guard.admit('other.example/day-0/', later)  # and other hosts are unaffected
     guard.admit(f'archive.example/day-{guard.POLLED_URLS_PER_HOST}/', now+2*guard.POLL_SECONDS)  # polling stopped
 
@@ -284,9 +285,9 @@ def test_one_host_is_capped_per_hour_but_jsoc_is_not(monkeypatch):
     guard.admit('files.example/5.fits', 1010.0+3600)
 
 
-def test_the_guard_is_installed_with_heliodata_and_has_its_general_name():
+def test_the_guard_is_installed_with_heliodata_and_keeps_its_first_name():
     import http.client
 
-    import heliodata.request_guard as general
-    assert general is guard and guard.JsocLimitExceeded is guard.RequestLimitExceeded
+    import heliodata.jsoc_guard as former
+    assert former is guard and guard.JsocLimitExceeded is guard.RequestLimitExceeded
     assert http.client.HTTPConnection.putrequest is guard._putrequest

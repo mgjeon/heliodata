@@ -13,7 +13,7 @@ HELIODATA는 공개 태양·우주날씨 자료의 수집과 조회를 정확하
 - 다른 프로젝트의 조회·수집·원본 읽기 방법과 규칙은 [사용법](docs/USAGE.md)에 있다. 다른 프로젝트가 따를 규칙은 사람이 아니라 코드(`heliodata.collect`, `heliodata.bulk_read`, `heliodata.approvals`)가 지키게 한다.
 - 드라이브 역할, 안정화 기준과 확인 기록: `docs/STABILITY.md`.
 - 접속할 수 있는 provider 주소와 허용된 원본 삭제·이름 변경은 `approvals.toml`에 기록한다. 코드(`heliodata.approvals`)가 이 목록 밖의 접속과 원본 변경을 막고, 이 파일은 사용자만 고친다. 목록에 없는 provider에서 받거나 원본을 지워야 하면, 어느 프로젝트든 대상과 수량, 이유를 적어 사용자에게 이 목록에 넣어 달라고 한다.
-- 같은 파일을 다시 요청하는 일은 코드가 막는다: 카탈로그에 이미 있는 이름의 파일은 다시 받지 않고(`approvals.toml`에서 refresh로 표시한 provider만 예외), 비정상적인 요청은 `heliodata`를 가져오면 설치되는 요청 가드(`heliodata.request_guard`, 처음 이름 `jsoc_guard`)가 모든 프로세스를 합쳐 막는다: 같은 주소를 한 시간에 정해진 횟수 넘게, 한 제공처의 많은 주소를 시간마다 되풀이해, 한 제공처에 한 시간에 정해진 양 넘게 요청하면 거부한다(JSOC는 간격·총량도).
+- 같은 파일을 다시 요청하는 일은 코드가 막는다: 카탈로그에 이미 있는 이름의 파일은 다시 받지 않고(`approvals.toml`에서 refresh로 표시한 provider만 예외), 비정상적인 요청은 `heliodata`를 가져오면 설치되는 요청 가드(`heliodata.request_guard`)가 모든 프로세스를 합쳐 막는다: 같은 주소를 한 시간에 정해진 횟수 넘게, 한 제공처의 많은 주소를 시간마다 되풀이해, 한 제공처에 한 시간에 정해진 양 넘게 요청하면 거부한다(JSOC는 간격·총량도).
 
 ## 완료 기준
 

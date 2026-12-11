@@ -56,7 +56,7 @@ def primary_keys(series: str) -> str:
 LANES = {"jsoc": 6, "soar": 3, "sidc": 4, "stereo": 6, "http": 3}
 
 JSOC_AHEAD = 50  # JSOC records listed but not yet settled, per JSOC worker
-GUARD_PAUSE_S = 300  # how long the JSOC lane waits when the machine-wide JSOC limit (jsoc_guard) refuses a request
+GUARD_PAUSE_S = 300  # how long the JSOC lane waits when the machine-wide JSOC limit (request_guard) refuses a request
 # A lane whose last LANE_STREAK files all failed rests LANE_PAUSE_S before its workers start another: a server that drops every
 # connection (SOAR, 2026-11-13: 305 EUI files failed "Remote end closed connection" in a minute) is not asked thousands of
 # times in a row, and its rows wait for the next pass instead of failing in a burst.
@@ -480,7 +480,7 @@ def run(path: Path, rule: str, *, keys: tuple[str, ...] | None = None, rate_mb: 
         progress(f"{forgiven:,} rows refused by the JSOC limit earlier are listed again")
     meter = Progress(progress_report(path, rule, root=root, stage=stage)) if snapshot else None
     last = [0.0]
-    pause = [0.0]  # the JSOC lane lists nothing before this time (jsoc_guard refused a request)
+    pause = [0.0]  # the JSOC lane lists nothing before this time (request_guard refused a request)
     streak: dict[str, int] = defaultdict(int)  # failures in a row per lane
     resting: dict[str, float] = defaultdict(float)  # the lane starts no file before this time
 

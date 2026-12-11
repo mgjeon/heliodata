@@ -1010,7 +1010,7 @@ PRODUCTS = {'phi': (PHI, 'manifests/operations/acquisition/solar-raw/phi/status.
 
 
 def main():
-    from .jsoc_guard import mark_nrt
+    from .request_guard import mark_nrt
     mark_nrt()
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('product', choices=PRODUCTS)

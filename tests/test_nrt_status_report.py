@@ -260,11 +260,11 @@ def test_a_collector_in_trouble_is_a_problem_even_with_an_empty_queue():
 
 
 def test_jsoc_line_shows_no_limit_when_the_guard_has_none(monkeypatch):
-    from heliodata import jsoc_guard
+    from heliodata import request_guard
 
-    monkeypatch.setattr(jsoc_guard, 'HOUR_LIMIT', None)
-    monkeypatch.setattr(jsoc_guard, 'DAY_LIMIT', None)
+    monkeypatch.setattr(request_guard, 'HOUR_LIMIT', None)
+    monkeypatch.setattr(request_guard, 'DAY_LIMIT', None)
     line, = report.jsoc_lines({'hour': 94, 'day': 2250, 'refused_day': 0})
     assert line == 'JSOC 요청(이 PC) 최근 1시간 94 / 제한 없음 · 최근 하루 2,250 / 제한 없음'
-    monkeypatch.setattr(jsoc_guard, 'HOUR_LIMIT', 1800)
+    monkeypatch.setattr(request_guard, 'HOUR_LIMIT', 1800)
     assert '94 / 1,800' in report.jsoc_lines({'hour': 94, 'day': 2250, 'refused_day': 0})[0]

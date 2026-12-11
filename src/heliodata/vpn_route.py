@@ -165,7 +165,7 @@ def with_vpn_fallback(operation, *args, **kwargs):
     if worker is None:
         return operation(*args, **kwargs)
 
-    import_module('.jsoc_guard', __package__)  # Installs shared accounting once for both routes.
+    import_module('.request_guard', __package__)  # Installs shared accounting once for both routes.
     try:
         return operation(*args, **kwargs)
     except Exception as direct_error:

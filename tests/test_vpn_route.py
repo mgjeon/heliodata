@@ -6,9 +6,9 @@ from urllib.error import HTTPError, URLError
 
 import pytest
 
-from heliodata import jsoc_guard, vpn_route
+from heliodata import request_guard, vpn_route
 from heliodata.approvals import NotApproved
-from heliodata.jsoc_guard import JsocLimitExceeded
+from heliodata.request_guard import JsocLimitExceeded
 from heliodata.nrt_bandwidth import RequestDeadline
 
 
@@ -89,7 +89,7 @@ def test_real_child_relay_preserves_payload_and_original_destination():
 def test_route_keeps_guarded_resolution_after_another_guard_install():
     with vpn_route.via_vpn(sys._base_executable):
         assert socket.getaddrinfo is vpn_route._resolve
-    jsoc_guard.install()
+    request_guard.install()
     with vpn_route.via_vpn(sys._base_executable):
         assert socket.getaddrinfo is vpn_route._resolve
-        assert vpn_route._direct_resolve is jsoc_guard._getaddrinfo
+        assert vpn_route._direct_resolve is request_guard._getaddrinfo

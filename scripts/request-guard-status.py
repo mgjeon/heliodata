@@ -1,6 +1,6 @@
 """How much this computer asks of JSOC, and whether anything goes around the limit.
 
-Prints the machine-wide ledger (heliodata.jsoc_guard) against its limits. With ``--watch SECONDS``
+Prints the machine-wide ledger (heliodata.request_guard) against its limits. With ``--watch SECONDS``
 it also polls the open TCP connections to JSOC (171.64.103.0/24) per process and compares them
 with what the ledger counted: a process with connections while the ledger counted nothing is
 going around the guard. Read-only; polling once a second can miss very short connections.
@@ -10,7 +10,7 @@ import subprocess
 import sys
 import time
 
-from heliodata import jsoc_guard as guard
+from heliodata import request_guard as guard
 
 
 def connections():
@@ -39,8 +39,7 @@ def main():
     print(f"ledger {guard.ledger_path()}")
     limit = lambda value: 'no limit' if value is None else f'{value:,}'
     print(f"JSOC last hour {use['hour']:,} / {limit(guard.HOUR_LIMIT)} · last day {use['day']:,} / {limit(guard.DAY_LIMIT)} · "
-          f"refused last day {use['refused_day']:,} (other providers, same URL over {guard.SAME_URL_HOUR}/h: "
-          f"{use['refused_other_day']:,})")
+          f"refused last day {use['refused_day']:,} · other providers refused last day {use['refused_other_day']:,}")
     if not args.watch:
         return
     before, seen = use['day'], set()

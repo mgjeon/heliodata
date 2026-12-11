@@ -354,7 +354,7 @@ def test_stage_two_is_only_the_deferred_products():
 
 def test_a_jsoc_limit_pauses_the_lane_and_spends_no_try(tmp_path, monkeypatch):
     from heliodata import sci_fetch, sci_transfer
-    from heliodata.jsoc_guard import JsocLimitExceeded
+    from heliodata.request_guard import JsocLimitExceeded
 
     path = tmp_path / "sci.sqlite3"
     source = {"kind": "jsoc", "series": "hmi.M_720s", "segment": "magnetogram", "t_rec": "2024.01.01_00:00:00_TAI", "recnum": "7"}
@@ -523,7 +523,7 @@ def test_eui_is_listed_from_the_sidc_catalogue_then_its_day_folders(tmp_path):
 
 def test_a_download_the_jsoc_limit_refused_is_fetched_again_in_the_same_pass(tmp_path, monkeypatch):
     from heliodata import sci_fetch, sci_transfer
-    from heliodata.jsoc_guard import JsocLimitExceeded
+    from heliodata.request_guard import JsocLimitExceeded
 
     path = tmp_path / "sci.sqlite3"
     source = {"kind": "jsoc", "series": "hmi.M_720s", "segment": "magnetogram", "t_rec": "2024.01.01_00:00:00_TAI", "recnum": "7"}

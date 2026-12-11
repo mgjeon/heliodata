@@ -444,7 +444,7 @@ def _fetched_direct(url: str, raw: Path) -> bool:
     """Fetch a JSOC file by curl outside the VPN when the run asks (direct_fetch.is_direct_jsoc); False when not asked or when
     that route failed, so the caller makes its normal request through the VPN. The machine-wide limit is never bypassed."""
     from .direct_fetch import curl_jsoc_to_file, is_direct_jsoc
-    from .jsoc_guard import JsocLimitExceeded
+    from .request_guard import JsocLimitExceeded
 
     if not is_direct_jsoc(url):
         return False

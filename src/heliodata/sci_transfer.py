@@ -73,7 +73,7 @@ class ByteLimit:
 
 
 def over_jsoc_limit(exc: BaseException) -> bool:
-    """The machine-wide JSOC limit (jsoc_guard), also when a caller re-raised it as a plain error with its message."""
-    from .jsoc_guard import JsocLimitExceeded
+    """The machine-wide JSOC limit (request_guard), also when a caller re-raised it as a plain error with its message."""
+    from .request_guard import JsocLimitExceeded
 
     return isinstance(exc, JsocLimitExceeded) or "in the last hour" in str(exc)
