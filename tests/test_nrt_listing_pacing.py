@@ -657,6 +657,74 @@ def test_a_normal_phi_date_behind_two_stalling_newer_dates_is_listed_within_two_
         archive.close()
 
 
+def test_phi_lists_mps_one_day_at_a_time_and_settled_days_are_not_read_again(tmp_path, monkeypatch, installed):
+    """2026-12-12: one MPS scope over the whole period reread every date directory since START each cycle. Day scopes
+    read the index once per pass and each date directory until its day settles."""
+    from heliodata import nrt_products
+    days = ['2026-10-01', '2026-10-02', '2026-10-03']
+    archive, prefix = phi_archive(monkeypatch, days, stalled=(), hold=0)
+    start, now = datetime(2026, 10, 1, tzinfo=UTC), datetime(2026, 10, 3, 12, tzinfo=UTC)
+    product, queue, run = phi_runner(tmp_path, monkeypatch, start, now)
+    product.scopes = lambda first, last: [s for s in nrt_products.PHI.scopes(product, first, last) if s[0].startswith('mps-')]
+    try:
+        run.list_once()
+        assert sorted(archive.hits) == sorted([prefix]+[f'{prefix}{day}/' for day in days])
+        items = {item for item, in queue.db().execute("SELECT item FROM items WHERE product='PHI'")}
+        assert items == {phi_name(day) for day in days}
+        # Three days later 10-01 and 10-02 are listed once more and settle (settle = 3 days); 10-03 stays open.
+        clock = [now+timedelta(days=3)]
+        monkeypatch.setattr('heliodata.nrt_queue.utc_now', lambda: clock[0])
+        for expected in ([prefix]+[f'{prefix}{day}/' for day in days], [prefix, f'{prefix}2026-10-03/']):
+            archive.hits.clear()
+            run.list_once()
+            assert sorted(archive.hits) == sorted(expected)
+        clock[0] += timedelta(days=1)
+        run.list_once()
+        archive.hits.clear()
+        run.list_once()
+        # 10-01..10-03 settled; only the index is read, for the open days after them that have no directory yet.
+        assert archive.hits == [prefix]
+    finally:
+        archive.close()
+
+
+def test_an_unreachable_soar_is_asked_once_per_pass_not_once_per_day(tmp_path, monkeypatch):
+    import heliodata.nrt_queue as module
+    from heliodata import nrt_products, remote_products
+    from heliodata.approvals import NotApproved
+    monkeypatch.setattr(nrt_products, 'catalogued', lambda instrument: set())
+    monkeypatch.setattr(module, 'utc_now', lambda: NOW)
+    calls = []
+
+    def down(url):
+        calls.append(url)
+        raise NotApproved('not in approvals.toml: http://soar.esac.esa.int/downtime_page.html')
+
+    monkeypatch.setattr(remote_products, '_read_json', down)
+    product = nrt_products.PHI(tmp_path, start=NOW-timedelta(days=5))
+    product.scopes = lambda first, last: [s for s in nrt_products.PHI.scopes(product, first, last) if s[0].startswith('soar-')]
+    run = Runner(product, NOW-timedelta(days=5), queue=Queue(tmp_path/'queue.sqlite3'), status=tmp_path/'status.json')
+    for passes in (1, 2):
+        run.list_once()
+        assert len(calls) == passes
+    errors = json.loads((tmp_path/'status.json').read_text())['errors']
+    assert len(errors) == 2*len(product.scopes(NOW-timedelta(days=5), NOW))  # every day stays an open listing error
+
+
+def test_a_refusal_by_the_approval_list_is_not_retried():
+    from heliodata.approvals import NotApproved
+    calls = []
+
+    def refused():
+        calls.append(1)
+        raise NotApproved('not in approvals.toml: http://soar.esac.esa.int/downtime_page.html')
+
+    assert not transient(NotApproved('x'))
+    with pytest.raises(NotApproved):
+        retry_network(refused)
+    assert len(calls) == 1
+
+
 def test_every_phi_date_is_requested_within_finite_passes_when_all_stall(tmp_path, monkeypatch, installed):
     """The unsent directories form a queue: with every directory stalling and no redirects (this archive), each pass
     requests two from its head, so here each of 6 directories is requested within 3 passes."""

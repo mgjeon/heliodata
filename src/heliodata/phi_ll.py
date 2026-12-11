@@ -86,6 +86,11 @@ def is_phi_ll_url(url):
     return True
 
 
+def read_index(timeout=30):
+    """The PHI_LL archive index (its date directories)."""
+    return _read(ARCHIVE_URL, timeout)
+
+
 def _read(url, timeout):
     from .network_retry import retry_network
     return retry_network(lambda:_read_once(url,timeout))
@@ -106,14 +111,15 @@ def _read_once(url, timeout):
             'raw_text': text, 'hrefs': parser.hrefs, 'status': 'queried'}
 
 
-def discover_phi_ll(start, end, *, timeout=30, defer=(), first=()):
+def discover_phi_ll(start, end, *, timeout=30, defer=(), first=(), index=None):
     """Return every actually linked revision in inclusive nominal UTC bounds.
 
     Date directories are read in three groups: ``first`` in its given order (directory URLs a listing refused without
     requesting them, longest waiting first), then the rest newest first, then ``defer`` newest first (requested and
     failed in the previous pass). An error refused without a request has ``unsent`` true. A collector passing its
     unsent directories as ``first``, longest waiting first, requests every directory within finitely many passes,
-    however many keep stalling."""
+    however many keep stalling. ``index`` is an archive index already read (``read_index``), so callers listing one
+    day at a time ask for the index once per pass instead of once per day."""
     start, end = _utc(start), _utc(end)
     if start > end:
         raise ValueError('PHI_LL range start exceeds end')
@@ -127,7 +133,7 @@ def discover_phi_ll(start, end, *, timeout=30, defer=(), first=()):
             'error': f'{type(exc).__name__}: {exc}', 'data_absence_verified': False,
             'unsent': bool(getattr(exc, 'unsent', False))})
     try:
-        index = _read(ARCHIVE_URL, timeout)
+        index = read_index(timeout) if index is None else index
         result['sources'].append(index)
     except Exception as exc:  # noqa: BLE001 (recorded or retried; one bad item must not stop the cycle)
         error('index', ARCHIVE_URL, exc)

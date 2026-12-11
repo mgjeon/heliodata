@@ -892,9 +892,13 @@ class PHI(Product):
         self.passes = 0
 
     def scopes(self, start, now):
-        return [('mps', start, now)]+[('soar-'+scope, first, last) for scope, first, last in days(start, now)]
+        # One MPS and one SOAR scope per UTC day: a day settles (settle) and is not read again. A single MPS scope over
+        # the whole period reread every date directory since START each cycle (~600 requests an hour, 2026-12-12).
+        return [(provider+scope, first, last) for scope, first, last in days(start, now) for provider in ('mps-', 'soar-')]
 
     def refresh(self):
+        self.index = None  # the MPS archive index, read once per listing pass
+        self.soar_failure = None  # a SOAR query that failed this pass: the other SOAR days wait for the next pass
         self.catalogued = catalogued('PHI')
         if self.catalogued is not None or not retained_due(self):
             return
@@ -906,10 +910,21 @@ class PHI(Product):
     def list(self, scope, first, last, now):
         from .network_retry import retry_network
         failed = []
-        if scope == 'mps':
-            from .phi_ll import discover_phi_ll
+        if scope.startswith('mps'):
+            from .phi_ll import discover_phi_ll, read_index
             waiting = sorted(self.unsent, key=lambda url: (self.unsent[url], url))
-            discovery = retry_network(lambda: discover_phi_ll(self.start, now, defer=self.deferred, first=waiting))
+            if scope == 'mps':  # the whole period at once
+                discovery = retry_network(lambda: discover_phi_ll(self.start, now, defer=self.deferred, first=waiting))
+            else:
+                if getattr(self, 'index', None) is None:
+                    try:
+                        self.index = read_index()
+                    except Exception as exc:  # noqa: BLE001 (one failed index read fails every day of this pass)
+                        self.index = exc
+                if isinstance(self.index, Exception):
+                    raise self.index
+                end = min(now, last-timedelta(microseconds=1))  # discover_phi_ll bounds are inclusive
+                discovery = discover_phi_ll(max(first, self.start), end, defer=self.deferred, first=waiting, index=self.index)
             # Date directories that failed: keep what was found and report the rest (PartialListing). Next pass reads
             # the ones refused without a request first, longest waiting first (a queue), and the ones requested and
             # failed last. A cut ends its attempt, and the index is read in at most 4 attempts (retry_network), so an
@@ -931,7 +946,17 @@ class PHI(Product):
             query = ("SELECT data_item_id,begin_time,filename FROM v_ll_data_item WHERE instrument='PHI' AND level='LL02' "
                      "AND data_item_id LIKE 'solo_LL02_phi-fdt-blos%' "
                      f"AND begin_time>='{first:%Y-%m-%dT%H:%M:%S}' AND begin_time<'{last:%Y-%m-%dT%H:%M:%S}'")
-            payload = retry_network(lambda: _read_json(SOAR_TAP+'?'+urlencode({'REQUEST': 'doQuery', 'LANG': 'ADQL', 'FORMAT': 'json', 'QUERY': query})), attempts=3)
+            if getattr(self, 'soar_failure', None) is not None:
+                # SOAR down (e.g. its downtime page, 2026-12-11): one query per pass, not one per open day.
+                raise self.soar_failure
+            try:
+                payload = retry_network(lambda: _read_json(SOAR_TAP+'?'+urlencode({'REQUEST': 'doQuery', 'LANG': 'ADQL', 'FORMAT': 'json', 'QUERY': query})), attempts=3)
+            except Exception as exc:
+                from .approvals import NotApproved
+                from .network_retry import transient
+                if isinstance(exc, NotApproved) or transient(exc):  # SOAR unreachable, not this day's query
+                    self.soar_failure = exc
+                raise
             if not isinstance(payload.get('metadata'), list) or not isinstance(payload.get('data'), list):
                 raise ValueError('SOAR invalid query table')
             names = [c['name'] for c in payload['metadata']]

@@ -7,6 +7,10 @@ from .vpn_route import with_vpn_fallback
 
 
 def transient(exc):
+    from .approvals import NotApproved
+    # Our own refusal (an address outside approvals.toml, e.g. a provider's downtime redirect, or a file already held)
+    # is a PermissionError, so an OSError, but asking again at once gets the same answer (2026-12-12).
+    if isinstance(exc,NotApproved):return False
     if isinstance(exc,sqlite3.OperationalError) and str(exc) in ('database is locked','database table is locked'):return True
     if isinstance(exc,RuntimeError) and str(exc).startswith('Another PHOMAP prepare-'):return True
     if isinstance(exc,HTTPError):return exc.code in (408,429) or exc.code>=500

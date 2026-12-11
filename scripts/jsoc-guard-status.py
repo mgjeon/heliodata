@@ -37,8 +37,10 @@ def main():
     sys.stdout.reconfigure(encoding='utf-8')
     use = guard.usage()
     print(f"ledger {guard.ledger_path()}")
-    print(f"last hour {use['hour']:,} / {guard.HOUR_LIMIT:,} · last day {use['day']:,} / {guard.DAY_LIMIT:,} · "
-          f"refused last day {use['refused_day']:,}")
+    limit = lambda value: 'no limit' if value is None else f'{value:,}'
+    print(f"JSOC last hour {use['hour']:,} / {limit(guard.HOUR_LIMIT)} · last day {use['day']:,} / {limit(guard.DAY_LIMIT)} · "
+          f"refused last day {use['refused_day']:,} (other providers, same URL over {guard.SAME_URL_HOUR}/h: "
+          f"{use['refused_other_day']:,})")
     if not args.watch:
         return
     before, seen = use['day'], set()

@@ -141,7 +141,11 @@ def jsoc_lines(use):
     refused = f" · ⚠️ 거부 {use['refused_day']:,}건" if use['refused_day'] else ''
     # Either limit may be None (no cap, user decision 2026-11-14): the count is still shown.
     limit = lambda value: '제한 없음' if value is None else f'{value:,}'
-    return [f"JSOC 요청(이 PC) 최근 1시간 {use['hour']:,} / {limit(HOUR_LIMIT)} · 최근 하루 {use['day']:,} / {limit(DAY_LIMIT)}{refused}"]
+    lines = [f"JSOC 요청(이 PC) 최근 1시간 {use['hour']:,} / {limit(HOUR_LIMIT)} · 최근 하루 {use['day']:,} / {limit(DAY_LIMIT)}{refused}"]
+    if use.get('refused_other_day'):
+        from heliodata.jsoc_guard import SAME_URL_HOUR
+        lines.append(f"⚠️ 다른 제공처 같은 주소 반복 거부(1시간 {SAME_URL_HOUR}회 초과) 최근 하루 {use['refused_other_day']:,}건")
+    return lines
 
 
 def table(value, now):

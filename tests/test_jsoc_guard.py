@@ -114,7 +114,14 @@ def test_refusals_are_kept_and_reported():
     with pytest.raises(guard.JsocLimitExceeded):
         guard.admit('h/a', now+100)
     use = guard.usage(now+100)
-    assert use['refused_day'] == 1 and use['hour'] == guard.SAME_URL_HOUR
+    # Another provider's refusal and requests are not JSOC's.
+    assert (use['refused_day'], use['refused_other_day'], use['hour']) == (0, 1, 0)
+    for index in range(guard.SAME_URL_HOUR):
+        guard.admit('jsoc.stanford.edu/a', now+200+index)
+    with pytest.raises(guard.JsocLimitExceeded):
+        guard.admit('jsoc.stanford.edu/a', now+300)
+    use = guard.usage(now+300)
+    assert (use['refused_day'], use['refused_other_day'], use['hour']) == (1, 1, guard.SAME_URL_HOUR)
 
 
 def test_plain_http_through_a_proxy_is_counted(monkeypatch):
@@ -193,9 +200,9 @@ def test_many_processes_lose_nothing_and_never_fall_back(tmp_path):
 def test_a_killed_writer_leaves_the_ledger_usable(tmp_path):
     (tmp_path/'requests.log').write_text('1000000.0 abc\n1000001.0 torn-line-without-newline-and-not-a-numb', encoding='ascii')
     bad = tmp_path/'requests.log'
-    bad.write_text('not-a-number abc\n1000000.0 good\n1000', encoding='ascii')
-    assert guard._read(bad) == [(1000000.0, 'good')]
-    guard.admit('h/next', 1000002.0)
+    bad.write_text('not-a-number abc\n1000000.0 jsoc:good\n1000', encoding='ascii')
+    assert guard._read(bad) == [(1000000.0, 'jsoc:good')]
+    guard.admit('jsoc.stanford.edu/next', 1000002.0)
     assert guard.usage(1000002.0)['hour'] >= 2
 
 

@@ -198,7 +198,8 @@ def admit(url, now=None, same_url=True):
 
 
 def usage(now=None):
-    """Requests counted in the last hour and day, and refusals in the last day. Raises OSError without a ledger."""
+    """JSOC requests counted in the last hour and day, and refusals in the last day: ``refused_day`` for JSOC URLs,
+    ``refused_other_day`` for every other provider (the per-URL limit). Raises OSError without a ledger."""
     clock = time.time() if now is None else now
     with _ledger() as path:
         rows = _read(path)
@@ -206,14 +207,23 @@ def usage(now=None):
             refused = path.with_name(path.name+'.refused').read_text(encoding='utf-8', errors='ignore').splitlines()
         except FileNotFoundError:
             refused = []
-    recent = 0
+    jsoc = other = 0
     for line in refused:
+        at, _, text = line.partition(' ')
         try:
-            recent += float(line.split(' ', 1)[0]) > clock-86400
+            if float(at) <= clock-86400:
+                continue
         except ValueError:
             continue
-    return dict(hour=sum(1 for at, _ in rows if at > clock-3600), day=sum(1 for at, _ in rows if at > clock-86400),
-                refused_day=recent)
+        url = text.split(' | ', 1)[0]
+        host = urlsplit(url if '://' in url else 'http://'+url).hostname or ''
+        if JSOC_HOST.search(host):
+            jsoc += 1
+        else:
+            other += 1
+    jsoc_rows = [at for at, key in rows if key.split(':', 1)[0] == 'jsoc']
+    return dict(hour=sum(1 for at in jsoc_rows if at > clock-3600), day=sum(1 for at in jsoc_rows if at > clock-86400),
+                refused_day=jsoc, refused_other_day=other)
 
 
 def _putrequest(self, method, url, *args, **kwargs):

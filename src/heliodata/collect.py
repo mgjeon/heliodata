@@ -381,6 +381,7 @@ def main(argv=None) -> int:
     sub.add_parser("products", help="the named products")
     sub.add_parser("status", help="rows per product in the collection listing")
     args = parser.parse_args(argv)
+    sys.stdout.reconfigure(line_buffering=True)  # progress reaches a redirected log as it happens
     if args.what == "products":
         for name, (split, _, what) in PRODUCTS.items():
             print(f"{name:22} {what} (listed per {split})")
