@@ -1,3 +1,4 @@
+from contextlib import closing
 from datetime import UTC, datetime
 
 from heliodata import lookup, raw_catalog
@@ -33,6 +34,19 @@ def test_nearest_picks_the_closest_record_within_tolerance(tmp_path, monkeypatch
     assert [item.identity for item in found] == [names[1]] and found[0].delta_seconds == -51.0
     assert found[0].sha256_source == "computed" and len(found[0].sha256) == 64
     assert lookup.nearest("phi.L2/blos", "2022-03-08T08:00", 600, db_path=db) == []
+
+
+def test_nearest_uses_observation_time_across_archive_day_boundary(tmp_path, monkeypatch):
+    name = "hmi.M_720s.138819.magnetogram.fits"
+    relative = f"sci/sdo/hmi/M_720s/jsoc/2010/07/01/{name}"
+    root, db_path = _catalogue(tmp_path, {relative: b"x"})
+    observed = datetime(2010, 6, 30, 23, 59, 34, 277000, tzinfo=UTC)
+    with closing(raw_catalog.connect(db_path)) as db, db:
+        db.execute("UPDATE files SET observed=? WHERE path=?", (observed.timestamp(), relative))
+    monkeypatch.setattr(lookup, "_root", lambda: root)
+    for target in (observed, "2010-07-01T08:59:34.277+09:00"):
+        found = lookup.nearest("hmi.M_720s", target, tolerance=1, segment="magnetogram", db_path=db_path)
+        assert [(item.identity, item.delta_seconds) for item in found] == [("hmi.M_720s:138819:magnetogram", 0.0)]
 
 
 def test_one_copy_per_record_prefers_the_e_copy():

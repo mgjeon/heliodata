@@ -66,7 +66,7 @@ class Found:
 
 def _utc(value) -> datetime:
     moment = value if isinstance(value, datetime) else datetime.fromisoformat(str(value).replace("Z", "+00:00"))
-    return moment if moment.tzinfo else moment.replace(tzinfo=UTC)
+    return moment.astimezone(UTC) if moment.tzinfo else moment.replace(tzinfo=UTC)
 
 
 def _connect(db_path: Path | None = None) -> sqlite3.Connection:
@@ -149,10 +149,15 @@ def resolve_series(series: str) -> tuple[str, str]:
 
 
 def _candidates(db, instrument: str, observation: str, time: datetime, tolerance: float):
-    first = (time - timedelta(seconds=tolerance)).date().isoformat()
-    last = (time + timedelta(seconds=tolerance)).date().isoformat()
+    first = time - timedelta(seconds=tolerance)
+    last = time + timedelta(seconds=tolerance)
+    # An archive folder can be dated by record time even when its observation is across UTC midnight.
+    # For files without an indexed observation time, let the FITS header decide within adjoining folders.
+    first_day = (first - timedelta(days=1)).date().isoformat()
+    last_day = (last + timedelta(days=1)).date().isoformat()
     return db.execute("SELECT * FROM files WHERE kind='observation' AND status='current' AND variant=0 AND instrument=? "
-                      "AND observation=? AND day BETWEEN ? AND ? ORDER BY path", (instrument, observation, first, last)).fetchall()
+                      "AND observation=? AND (observed BETWEEN ? AND ? OR (observed IS NULL AND day BETWEEN ? AND ?)) "
+                      "ORDER BY path", (instrument, observation, first.timestamp(), last.timestamp(), first_day, last_day)).fetchall()
 
 
 def nearest(series: str, time, tolerance: float = 720.0, *, segment: str | None = None, db_path: Path | None = None) -> list[Found]:
