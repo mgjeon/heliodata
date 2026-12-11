@@ -66,3 +66,4 @@
 - 2026-12-11 11:11 KST 삭제 후 운영 카탈로그는 670,364행이었다. 삭제 경로에 대응하는 남은 행은 0개였고 `PRAGMA integrity_check`는 `ok`였다. 로그는 `H:/heliodata/stability-audit-20261211/integrity-after-original-cleanup.json`에 있다.
 - 2026-12-11 11:14 KST 보관본 3,900개(14,552,662,852 B)의 SHA-256을 삭제 후에 다시 계산해 모두 일치함을 확인했다. 보관본의 크기·수정 시각과 카탈로그도 일치했다. 정리 후 비어 있던 폴더 1,390개(D: 1,334개, E: 56개)를 비재귀 방식으로 확인해 제거했다. 기록은 `H:/heliodata/stability-audit-20261211/original-cleanup-postflight.json` 및 `cleanup-resulting-empty-dirs.jsonl`에 있다.
 - 2026-12-11 11:15 KST NRT 예약 작업 8개와 상태 보고 작업을 활성화·시작했고 모두 Running 상태를 확인했다. 다음 정각 보고는 12:00 KST다. 중단 구간 보충과 정각 보고 검증은 진행 중이다.
+- 2026-12-11 11:24 KST EUVI 목록 처리 중 완료된 파일의 큐 항목이 같은 목록 읽기에서 다시 열리는 경쟁 상태를 수정했다. 재다운로드는 `heliodata.approvals`가 차단했고, 운영 EUVI 수집기만 재시작했다. 11:25 KST에 해당 두 항목이 재요청 없이 완료 상태로 돌아왔고 중단 구간 EUVI 75개가 모두 완료됐다. 전체 시험 435개 통과, 1개 건너뜀이다.

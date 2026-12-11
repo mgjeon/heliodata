@@ -140,13 +140,13 @@ class Queue:
     def add(self, product, item, observed, payload, state):
         self.add_many([(product, item, observed, payload, state)])
 
-    def add_many(self, rows):
+    def add_many(self, rows, *, listing_started=None):
         """Insert listed candidates in one transaction; keep progress of known items, refresh payloads."""
         db = self.db()
         db.execute('BEGIN IMMEDIATE')
         try:
             for product, item, observed, payload, state in rows:
-                row = db.execute('SELECT state FROM items WHERE product=? AND item=?', (product, item)).fetchone()
+                row = db.execute('SELECT state, coalesce(updated, 0) FROM items WHERE product=? AND item=?', (product, item)).fetchone()
                 if row is None:
                     db.execute('INSERT INTO items (product,item,observed,payload,state,updated) VALUES (?,?,?,?,?,?)',
                                (product, item, observed, json.dumps(payload), state, time.time()))
@@ -158,9 +158,9 @@ class Queue:
                            else row[0])
                     db.execute('UPDATE items SET observed=?, payload=?, state=?, updated=? WHERE product=? AND item=?',
                                (observed, json.dumps(payload), new, time.time(), product, item))
-                elif state == 'pending':
-                    # Done is not forever: a listing that finds the original no longer held (moved aside, deleted,
-                    # lost) fetches it again (plan stage 2, PHOMAP docs/SOURCE_DATA_LAYOUT.md section 8).
+                elif state == 'pending' and (listing_started is None or row[1] < listing_started):
+                    # A listing can see that an older download is gone. It cannot invalidate a download that
+                    # finished after the listing started and was missing from its retained-file snapshot.
                     db.execute("UPDATE items SET observed=?, payload=?, state='pending', attempts=0, next_try=0, error=NULL, "
                                "updated=? WHERE product=? AND item=?", (observed, json.dumps(payload), time.time(), product, item))
             db.execute('COMMIT')
@@ -283,6 +283,7 @@ class Runner:
     def list_once(self):
         from .nrt_bandwidth import listing_requests
         now = utc_now()
+        listing_started = time.time()
         product = self.product
         settled = set.intersection(*(self.queue.settled(key) for key in product.keys)) if product.keys else set()
         product.refresh()
@@ -313,7 +314,7 @@ class Runner:
                     continue
                 self.queue.add_many([(key, item, observed, payload,
                                       'absent' if absent else 'done' if product.done(key, item, payload) else 'pending')
-                                     for key, item, observed, payload, absent in rows])
+                                     for key, item, observed, payload, absent in rows], listing_started=listing_started)
                 if partial is not None:
                     self.error('listing', partial, scope=scope, partial=True)
                 for key in product.keys:

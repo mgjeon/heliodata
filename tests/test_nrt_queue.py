@@ -89,6 +89,28 @@ def test_relisting_keeps_progress_and_promotes_absent(tmp_path):
     assert states == {'x': 'done', 'w': 'pending', 'y': 'pending'}
 
 
+def test_listing_cannot_reopen_an_item_downloaded_during_the_pass(tmp_path, monkeypatch):
+    import heliodata.nrt_queue as module
+
+    clock = [NOW.timestamp()]
+    monkeypatch.setattr(module, 'utc_now', lambda: NOW)
+    monkeypatch.setattr(module.time, 'time', lambda: clock[0])
+    product = Fake()
+    run = runner(tmp_path, product)
+    run.queue.add('A', 'recent-1', clock[0], {}, 'pending')
+    list_scope = product.list
+
+    def list_while_item_finishes(scope, first, last, now):
+        clock[0] += 1
+        run.queue.finish('A', 'recent-1', 'done')
+        return list_scope(scope, first, last, now)
+
+    monkeypatch.setattr(product, 'list', list_while_item_finishes)
+    run.list_once()
+    state = run.queue.db().execute("SELECT state FROM items WHERE product='A' AND item='recent-1'").fetchone()
+    assert state == ('done',)
+
+
 def test_listed_product_without_candidates_reports_zero(tmp_path):
     queue = Queue(tmp_path/'queue.sqlite3')
     queue.record_scope('EUVI171', '20261026', settled=False, count=0)
