@@ -149,6 +149,11 @@ approved = "MERONA request, board A35 2026-12-09"
 
 # Approved removals and renames of held originals. Each [[change]] records its scope, reason, and approval.
 
+[[change]]
+glob = "D:/raw/f-nrt/nrt/so/eui/L2/fsi*-image/sidc-V00/*/solo_L2_eui-fsi*-image_*_V00.fits"
+reason = "SIDC re-issues FSI NRT files under the same name; heliodata.raw_store keeps only the later delivery (same bytes are never replaced)"
+approved = "user approval 2026-12-12"
+
 # User-authorized stabilization cleanup, 2026-12-11.
 
 [[change]]
