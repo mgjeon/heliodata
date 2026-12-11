@@ -121,3 +121,36 @@ def test_f_nrt_files_are_classified_like_the_archive_root():
     row = raw_catalog.describe(None, relative, 30000, 1.0)
     plain = raw_catalog.describe(None, relative[len("f-nrt/"):], 30000, 1.0)
     assert row[0] == relative and row[1:-1] == plain[1:-1] and row[3] == "nrt"
+
+
+def test_aia_noon_keeps_the_quality_zero_image_nearest_noon_within_its_reach():
+    rows = [{"T_OBS": "2023-10-15T11:59:50.6Z", "QUALITY": "0", "*recnum*": "1"},
+            {"T_OBS": "2023-10-15T12:00:02.6Z", "QUALITY": "0", "*recnum*": "2"},
+            {"T_OBS": "2023-10-15T12:00:00.1Z", "QUALITY": "0x00000400", "*recnum*": "3"},
+            {"T_OBS": "2023-10-16T12:01:30.0Z", "QUALITY": "0", "*recnum*": "4"},
+            {"T_OBS": "2023-10-17T11:59:34.6Z", "QUALITY": "0", "*recnum*": "5"}]
+    chosen = on_demand.noon_choice(rows)
+    assert {noon.date().isoformat(): row["*recnum*"] for noon, (_, row) in chosen.items()} == {"2023-10-15": "2", "2023-10-17": "5"}
+
+
+def test_aia_noon_rows_go_to_f_under_their_wavelength(monkeypatch):
+    def rows(ds, keys):
+        day = ds.split("[", 1)[1][:10]
+        return [{"T_REC": f"{day}T12:00:01Z", "T_OBS": f"{day}T12:00:02.6Z", "QUALITY": "0", "WAVELNTH": "211", "*recnum*": "274758025"}]
+
+    monkeypatch.setattr(sci_archive, "_rows", rows)
+    items, note = on_demand.list_aia_noon(211, datetime(2023, 10, 1, tzinfo=UTC), datetime(2023, 11, 1, tzinfo=UTC), "aia211-noon:2023-10")
+    assert len(items) == 1 and note.startswith("1 of 31 days")
+    assert items[0]["key"] == "AIA211-noon"
+    assert items[0]["target"].replace("\\", "/").startswith("f-raw/sci/sdo/aia/lev1_euv_12s/211/jsoc/2023/10/01/")
+
+
+def test_aia_noon_scopes_cover_october_and_november_of_each_year():
+    scopes = [scope for scope, _ in on_demand.scopes({"AIA211-noon"}, now=datetime(2026, 12, 11, tzinfo=UTC))]
+    assert len(scopes) == 2 * (on_demand.AIA_NOON_YEARS[1] - on_demand.AIA_NOON_YEARS[0] + 1)
+    assert scopes[0] == "aia211-noon:2011-10" and scopes[-1] == "aia211-noon:2025-11"
+
+
+def test_record_lists_have_windows_safe_file_labels():
+    for series, (ds, keys, label) in on_demand.RECORD_LISTS.items():
+        assert ds.startswith(series) and not set(label) & set('*?<>:"|/\\')

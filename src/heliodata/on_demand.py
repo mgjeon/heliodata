@@ -25,6 +25,12 @@ MERONA chain-comparison request (2026-12-09, PLAN 2):
     GONG-zqs                           NSO GONG hourly mrzqs maps, 2019-08-18 .. 2019-10-31
     ADAPT-gong-noon                    NSO ADAPT GONG maps of 2020 made at 12:00 UTC (one a day, 12 realizations in each file)
 
+MAGSOLARWIND request (user direction 2026-12-11): MDIT-generated EUV against observed AIA at 12 UT, MDIT test months:
+
+    AIA211-noon                        JSOC aia.lev1_euv_12s 211 image nearest 12:00:00 UTC (T_OBS within 30 s, QUALITY == 0),
+                                       each day of October and November 2011-2025
+    records --series aia.response      the AIA degradation (response) table aiapy reads with source="JSOC", as served
+
     uv run --locked --no-sync python -m heliodata.on_demand list --only MDI
     uv run --locked --no-sync python -m heliodata.on_demand fetch --keys MDI --rate-mb 5
     uv run --locked --no-sync python -m heliodata.on_demand status
@@ -62,6 +68,16 @@ PHASEMAP_LIST_KEYS = "FSN_REC,T_REC,HCAMID"
 # MERONA chain-comparison request (user approval 2026-12-09, PLAN 2)
 GONG_ZQS_SPAN = (datetime(2019, 8, 18, tzinfo=UTC), datetime(2019, 11, 1, tzinfo=UTC))
 ADAPT_GONG_NOON_SPAN = (datetime(2020, 1, 1, tzinfo=UTC), datetime(2021, 1, 1, tzinfo=UTC))
+# MAGSOLARWIND request (user direction 2026-12-11)
+AIA_NOON_WAVES = (211,)
+AIA_NOON_MONTHS = (10, 11)
+AIA_NOON_YEARS = (2011, 2025)
+AIA_NOON_REACH = 30.0  # seconds from 12:00:00 UTC
+AIA_NOON_SHIFTS = (-24, -12, 0, 12, 24)  # seconds; slots around noon listed once a day each
+# JSOC record lists saved as served: series -> (ds, keys, file label). aiapy.calibrate.get_correction_table(source="JSOC")
+# reads aia.response[][!1=1!] with key=**ALL**.
+RECORD_LISTS = {PHASEMAPS: (f"{PHASEMAPS}[]", PHASEMAP_LIST_KEYS, PHASEMAP_LIST_KEYS.replace(",", "-")),
+                "aia.response": ("aia.response[][!1=1!]", "**ALL**", "all")}
 
 
 def database(root: Path | None = None) -> Path:
@@ -199,15 +215,16 @@ def list_phasemaps(scope: str) -> tuple[list[dict], str]:
     return items, f"{len(items)} of {len(PHASEMAP_RECORDS)} records"
 
 
-def save_records(root: Path, series: str = PHASEMAPS, keys: str = PHASEMAP_LIST_KEYS, now: datetime | None = None) -> Path:
-    """JSOC's rs_list reply of every record of `series` with `keys`, as served, to f-raw/series/jsoc/<series>/; never replaces a file."""
+def save_records(root: Path, series: str = PHASEMAPS, now: datetime | None = None) -> Path:
+    """JSOC's rs_list reply of the RECORD_LISTS records of `series`, as served, to f-raw/series/jsoc/<series>/; never replaces a file."""
     from urllib.request import Request, urlopen
 
     from . import jsoc
 
     now = now or datetime.now(UTC)
-    url = jsoc.jsoc_info_url({"op": "rs_list", "ds": f"{series}[]", "key": keys, "M": "1"})
-    target = ensure_f_raw(root) / "series" / "jsoc" / series / f"{series}.records.{keys.replace(',', '-')}.{now:%Y%m%dT%H%M%SZ}.json"
+    ds, keys, label = RECORD_LISTS[series]
+    url = jsoc.jsoc_info_url({"op": "rs_list", "ds": ds, "key": keys, "M": "1"})
+    target = ensure_f_raw(root) / "series" / "jsoc" / series / f"{series}.records.{label}.{now:%Y%m%dT%H%M%SZ}.json"
     if target.exists():
         raise FileExistsError(target)
     def read():
@@ -245,6 +262,41 @@ def list_adapt_gong_noon(first: datetime, stop: datetime, scope: str) -> tuple[l
     return items, f"{len(items)} maps at 12:00"
 
 
+def noon_choice(rows: list[dict], reach: float = AIA_NOON_REACH) -> dict:
+    """Per UTC day, the (observed, row) of the QUALITY == 0 row whose T_OBS is nearest 12:00:00 UTC within `reach` seconds."""
+    from . import jsoc
+
+    best: dict = {}
+    for row in rows:
+        if not row.get("T_OBS") or not jsoc.hmi_quality_allowed(row.get("QUALITY"), allowed_bits=0):
+            continue
+        observed = sci_archive._aia_time(row["T_OBS"])
+        noon = observed.replace(hour=12, minute=0, second=0, microsecond=0)
+        gap = abs((observed - noon).total_seconds())
+        if gap <= reach and (noon not in best or gap < best[noon][0]):
+            best[noon] = (gap, observed, row)
+    return {noon: (observed, row) for noon, (_, observed, row) in best.items()}
+
+
+def list_aia_noon(wave: int, first: datetime, stop: datetime, scope: str) -> tuple[list[dict], str]:
+    """aia.lev1_euv_12s `wave` image nearest 12:00:00 UTC of each day of [first, stop) (noon_choice)."""
+    days = (stop - first).days
+    rows = []
+    for shift in AIA_NOON_SHIFTS:
+        begin = first.replace(hour=12) + timedelta(seconds=shift)
+        end = begin + timedelta(days=days - 1)
+        rows += sci_archive._rows(f"aia.lev1_euv_12s[{begin:%Y-%m-%dT%H:%M:%S}Z-{end:%Y-%m-%dT%H:%M:%S}Z@1d][{wave}]",
+                                  "T_REC,T_OBS,QUALITY,WAVELNTH,*recnum*")
+    chosen = noon_choice(rows)
+    items = []
+    for observed, row in chosen.values():
+        item = sci_archive._jsoc_item(f"AIA{wave}-noon", "aia.lev1_euv_12s", row["*recnum*"], "image", row["T_REC"], observed, scope,
+                                      wavelength=wave)
+        item["target"] = on_f(PurePosixPath(item["target"]))
+        items.append(item)
+    return items, f"{len(items)} of {days} days within {AIA_NOON_REACH:g} s of 12:00 UTC"
+
+
 def scopes(only: set[str] | None = None, now: datetime | None = None) -> list[tuple[str, object]]:
     """(scope, lister) of every listing; `only` keeps these product keys."""
     now = now or datetime.now(UTC)
@@ -266,6 +318,13 @@ def scopes(only: set[str] | None = None, now: datetime | None = None) -> list[tu
     out.append(("HMI-phasemaps", "hmi-phasemaps:aisfm-next", lambda: list_phasemaps("hmi-phasemaps:aisfm-next")))
     for first, last in months(*GONG_ZQS_SPAN):
         out.append(("GONG-zqs", f"gong-zqs:{first:%Y-%m}", lambda f=first, l=last, s=f"gong-zqs:{first:%Y-%m}": list_gong_zqs(f, l, s)))
+    for wave in AIA_NOON_WAVES:
+        for year in range(AIA_NOON_YEARS[0], AIA_NOON_YEARS[1] + 1):
+            for month in AIA_NOON_MONTHS:
+                first = datetime(year, month, 1, tzinfo=UTC)
+                last = datetime(year + month // 12, month % 12 + 1, 1, tzinfo=UTC)
+                scope = f"aia{wave}-noon:{first:%Y-%m}"
+                out.append((f"AIA{wave}-noon", scope, lambda w=wave, f=first, l=last, s=scope: list_aia_noon(w, f, l, s)))
     # One listing: the provider's year folder.
     out.append(("ADAPT-gong-noon", "adapt-gong-noon:2020-01", lambda: list_adapt_gong_noon(*ADAPT_GONG_NOON_SPAN, "adapt-gong-noon:2020-01")))
     selected = [(scope, lister) for key, scope, lister in out if only is None or key in only]
@@ -380,7 +439,8 @@ def main(argv=None) -> int:
     fetch.add_argument("--rate-mb", type=float, default=5.0)
     fetch.add_argument("--until-complete", action="store_true")
     sub.add_parser("status")
-    sub.add_parser("records")
+    records = sub.add_parser("records")
+    records.add_argument("--series", choices=sorted(RECORD_LISTS), default=PHASEMAPS)
     args = parser.parse_args(argv)
     root = sci_archive.archive()
     path = database(root)
@@ -388,7 +448,7 @@ def main(argv=None) -> int:
         print(json.dumps(refresh(path, only=set(args.only) if args.only else None, relist=args.relist)))
         print(f"held already: {mark_held(path)}")
     elif args.command == "records":
-        print(save_records(root))
+        print(save_records(root, args.series))
         return 0
     elif args.command == "fetch":
         from . import sci_fetch

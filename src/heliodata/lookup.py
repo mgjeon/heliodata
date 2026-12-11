@@ -35,6 +35,7 @@ from . import raw_catalog
 SERIES = {
     "aia.lev1_euv_12s/171": ("AIA", "lev1_euv_12s/171"),
     "aia.lev1_euv_12s/193": ("AIA", "lev1_euv_12s/193"),
+    "aia.lev1_euv_12s/211": ("AIA", "lev1_euv_12s/211"),
     "aia.lev1_euv_12s/304": ("AIA", "lev1_euv_12s/304"),
     "hmi.M_720s": ("HMI", "M_720s"),
     "hmi.M_45s": ("HMI", "M_45s"),
