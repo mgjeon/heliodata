@@ -154,3 +154,12 @@ def test_aia_noon_scopes_cover_october_and_november_of_each_year():
 def test_record_lists_have_windows_safe_file_labels():
     for series, (ds, keys, label) in on_demand.RECORD_LISTS.items():
         assert ds.startswith(series) and not set(label) & set('*?<>:"|/\\')
+
+
+def test_aia_noon_rows_are_listed_by_their_wavelength_number():
+    from heliodata import sci_fetch
+
+    source = json.dumps({"kind": "jsoc", "series": "aia.lev1_euv_12s", "recnum": "1", "segment": "image", "t_rec": "2023-10-15T12:00:01Z"})
+    groups = sci_fetch.jsoc_groups([("AIA211-noon", "aia.lev1_euv_12s.1.image.fits", 0.0, None, source),
+                                    ("AIA193", "aia.lev1_euv_12s.2.image.fits", 0.0, None, source)])
+    assert sorted(key[2] for key in groups) == ["193", "211"]

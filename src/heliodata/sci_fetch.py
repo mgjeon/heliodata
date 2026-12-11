@@ -164,7 +164,8 @@ def jsoc_groups(rows: list[tuple]) -> dict[tuple, list[tuple]]:
         source = json.loads(row[4])
         if source["kind"] != "jsoc":
             continue
-        wave = source["series"] == "aia.lev1_euv_12s" and row[0][3:]
+        # the AIA wavelength is the number after "AIA" in the product key (AIA193, or AIA211-noon of heliodata.on_demand)
+        wave = source["series"] == "aia.lev1_euv_12s" and re.match(r"AIA(\d+)", row[0])[1]
         tag = source["t_rec"][:10] if not source["series"].lower().startswith("hmi.synoptic") else source["t_rec"]
         tag = source.get("ds", tag)
         groups[(source["series"], source["segment"], wave or "", tag)].append(row)
