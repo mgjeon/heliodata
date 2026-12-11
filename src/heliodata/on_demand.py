@@ -44,6 +44,7 @@ from datetime import UTC, datetime, timedelta
 from pathlib import Path, PurePosixPath
 
 from . import sci_archive
+from .vpn_route import with_vpn_fallback
 
 F_RAW = "f-raw"
 PHI_PRODUCTS = ("bmag", "binc", "bazi", "bamb", "icnt")
@@ -209,8 +210,11 @@ def save_records(root: Path, series: str = PHASEMAPS, keys: str = PHASEMAP_LIST_
     target = ensure_f_raw(root) / "series" / "jsoc" / series / f"{series}.records.{keys.replace(',', '-')}.{now:%Y%m%dT%H%M%SZ}.json"
     if target.exists():
         raise FileExistsError(target)
-    with urlopen(Request(url, headers={"User-Agent": "HELIODATA"}), timeout=120) as response:
-        body = response.read()
+    def read():
+        with urlopen(Request(url, headers={"User-Agent": "HELIODATA"}), timeout=120) as response:
+            return response.read()
+
+    body = with_vpn_fallback(read)
     payload = json.loads(body)
     if int(payload.get("status", 0)) or not int(payload.get("count", 0)):
         raise RuntimeError(f"JSOC list failed for {series}: {payload.get('error', payload)}")

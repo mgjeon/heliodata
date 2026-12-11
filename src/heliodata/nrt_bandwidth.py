@@ -444,10 +444,12 @@ def _wrap(source, path):
     budget.connection().execute('INSERT OR REPLACE INTO clients VALUES (?,?,?,?)',
                                 (os.getpid(),source,time.time(),time.time()))
     budget.start_usage_writer()
+    from .vpn_route import is_relay_socket
+
     def remote(sock):
         try:
             address=sock.getpeername()[0]
-            return not ipaddress.ip_address(address.split('%')[0]).is_loopback
+            return not ipaddress.ip_address(address.split('%')[0]).is_loopback or is_relay_socket(sock)
         except (OSError,ValueError,TypeError):return False
     def paced(sock, requested, read):
         """read(size) after the budget grants size; a listing request's read is also bound by its deadline."""

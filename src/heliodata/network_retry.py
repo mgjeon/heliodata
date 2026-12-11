@@ -3,6 +3,8 @@ import sqlite3
 import time
 from urllib.error import HTTPError, URLError
 
+from .vpn_route import with_vpn_fallback
+
 
 def transient(exc):
     if isinstance(exc,sqlite3.OperationalError) and str(exc) in ('database is locked','database table is locked'):return True
@@ -16,7 +18,7 @@ def transient(exc):
 
 def retry_network(operation,*,attempts=4,delay=1):
     for index in range(attempts):
-        try:return operation()
+        try:return with_vpn_fallback(operation) if index == 0 else operation()
         except Exception as exc:
             if not transient(exc) or index==attempts-1:raise
             time.sleep(min(delay*2**index,15))

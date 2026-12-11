@@ -27,6 +27,7 @@ from urllib.parse import urlsplit
 from urllib.request import Request, urlopen
 
 from . import raw_moves
+from .vpn_route import with_vpn_fallback
 
 USER_AGENT = "HELIODATA"
 MIN_INTERVAL = 1.0
@@ -55,14 +56,18 @@ def sha256(data: bytes) -> str:
 def get(url: str, timeout: float = 120, tries: int = 3, sleep=time.sleep, opener=urlopen) -> bytes:
     """One GET, at least MIN_INTERVAL after the last request to the same host, with a short bounded retry."""
     host = urlsplit(url).netloc
-    for attempt in range(tries):
+
+    def read():
         wait = MIN_INTERVAL - (time.monotonic() - _last_request.get(host, -1e9))
         if wait > 0:
             sleep(wait)
         _last_request[host] = time.monotonic()
+        with opener(Request(with_key(url), headers={"User-Agent": USER_AGENT}), timeout=timeout) as response:
+            return response.read()
+
+    for attempt in range(tries):
         try:
-            with opener(Request(with_key(url), headers={"User-Agent": USER_AGENT}), timeout=timeout) as response:
-                return response.read()
+            return with_vpn_fallback(read) if attempt == 0 else read()
         except HTTPError as exc:
             exc.url = exc.filename = url  # never carry a personal key onwards
             if exc.code < 500 or attempt == tries - 1:  # a refusal (404, 429 rate limit) is not retried at once

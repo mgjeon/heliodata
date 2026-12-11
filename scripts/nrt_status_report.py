@@ -8,17 +8,20 @@ appends the same snapshot as one JSON line to ``.../nrt-status.jsonl``. Both
 carry the problems found by ``nrt_health.py``. The short table of the hourly chat
 report is appended to ``.../nrt-report-table.csv`` for later statistics;
 ``--rebuild-table`` regenerates that file from the JSON lines.
+``--watch`` refreshes a compact read-only terminal view.
 """
 import argparse
 import csv
 import json
 import math
+import sqlite3
 import statistics
 import sys
 import time
-from contextlib import contextmanager
+from contextlib import contextmanager, nullcontext
 from datetime import UTC, datetime
 from pathlib import Path
+from unicodedata import east_asian_width
 
 from heliodata.nrt_queue_metrics import (
     item_summaries,
@@ -159,6 +162,33 @@ def table(value, now):
     return '\n'.join(lines)+'\n'
 
 
+def terminal_table(value, now, interval):
+    """Fit the live queue and listing ages into a standard terminal width."""
+    widths = (14, 13, 4, 4, 8, 8, 8)
+
+    def line(columns, status):
+        parts = []
+        for text, width in zip(columns, widths, strict=True):
+            padding = width - sum(2 if east_asian_width(c) in 'WF' else 1 for c in text)
+            parts.append(text + ' ' * padding)
+        return ' '.join([*parts, status])
+
+    at = datetime.fromtimestamp(now).astimezone().strftime('%m/%d %H:%M:%S %z')
+    rate = value.get('rate_mbps')
+    bandwidth = f'{rate:.2f}' if rate is not None else '-'
+    lines = [f"NRT 모니터링  {at}  ·  {bandwidth} / {value['limit_mbps']} Mbps",
+             line(('제품', '완료/목록', '대기', '실패', '출처최신', '출처확인', '최신수신'), '상태')]
+    for row in value['rows']:
+        checked, received = row['source_checked'], row['newest_observed']
+        cells = (row['queue'], f"{row['done']:,}/{row['listed']:,}", f"{row['pending']:,}", f"{row['failed']:,}",
+                 ago(row['source_delay']), ago(now-checked if checked is not None else None),
+                 ago(now-received if received is not None else None))
+        lines.append(line(cells, row['state']))
+    count = len(value['problems'])
+    lines.append(f'점검 문제 {count}건  ·  {interval:g}초마다 갱신  ·  Ctrl+C 종료')
+    return '\n'.join(lines)
+
+
 def report_rows(value):
     """The hourly chat report's table: the delay runs from the newest received observation to the table time."""
     now = datetime.fromisoformat(value['utc']).timestamp()
@@ -228,33 +258,63 @@ def timed(step):
         line(f'elapsed={time.monotonic()-start:.3f}s')
 
 
+def collect_snapshot(root, now, trace=nullcontext, *, include_jsoc=True):
+    from heliodata.nrt_dashboard import bandwidth, build_quick
+    from heliodata.nrt_queue import queue_path
+    with trace('queue'):
+        metrics = queue_metrics(queue_path(root), now)
+    with trace('bandwidth'):
+        bw = bandwidth(root, now)
+    with trace('model'):
+        model = build_quick(root, now, bw=bw, done={key: (m.get('done', 0), m.get('newest_observed'))
+                                                  for key, m in metrics.items()})
+    with trace('jsoc'):
+        jsoc = jsoc_usage(now) if include_jsoc else {}
+    with trace('snapshot'):
+        value = snapshot(root, now, model=model, metrics=metrics, jsoc=jsoc)
+    with trace('health'):
+        value['problems'] = health_problems(root, now, model=model)+row_problems(value)
+    return value
+
+
+def watch_terminal(root, interval):
+    frame = 'NRT 상태를 읽는 중입니다.'
+    interactive = sys.stdout.isatty()
+    try:
+        while True:
+            now = time.time()
+            try:
+                frame = terminal_table(collect_snapshot(root, now, include_jsoc=False), now, interval)
+                screen = frame
+            except (OSError, sqlite3.Error) as exc:
+                screen = f'{frame}\n갱신 실패 · 다시 시도합니다 ({type(exc).__name__})'
+            print('\x1b[H\x1b[2J' + screen if interactive else screen, end='' if interactive else '\n', flush=True)
+            time.sleep(interval)
+    except KeyboardInterrupt:
+        print('\nNRT 모니터링 종료')
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--root', type=Path, default=NRT_ROOT)
-    parser.add_argument('--save', action='store_true', help='also store the table and append the JSON snapshot')
-    parser.add_argument('--rebuild-table', action='store_true', help='regenerate the report table CSV from the JSON lines')
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument('--save', action='store_true', help='also store the table and append the JSON snapshot')
+    mode.add_argument('--rebuild-table', action='store_true', help='regenerate the report table CSV from the JSON lines')
+    mode.add_argument('--watch', action='store_true', help='refresh the read-only terminal view')
+    parser.add_argument('--interval', type=float, default=30, help='seconds between terminal refreshes')
     args = parser.parse_args()
     sys.stdout.reconfigure(encoding='utf-8')
     if args.rebuild_table:
         target, count = rebuild_report_table(args.root)
         print(f'rebuilt {target} from {count} snapshots')
         return
+    if args.watch:
+        if not math.isfinite(args.interval) or args.interval <= 0:
+            parser.error('--interval must be a finite positive number')
+        watch_terminal(args.root, args.interval)
+        return
     now = time.time()
-    from heliodata.nrt_dashboard import bandwidth, build_quick
-    from heliodata.nrt_queue import queue_path
-    with timed('queue'):
-        metrics = queue_metrics(queue_path(args.root), now)
-    with timed('bandwidth'):
-        bw = bandwidth(args.root, now)
-    with timed('model'):
-        model = build_quick(args.root, now, bw=bw, done={key: (m.get('done', 0), m.get('newest_observed'))
-                                                       for key, m in metrics.items()})
-    with timed('jsoc'):
-        jsoc = jsoc_usage(now)
-    with timed('snapshot'):
-        value = snapshot(args.root, now, model=model, metrics=metrics, jsoc=jsoc)
-    with timed('health'):
-        value['problems'] = health_problems(args.root, now, model=model)+row_problems(value)
+    value = collect_snapshot(args.root, now, trace=timed)
     with timed('render'):
         text = table(value, now)
         print(text, flush=True)

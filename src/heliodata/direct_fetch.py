@@ -15,6 +15,8 @@ from pathlib import Path
 from urllib.parse import urlparse
 from urllib.request import urlopen
 
+from .vpn_route import using_vpn
+
 SWITCH = "PHOMAP_DIRECT_DOWNLOADS"
 VPN_ONLY_SUFFIX = ".stanford.edu"
 # Hosts that answer faster through the VPN, so they stay on it even when a run asks for direct downloads. SOAR on 2026-11-12:
@@ -32,13 +34,13 @@ JSOC_SWITCH = "PHOMAP_DIRECT_JSOC"
 
 def is_direct(url: str) -> bool:
     host = urlparse(url).hostname or ""
-    return (os.environ.get(SWITCH) == "1" and not host.endswith(VPN_ONLY_SUFFIX) and host not in VPN_FASTER
+    return (not using_vpn() and os.environ.get(SWITCH) == "1" and not host.endswith(VPN_ONLY_SUFFIX) and host not in VPN_FASTER
             and shutil.which("curl") is not None)
 
 
 def is_direct_jsoc(url: str) -> bool:
     host = urlparse(url).hostname or ""
-    return os.environ.get(JSOC_SWITCH) == "1" and host.endswith(VPN_ONLY_SUFFIX) and shutil.which("curl") is not None
+    return not using_vpn() and os.environ.get(JSOC_SWITCH) == "1" and host.endswith(VPN_ONLY_SUFFIX) and shutil.which("curl") is not None
 
 
 def sums_url(url: str) -> str:

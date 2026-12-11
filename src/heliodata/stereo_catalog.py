@@ -9,6 +9,7 @@ from urllib.parse import urlsplit
 from urllib.request import urlopen
 
 from .beacon_catalog import COLUMNS, CatalogError, parse_beacon_catalog
+from .vpn_route import vpn_fallback
 
 SCIENCE_SUMMARY='https://stereo-ssc.nascom.nasa.gov/data/ins_data/secchi/L0/a/summary/'
 SCIENCE_IMAGES='https://stereo-ssc.nascom.nasa.gov/data/ins_data/secchi/L0_YMD/a/img/euvi/'
@@ -16,6 +17,15 @@ NRT_SUMMARY='https://stereo-ssc.nascom.nasa.gov/data/beacon/ahead/secchi/summary
 NRT_IMAGES='https://stereo-ssc.nascom.nasa.gov/pub/beacon/ahead/secchi/img/euvi/'
 _MONTH_CACHE={}
 _MONTH_LOCK=threading.RLock()
+
+
+@vpn_fallback
+def _read_catalog(url, timeout):
+    with urlopen(url, timeout=timeout) as response:
+        actual_url = response.geturl()
+        if urlsplit(actual_url).hostname != 'stereo-ssc.nascom.nasa.gov':
+            raise CatalogError('Catalog left official NASA host')
+        return response.read(), actual_url, response.headers.get('Last-Modified')
 
 
 def parse_science_catalog(text):
@@ -58,10 +68,8 @@ def discover_euvi(start,end,stream,*,timeout=30,cache_root=None):
                 raw,text,actual_url,modified,digest,parsed=(cached[k] for k in ('raw','text','actual_url','modified','digest','parsed'))
                 reused=True
             else:
-                with urlopen(url,timeout=timeout) as response:
-                    actual_url=response.geturl()
-                    if urlsplit(actual_url).hostname!='stereo-ssc.nascom.nasa.gov':raise CatalogError('Catalog left official NASA host')
-                    raw=response.read();text=raw.decode('utf-8');modified=response.headers.get('Last-Modified')
+                raw,actual_url,modified=_read_catalog(url,timeout)
+                text=raw.decode('utf-8')
                 digest=sha256(raw).hexdigest();parsed=parse_science_catalog(text) if stream=='science' else parse_beacon_catalog(text)
                 _MONTH_CACHE[url]={'at':time.monotonic(),'raw':raw,'text':text,'actual_url':actual_url,'modified':modified,'digest':digest,'parsed':parsed}
                 reused=False

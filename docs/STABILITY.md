@@ -36,7 +36,14 @@
 
 - 멈춤: 2026-12-10 09:07:47 KST. 대상: 예약 작업 `HELIODATA NRT 1`~`8`과 `HELIODATA NRT status report`(Disabled), 그 감독·`heliodata.nrt_products` 프로세스. `HELIODATA Raw Catalog`(변경 감시)는 계속 돈다.
 - 재개: `Get-ScheduledTask | ? TaskName -match '^HELIODATA (NRT \d|NRT status report)' | % { Enable-ScheduledTask -TaskName $_.TaskName; Start-ScheduledTask -TaskName $_.TaskName }`. 수집기는 시작 기간을 다시 목록에 올려 멈춘 구간을 스스로 메운다.
+- 실시간 확인: Paseo 터미널에서 `uv run --locked --no-sync python scripts/nrt_status_report.py --watch`를 실행한다. 정각 보고에 쓰는 큐와 상태 파일을 30초마다 읽어 표를 갱신하고, `--interval`로 초 단위 간격을 바꿀 수 있다. 화면은 로컬 프로그램에서 갱신하며, `Ctrl+C`로 종료한다.
 - 메울 수 있는지(제공처 보관 기간): JSOC NRT(HMI·AIA synoptic NRT·HMI NRT 지도)는 수 주, STEREO 비콘·GONG·ADAPT·SOAR PHI LL는 보관 폴더로 계속 남는다. 가장 짧은 것은 SIDC EUI-FSI의 lastWeek 피드(7일)다. 멈춤이 7일을 넘지 않으면 잃는 자료는 없다.
+
+## 수집 네트워크 대체 경로
+
+- NordVPN의 **선택한 앱에 대해 VPN 사용** 목록에 `H:/heliodata/vpn-route/heliodata-vpn.exe`를 넣는다. 평소 수집 프로세스는 기존 경로 A를 쓰고, 별도 실행 파일 B는 대체 접속의 TCP 연결만 연다.
+- `uv run --locked --no-sync python scripts/vpn_route_setup.py --enable`은 같은 승인 제공처에 TLS 연결을 열어 A가 일반 인터페이스, B가 NordVPN 인터페이스를 사용하는지 확인한 뒤 대체 경로를 켠다. 수집 프로세스는 새 코드를 시작한 뒤 적용한다. `H:/heliodata/vpn-route/enabled` 표시 파일을 없애면 다음 요청부터 대체 경로를 사용하지 않는다.
+- 목록과 파일 전송 중 연결 끊김·타임아웃·TLS 연결 종료가 발생하면 B로 한 번 시도한다. HTTP 오류, 인증서 검증 오류, 승인 거부, 로컬 요청 한도에는 기존 규칙을 적용한다. B에서도 호출 프로세스가 제공처를 검증하고 같은 요청 장부와 NRT 대역폭 예산을 사용한다.
 
 ## 확인 기록
 
@@ -71,3 +78,4 @@
 - 2026-12-11 12:22 KST 중단 구간은 완료 293개, 대기 380개, 실패 후 재시도 17개였다. PHI 수집기가 요청 한도 만료 뒤 다시 접속했으나 12:21 KST MPS는 SSL 연결을 종료했고 12:22 KST SOAR는 점검 페이지로 전환했다. 수집기 8개는 실행 중이며, 보충과 제공처 점검은 기존 예약 작업이 이어서 수행한다. 안정화 완료 통보는 보류했다.
 - 2026-12-11 13:06 KST 운영 카탈로그에서 UTC 2010-06-30 23:59:34.277에 관측한 HMI 자료가 `2010/07/01` 폴더 날짜로 등록돼 ±1초 조회에서 빠지는 사례를 수정했다. 카탈로그의 관측 시각을 먼저 사용하고, 시각이 없는 파일은 인접 날짜 폴더까지 헤더를 확인한다. UTC와 KST 시각으로 각각 같은 레코드가 조회됐고, 운영 표본의 `nearest`, `ephemeris`, `scene`이 반환한 파일을 모두 읽었다. E: WSA-ENLIL 모델 입력과 F: GONG 지도에 보관된 동일 GONG 파일 1쌍은 남아 있다.
 - 2026-12-11 운영 검증에서 저장소 밖인 `C:/codes`를 작업 디렉터리로 두고 `uv run --project C:/codes/heliodata --locked --no-sync python -m heliodata.lookup nearest`를 실행해 같은 자정 경계 레코드를 확인했다. 전체 시험 437개 통과, 1개 건너뜀이다.
+- 2026-12-11 15:39–15:43 KST 수집 대체 경로를 활성화했다. 동일 제공처 TLS 검사에서 A는 이더넷, B는 NordLynx로 확인됐다. A의 연결 종료를 재현한 후 B를 통해 승인된 GONG 주소에서 HTTP 200을 받았고, 연속 두 번의 대체 TLS 연결도 검증했다. NRT 수집기 8개를 기존 감독 프로세스로 다시 시작해 예약 작업 Running을 확인했다. 15:40 KST PHI의 MPS 목록 조회가 성공해 보유 항목 70개를 확인했다. 전체 시험 445개 통과, 1개 건너뜀이다.

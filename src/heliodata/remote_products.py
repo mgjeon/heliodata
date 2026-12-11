@@ -23,6 +23,7 @@ from astropy.io import fits
 from .direct_fetch import is_direct, open_url
 from .storage import stage_dir, storage_path
 from .timeutil import compact_utc
+from .vpn_route import relay_destination, vpn_fallback
 
 SOAR_TAP = "https://soar.esac.esa.int/soar-sl-tap/tap/sync"
 SOAR_DATA = "https://soar.esac.esa.int/soar-sl-tap/data"
@@ -60,6 +61,7 @@ class _Links(HTMLParser):
                 self.hrefs.append(href)
 
 
+@vpn_fallback
 def _read_json(url: str) -> dict:
     with urlopen(url, timeout=60) as response:
         return json.load(response)
@@ -106,6 +108,7 @@ def _replace_fits(partial: Path, path: Path) -> None:
             time.sleep(delay)
 
 
+@vpn_fallback
 def _fetch_fits(url: str, path: Path) -> dict:
     path.parent.mkdir(parents=True, exist_ok=True)
     if path.is_file():
@@ -178,6 +181,7 @@ def _validate_soar_fits(path):
                 _=hdu.data.shape
 
 
+@vpn_fallback
 def _fetch_soar_fits(url: str, path: Path) -> dict:
     """Stream SOAR direct FITS or the requested safe member of a tar archive."""
     path=Path(path)
@@ -269,6 +273,7 @@ def fetch_phi_disk(target: datetime, root: Path, *, window_hours: float = 24,lev
     return result
 
 
+@vpn_fallback
 def search_gong_synoptic(cr: int) -> dict:
     with urlopen(GONG_CR_INDEX, timeout=60) as response:
         text = response.read().decode("utf-8", errors="replace")
@@ -319,6 +324,7 @@ def search_gong_integral_zpc(cr: int) -> dict:
             "note": "Integral zero-point-corrected Carrington map; historical FTP oQR/nqs archive."}
 
 
+@vpn_fallback
 def _fetch_ftp_fits(url: str, path: Path) -> dict:
     """Download a GONG FTP FITS file without relying on an HTTP gateway."""
     parsed = urlparse(url)
@@ -333,6 +339,16 @@ def _fetch_ftp_fits(url: str, path: Path) -> dict:
     digest = hashlib.sha256()
     try:
         client = ftplib.FTP(parsed.hostname, timeout=120)
+        if (address := relay_destination(getattr(client, 'sock', None))) is not None:
+            # Passive FTP derives the data connection host from its control socket.
+            # That socket has a loopback peer while relayed; keep the provider host.
+            makepasv = client.makepasv
+
+            def relayed_passive():
+                _, port = makepasv()
+                return address[0], port
+
+            client.makepasv = relayed_passive
         client.login()
         client.cwd(str(Path(parsed.path).parent).replace("\\", "/"))
         with partial.open("wb") as output:
@@ -346,6 +362,8 @@ def _fetch_ftp_fits(url: str, path: Path) -> dict:
             if not any(hdu.data is not None for hdu in hdus):
                 raise ValueError("Downloaded GONG FTP FITS has no data HDU")
         _replace_fits(partial, path)
+    except EOFError as exc:
+        raise ConnectionResetError('FTP server closed the connection') from exc
     finally:
         _discard_partial(partial)
     return {"file": str(path), "size_bytes": path.stat().st_size, "sha256": _sha256(path), "status": "downloaded"}
@@ -365,6 +383,7 @@ def fetch_gong_integral_zpc(cr: int, root: Path) -> dict:
     return result
 
 
+@vpn_fallback
 def _archive_links(url: str) -> list[str]:
     with urlopen(url, timeout=60) as response:
         parser = _Links()

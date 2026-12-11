@@ -169,6 +169,35 @@ def test_health_reuses_the_already_read_dashboard(monkeypatch, tmp_path):
     assert report.health_problems(tmp_path, 0., model=model) == ['existing model checked']
 
 
+def test_terminal_watch_retries_with_previous_read_only_frame(monkeypatch, tmp_path, capsys):
+    snapshot = dict(limit_mbps=4, rate_mbps=2, problems=['problem'], rows=[dict(
+        queue='HMI', done=3, listed=6, pending=2, failed=1, source_checked=None, newest_observed=None,
+        source_delay=None, state='오류')])
+    frames = iter((snapshot, None))
+    sleeps = iter((None, KeyboardInterrupt()))
+
+    def collect(root, now, *, include_jsoc):
+        assert root == tmp_path and not include_jsoc
+        result = next(frames)
+        if result is None:
+            raise sqlite3.OperationalError('database is locked')
+        return result
+
+    def sleep(interval):
+        assert interval == 30
+        result = next(sleeps)
+        if result is not None:
+            raise result
+
+    monkeypatch.setattr(report, 'collect_snapshot', collect)
+    monkeypatch.setattr(report.time, 'sleep', sleep)
+    report.watch_terminal(tmp_path, 30)
+    output = capsys.readouterr().out
+    assert output.count('HMI           ') == 2
+    assert '점검 문제 1건' in output and '갱신 실패' in output and 'NRT 모니터링 종료' in output
+    assert not list(tmp_path.iterdir())
+
+
 def test_quick_dashboard_does_not_read_queue_when_metrics_supplied(monkeypatch, tmp_path):
     from heliodata import nrt_dashboard as dashboard
     monkeypatch.setattr(dashboard, 'bandwidth', lambda *args: {'clients': []})

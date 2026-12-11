@@ -33,19 +33,24 @@ def fetch(folder: Path = FOLDER, progress=print) -> list[Path]:
     """Download every release's files_L2.txt not yet held at the size the server reports; returns the held lists."""
     import urllib.request
 
+    from .vpn_route import with_vpn_fallback
+
+    def content_length(url):
+        with urllib.request.urlopen(urllib.request.Request(url, method="HEAD"), timeout=60) as response:
+            return int(response.headers.get("Content-Length", -1))
+
     held = []
     for name in releases():
         url, target = f"{RELEASES}{name}/files_L2.txt", folder / name / "files_L2.txt"
         try:
-            with urllib.request.urlopen(urllib.request.Request(url, method="HEAD"), timeout=60) as response:
-                size = int(response.headers.get("Content-Length", -1))
+            size = with_vpn_fallback(content_length, url)
         except OSError as exc:
             progress(f"{name}: no files_L2.txt ({exc})")
             continue
         if not (target.is_file() and target.stat().st_size == size):
             target.parent.mkdir(parents=True, exist_ok=True)
             pending = target.with_suffix(".part")
-            urllib.request.urlretrieve(url, pending)
+            with_vpn_fallback(urllib.request.urlretrieve, url, pending)
             if pending.stat().st_size != size:
                 raise ValueError(f"{url}: got {pending.stat().st_size} bytes, the server reported {size}")
             pending.replace(target)

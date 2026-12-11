@@ -23,6 +23,7 @@ import requests
 from astropy.io import fits
 
 from . import jsoc
+from .vpn_route import using_vpn, vpn_fallback, with_vpn_fallback
 
 SERIES = ('hmi.m_720s_nrt', 'hmi.mrdailysynframe_720s_nrt',
           'hmi.mrdailysynframe_polfil_720s_nrt')
@@ -83,6 +84,7 @@ def attach_keywords(path, item, primary_keys, recnum=None, series=None):
     return {**verified, **raw, 'header_keywords': 'jsoc-export-v2' if recnum is not None else 'jsoc-keywords-no-recnum-v2'}
 
 
+@vpn_fallback
 def medoc_source(item):
     """Bind MEDOC's local file to the exact JSOC series, slot and storage unit."""
     if item['series'] != SERIES[0] or item['segment']['name'] != 'magnetogram':
@@ -113,7 +115,7 @@ def medoc_source(item):
 
 def download_medoc(url, partial, *, chunk_bytes=1024 * 1024):
     """Fetch every byte via verified HTTP ranges; cap concurrency at four."""
-    first = requests.get(url, headers={'Range': 'bytes=0-0'}, timeout=20)
+    first = with_vpn_fallback(requests.get, url, headers={'Range': 'bytes=0-0'}, timeout=20)
     first.raise_for_status()
     match = re.fullmatch(r'bytes 0-0/(\d+)', first.headers.get('Content-Range', ''))
     if first.status_code != 206 or match is None or len(first.content) != 1:
@@ -129,24 +131,34 @@ def download_medoc(url, partial, *, chunk_bytes=1024 * 1024):
         headers = {'Range': f'bytes={offset}-{stop}'}
         if modified:
             headers['If-Unmodified-Since'] = modified
+        def transfer(session):
+            started = time.monotonic()
+            with session.get(url, headers=headers, timeout=20, stream=True) as response:
+                response.raise_for_status()
+                expected = f'bytes {offset}-{stop}/{total}'
+                if response.status_code != 206 or response.headers.get('Content-Range') != expected:
+                    raise ValueError('MEDOC byte-range identity/length changed')
+                if modified and response.headers.get('Last-Modified') != modified:
+                    raise ValueError('MEDOC source revision changed during transfer')
+                data = bytearray()
+                for part in response.iter_content(65536):
+                    data.extend(part)
+                    if time.monotonic() - started > 120:
+                        raise TimeoutError('MEDOC range transfer exceeded 120 seconds')
+                if len(data) != stop - offset + 1:
+                    raise ValueError('Incomplete MEDOC range')
+                return data
+
+        def read():
+            if using_vpn():
+                # A pooled direct connection would otherwise survive the route change.
+                with requests.Session() as session:
+                    return transfer(session)
+            return transfer(local.session)
+
         for attempt in range(3):
             try:
-                started = time.monotonic()
-                with local.session.get(url, headers=headers, timeout=20, stream=True) as response:
-                    response.raise_for_status()
-                    expected = f'bytes {offset}-{stop}/{total}'
-                    if response.status_code != 206 or response.headers.get('Content-Range') != expected:
-                        raise ValueError('MEDOC byte-range identity/length changed')
-                    if modified and response.headers.get('Last-Modified') != modified:
-                        raise ValueError('MEDOC source revision changed during transfer')
-                    data = bytearray()
-                    for part in response.iter_content(65536):
-                        data.extend(part)
-                        if time.monotonic() - started > 120:
-                            raise TimeoutError('MEDOC range transfer exceeded 120 seconds')
-                    if len(data) != stop - offset + 1:
-                        raise ValueError('Incomplete MEDOC range')
-                    return data
+                return with_vpn_fallback(read) if attempt == 0 else read()
             except (requests.RequestException, TimeoutError):
                 if attempt == 2:
                     raise
@@ -170,14 +182,19 @@ def acquire(item, partial, provider, base):
     url = jsoc.jsoc_segment_url(item['segment']['storage_path'], base_url=base)
     source = {'provider': 'JSOC', 'jsoc_url': url}
     failures = []
+
+    @vpn_fallback
+    def fetch_jsoc():
+        with urlopen(url, timeout=30) as response, partial.open('wb') as stream:
+            shutil.copyfileobj(response, stream)
+            expected = getattr(response, 'headers', {}).get('Content-Length')
+        if expected is not None and partial.stat().st_size != int(expected):
+            raise ValueError('Incomplete JSOC segment; no mirror substitution')
+
     if provider != 'medoc':
         for attempt in range(3):
             try:
-                with urlopen(url, timeout=30) as response, partial.open('wb') as stream:
-                    shutil.copyfileobj(response, stream)
-                    expected = getattr(response, 'headers', {}).get('Content-Length')
-                if expected is not None and partial.stat().st_size != int(expected):
-                    raise ValueError('Incomplete JSOC segment; no mirror substitution')
+                fetch_jsoc()
                 # FITS/identity failures must never silently switch providers.
                 verified = validate(partial)
                 return verified, url, source

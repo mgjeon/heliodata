@@ -5,6 +5,8 @@ from html.parser import HTMLParser
 from urllib.parse import urljoin
 from urllib.request import urlopen
 
+from .vpn_route import vpn_fallback
+
 BASE = 'https://jsoc1.stanford.edu/data/aia/synoptic/nrt/'
 NAME = re.compile(r'AIA(\d{8})_(\d{6})_0(171|193|304)\.fits')
 
@@ -23,6 +25,7 @@ def hour_url(hour):
     return BASE+hour.strftime('%Y/%m/%d/H%H00/')
 
 
+@vpn_fallback
 def discover_hour(hour):
     url = hour_url(hour)
     with urlopen(url, timeout=30) as response:

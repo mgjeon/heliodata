@@ -17,6 +17,7 @@ from astropy.io import fits
 from astropy.time import Time
 
 from .path_safety import safe_mkdir, safe_output_path
+from .vpn_route import vpn_fallback
 
 JSOC_BASE_URL = "http://jsoc.stanford.edu"
 JSOC_INFO_URL = "http://jsoc.stanford.edu/cgi-bin/ajax/jsoc_info"
@@ -164,10 +165,14 @@ def _jsoc_info(params: dict[str, str]) -> dict:
     last_error = None
     timeout=float(os.environ.get('PHOMAP_JSOC_QUERY_TIMEOUT','60'))
     attempts=int(os.environ.get('PHOMAP_JSOC_QUERY_ATTEMPTS','3'))
+    @vpn_fallback
+    def read():
+        with urlopen(request, timeout=timeout) as response:
+            return json.loads(response.read().decode("utf-8"))
+
     for attempt in range(attempts):
         try:
-            with urlopen(request, timeout=timeout) as response:
-                return json.loads(response.read().decode("utf-8"))
+            return read()
         except (URLError,TimeoutError,ConnectionResetError) as exc:
             last_error = exc
             if attempt == attempts-1:
@@ -472,6 +477,7 @@ def sums_answering() -> bool:
     return any(str(path).startswith("/SUM") for path in paths)
 
 
+@vpn_fallback
 def _download_atomic(url: str, destination: Path, timeout: int = 600) -> tuple[str, int, str]:
     destination = safe_output_path(destination, context="PHOMAP JSOC FITS download")
     safe_mkdir(destination.parent, context="PHOMAP JSOC FITS directory")
@@ -502,6 +508,7 @@ def _download_atomic(url: str, destination: Path, timeout: int = 600) -> tuple[s
     return "downloaded", size, digest.hexdigest()
 
 
+@vpn_fallback
 def _download_atomic_normalized(
     url: str,
     destination: Path,

@@ -299,10 +299,15 @@ def _sidc_day(day: datetime) -> list[str]:
     """Names of the regular FSI 304/174 L2 images in one SIDC day folder."""
     from urllib.request import Request, urlopen
 
+    from .vpn_route import with_vpn_fallback
+
     request = Request(f"{SIDC_L2}{day:%Y/%m/%d}/", headers={"User-Agent": "PHOMAP/0.4"})
-    try:
+    def read():
         with urlopen(request, timeout=60) as response:
-            page = response.read().decode("utf-8", "replace")
+            return response.read().decode("utf-8", "replace")
+
+    try:
+        page = with_vpn_fallback(read)
     except OSError as exc:
         if getattr(exc, "code", None) == 404:
             return []

@@ -282,6 +282,7 @@ class Runner:
 
     def list_once(self):
         from .nrt_bandwidth import listing_requests
+        from .vpn_route import with_vpn_fallback
         now = utc_now()
         listing_started = time.time()
         product = self.product
@@ -304,7 +305,7 @@ class Runner:
                 try:
                     # Each scope has its own allowance of cut requests (LISTING_CUTS_PER_SCOPE).
                     with listing_requests():
-                        rows = product.list(scope, first, last, now)
+                        rows = with_vpn_fallback(product.list, scope, first, last, now)
                 except PartialListing as exc:
                     rows, partial = exc.rows, exc
                 except Exception as exc:  # noqa: BLE001 (recorded or retried; one bad item must not stop the cycle)
@@ -326,6 +327,7 @@ class Runner:
     def download_once(self):
         """Download the next due candidate; False when nothing is due."""
         from .nrt_bandwidth import priority_for, transfer_priority
+        from .vpn_route import with_vpn_fallback
         now = time.time()
         chosen = self.queue.next(self.product.keys, now)
         if not chosen:
@@ -338,7 +340,7 @@ class Runner:
                 return True
             self.report(phase='download', activity=dict(stage='download', product=key, item=item))
             with transfer_priority(priority_for(self.product.source, recent)):
-                self.product.download(key, item, payload)
+                with_vpn_fallback(self.product.download, key, item, payload)
             self.queue.finish(key, item, 'done')
             with self.lock:
                 self.state['downloaded'] += 1
