@@ -23,6 +23,12 @@ def _isolated_raw_archive(tmp_path_factory, monkeypatch):
 
 
 @pytest.fixture(autouse=True)
+def _isolated_request_ledger(tmp_path_factory, monkeypatch):
+    """The request guard is installed with heliodata: its machine-wide ledger stays the real collectors' own."""
+    monkeypatch.setenv("JSOC_GUARD_LEDGER", str(tmp_path_factory.mktemp("request-guard")/"requests.log"))
+
+
+@pytest.fixture(autouse=True)
 def _isolated_d_drive_mutex(monkeypatch):
     from heliodata import locking
 

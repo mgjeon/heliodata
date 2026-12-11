@@ -36,6 +36,7 @@ uv run --project C:/codes/heliodata --locked --no-sync python -m heliodata.colle
 - 받은 파일은 `E:/raw`(카탈로그 경로 `f-raw/...`)에 rawarchive 배치 규칙대로 저장되고 카탈로그에 등록된다. 레이아웃 규칙이 없는 provider 파일은 `f-raw/archive/<host>/<provider 경로>`에 원래 이름으로 저장된다. 끝나면 `heliodata.lookup`이나 카탈로그로 찾는다.
 - 수집은 이 PC에서 한 번에 하나만 실행된다. 다른 수집이 진행 중이면 누가 잡고 있는지 출력하고 기다린다.
 - 접속 허용 목록(`C:/codes/heliodata/approvals.toml`)에 없는 주소는 목록을 만들기 전에 종료 코드 2로 멈춘다. 이때는 provider, 주소 접두어, 받을 파일 수와 이유를 정리해 사용자에게 목록 등록을 요청한다. 이 파일은 사용자만 고친다.
+- 이 PC의 모든 HELIODATA 프로세스를 합친 요청 가드(`heliodata.request_guard`)가 같은 주소를 한 시간에 20번 넘게, 한 제공처의 주소 50개 넘게를 시간마다 되풀이해, 한 제공처(JSOC 제외)에 한 시간에 3,000번 넘게 요청하면 `RequestLimitExceeded`로 거부한다. 거부는 곧바로 다시 시도하지 말고, 같은 요청을 되풀이하는 코드가 없는지 먼저 확인한다.
 - 수집 방식 자체가 없는 자료(새 provider의 목록 규칙, 새 배치 규칙 등)는 `C:/codes/heliodata`의 코드를 고쳐 추가한다. 이 저장소의 `AGENTS.md`와 시험을 따른다.
 
 ## 읽기 전용과 대량 읽기

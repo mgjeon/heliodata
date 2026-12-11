@@ -1,21 +1,26 @@
-"""Machine-wide limit on repeated requests to any provider, and on the request rate to JSOC, so a mistake cannot flood one.
+"""Machine-wide guard on requests to every provider, so a mistake in any collector or project cannot flood one.
 
-Every request from a HELIODATA process to any host is counted by URL: the same URL more than SAME_URL_HOUR times an hour
-is refused (JsocLimitExceeded), whichever process and collector asks. JSOC requests are also spaced and capped as below.
+Also importable as ``heliodata.request_guard`` and installed when ``heliodata`` is imported (2026-12-12; the module kept
+its first name, ``jsoc_guard``, because it guarded JSOC alone at first). Every request from a HELIODATA process is counted
+by host and URL in one ledger shared by all processes on this computer, and refused (``RequestLimitExceeded``) when it
+looks like a runaway rather than collection:
 
-JSOC blocked our range for repeating downloads and will block it again if the load stays
-high. Importing this module hooks ``http.client``, which ``urllib``, ``requests`` and ``drms``
-all pass through, and ``socket.getaddrinfo``, which catches what does not (``aiohttp``, so
-``parfive`` and sunpy's ``Fido``, one count per new connection). Every request to a JSOC host
-is counted in one ledger shared by all processes on this computer:
+- the same URL more than ``SAME_URL_HOUR`` times an hour (a retry or relisting loop);
+- a URL already requested ``POLL_COUNT`` times in ``POLL_SECONDS`` (polled about hourly or more) while its host already has
+  ``POLLED_URLS_PER_HOST`` other such URLs (relisting a whole archive every cycle, e.g. every PHI_LL date directory since
+  2026-10-01 at ~600 requests an hour on 2026-12-11; a near-real-time collector polls a handful of open listings);
+- more than ``HOST_HOUR_LIMIT`` requests to one host (other than JSOC) in an hour.
 
-- requests are at least ``MIN_INTERVAL`` seconds apart (waits, never fails);
-- at most ``SAME_URL_HOUR`` requests for one URL per hour and, when set, ``HOUR_LIMIT`` per hour and
-  ``DAY_LIMIT`` per 24 hours (neither since 2026-11-14, user decision); beyond that the request raises ``JsocLimitExceeded``.
+JSOC blocked our range for repeating downloads and will block it again if the load stays high, so JSOC requests are
+also spaced at least ``MIN_INTERVAL`` seconds apart (waits, never fails) and, when set, capped at ``HOUR_LIMIT`` per hour
+and ``DAY_LIMIT`` per 24 hours (neither since 2026-11-14, user decision). Other work stops at ``BULK_SHARE`` of these
+limits, so a bulk download leaves room for the collectors that called ``mark_nrt``.
 
-Other work stops at ``BULK_SHARE`` of these limits, so a bulk download leaves
-room for the collectors that called ``mark_nrt``. ``JsocLimitExceeded`` is a RuntimeError:
-callers treat it as a failure, not as a network problem to retry at once.
+Importing this module hooks ``http.client``, which ``urllib``, ``requests`` and ``drms`` all pass through, and
+``socket.getaddrinfo``, which catches JSOC connections that do not (``aiohttp``, so ``parfive`` and sunpy's ``Fido``,
+one count per new connection); ``heliodata.direct_fetch`` admits each curl transfer itself. ``RequestLimitExceeded``
+(also ``JsocLimitExceeded``) is a RuntimeError: callers treat it as a failure, not as a network problem to retry at once.
+Refusals are appended to ``requests.log.refused`` beside the ledger.
 
 The ledger is a plain text file of "time key" lines, guarded by an OS file lock that a killed
 process releases. (A shared SQLite WAL ledger lost rows and answered "database disk image is
@@ -35,12 +40,18 @@ import socket
 import sys
 import threading
 import time
+from collections import Counter
 from contextlib import contextmanager
 from pathlib import Path
 from urllib.parse import urlsplit
 
 MIN_INTERVAL = 1.0
 SAME_URL_HOUR = 20
+POLL_SECONDS = 6*3600
+POLL_COUNT = 6  # a URL requested this often in POLL_SECONDS (about hourly or more) is polled
+POLLED_URLS_PER_HOST = 50  # polled URLs one host may have: GONG NRT peaked at 34 on 2026-12-11 (listings and retried
+# downloads), the MPS relisting loop had 73 and the SIDC re-issue download loop 118
+HOST_HOUR_LIMIT = 3000  # requests an hour to one host other than JSOC; the largest bulk download seen was 1,921 (GONG)
 HOUR_LIMIT = None  # no hourly cap since 2026-11-14 (user decision); MIN_INTERVAL still spaces requests
 DAY_LIMIT = None  # no daily cap since 2026-11-14 (user decision)
 BULK_SHARE = 0.8
@@ -55,8 +66,11 @@ _warned = False
 _nrt = False
 
 
-class JsocLimitExceeded(RuntimeError):
-    """This request would exceed the machine-wide JSOC limit."""
+class RequestLimitExceeded(RuntimeError):
+    """This request would exceed a machine-wide request limit."""
+
+
+JsocLimitExceeded = RequestLimitExceeded  # the first name, when only JSOC was guarded
 
 
 def ledger_path():
@@ -135,20 +149,30 @@ def _read(path):
 
 
 def _decide(rows, key, clock, same_url, url):
-    """The slot this request may use among ``rows``, or JsocLimitExceeded. Keys are '<host bucket>:<url hash>'; the rate
-    limits and spacing count only the rows of the same bucket (JSOC hosts share one), the per-URL limit holds for every host."""
+    """The slot this request may use among ``rows`` (the last 24 hours), or RequestLimitExceeded. Keys are
+    '<host bucket>:<url hash>' (JSOC hosts share the bucket 'jsoc'); every limit but the per-URL one counts only the rows
+    of the same bucket."""
     share = 1.0 if _nrt else BULK_SHARE
     bucket = key.split(':', 1)[0]
-    same = sum(1 for at, k in rows if k == key and at > clock-3600)
     rows = [row for row in rows if row[1].split(':', 1)[0] == bucket]
+    same = sum(1 for at, k in rows if k == key and at > clock-3600)
     hour = sum(1 for at, _ in rows if at > clock-3600)
     day = sum(1 for at, _ in rows if at > clock-86400)
     if same_url and same >= SAME_URL_HOUR:
-        raise JsocLimitExceeded(f'{same} requests for this URL in the last hour: {url}')
-    if (HOUR_LIMIT is not None and hour >= HOUR_LIMIT*share) or (DAY_LIMIT is not None and day >= DAY_LIMIT*share):
-        raise JsocLimitExceeded(f'{hour} JSOC requests in the last hour and {day} in the last day: {url}')
+        raise RequestLimitExceeded(f'{same} requests for this URL in the last hour: {url}')
+    if same_url and POLLED_URLS_PER_HOST is not None:
+        counts = Counter(k for at, k in rows if at > clock-POLL_SECONDS)
+        if counts[key] >= POLL_COUNT:
+            polled = sum(1 for k, count in counts.items() if count >= POLL_COUNT and k != key)
+            if polled >= POLLED_URLS_PER_HOST:
+                raise RequestLimitExceeded(f'{polled} other URLs of {bucket} polled {POLL_COUNT} or more times in the last '
+                                           f'{POLL_SECONDS/3600:g} hours; this one {counts[key]} times: {url}')
     if bucket != 'jsoc':
-        return clock  # other providers: only the per-URL limit, their spacing is each collector's own
+        if HOST_HOUR_LIMIT is not None and hour >= HOST_HOUR_LIMIT*share:
+            raise RequestLimitExceeded(f'{hour} requests to {bucket} in the last hour: {url}')
+        return clock  # other providers: their spacing is each collector's own
+    if (HOUR_LIMIT is not None and hour >= HOUR_LIMIT*share) or (DAY_LIMIT is not None and day >= DAY_LIMIT*share):
+        raise RequestLimitExceeded(f'{hour} JSOC requests in the last hour and {day} in the last day: {url}')
     return max(clock, max((at for at, _ in rows), default=0)+MIN_INTERVAL)
 
 
@@ -166,7 +190,7 @@ def _in_memory(key, clock, same_url, url):
 
 
 def admit(url, now=None, same_url=True):
-    """Count one request for ``url``; returns once it may go, or raises JsocLimitExceeded.
+    """Count one request for ``url``; returns once it may go, or raises RequestLimitExceeded.
 
     ``same_url=False`` skips the per-URL limit, for a connection whose URL is not known.
     """
@@ -180,7 +204,7 @@ def admit(url, now=None, same_url=True):
             rows = [row for row in everything if row[0] > clock-86400]
             try:
                 slot = _decide(rows, key, clock, same_url, url)
-            except JsocLimitExceeded as error:
+            except RequestLimitExceeded as error:
                 with path.with_name(path.name+'.refused').open('a', encoding='utf-8') as refused:
                     refused.write(f"{clock} {url[:200]} | {str(error)[:200]}\n")
                 raise

@@ -44,13 +44,13 @@ def test_bulk_stops_first_and_leaves_room_for_collectors(monkeypatch):
     monkeypatch.setattr(guard, 'HOUR_LIMIT', 5)
     monkeypatch.setattr(guard, 'MIN_INTERVAL', 0.0)
     for index in range(4):
-        guard.admit(f'h/{index}', 1000.0)
+        guard.admit(f'jsoc.stanford.edu/{index}', 1000.0)
     with pytest.raises(guard.JsocLimitExceeded, match='last hour'):
-        guard.admit('h/bulk', 1000.0)
+        guard.admit('jsoc.stanford.edu/bulk', 1000.0)
     guard.mark_nrt()
-    guard.admit('h/nrt', 1000.0)
+    guard.admit('jsoc.stanford.edu/nrt', 1000.0)
     with pytest.raises(guard.JsocLimitExceeded):
-        guard.admit('h/nrt2', 1000.0)
+        guard.admit('jsoc.stanford.edu/nrt2', 1000.0)
 
 
 def test_day_limit_holds_when_the_hour_does_not(monkeypatch):
@@ -58,9 +58,9 @@ def test_day_limit_holds_when_the_hour_does_not(monkeypatch):
     monkeypatch.setattr(guard, 'MIN_INTERVAL', 0.0)
     guard.mark_nrt()
     for index in range(3):
-        guard.admit(f'h/{index}', 1000.0+index*3600)
+        guard.admit(f'jsoc.stanford.edu/{index}', 1000.0+index*3600)
     with pytest.raises(guard.JsocLimitExceeded, match='last day'):
-        guard.admit('h/late', 1000.0+3*3600)
+        guard.admit('jsoc.stanford.edu/late', 1000.0+3*3600)
 
 
 def test_limit_is_not_a_network_error_to_retry():
@@ -240,7 +240,7 @@ def test_no_hour_limit_by_default(monkeypatch):
     assert guard.HOUR_LIMIT is None
     monkeypatch.setattr(guard, 'MIN_INTERVAL', 0.0)
     for index in range(3000):  # far past the old 1,440 an hour for bulk work, within one hour
-        guard.admit(f'h/{index}', 1000.0+index)
+        guard.admit(f'jsoc.stanford.edu/{index}', 1000.0+index)
 
 
 def test_default_ledger_is_under_the_heliodata_raw_archive(monkeypatch):
@@ -253,3 +253,40 @@ def test_default_ledger_is_under_the_heliodata_raw_archive(monkeypatch):
     assert guard.ledger_path() == Path('E:/raw/manifests/jsoc-guard/requests.log')
     monkeypatch.delenv('HELIODATA_ROOT_RAW')
     assert guard.ledger_path() == Path('D:/raw/manifests/jsoc-guard/requests.log')
+
+
+def test_a_host_with_too_many_polled_urls_is_refused_more():
+    """2026-12-11: every PHI_LL date directory since 2026-10-01 was relisted each cycle (73 URLs polled ~8 times an
+    hour). A host may have POLLED_URLS_PER_HOST polled URLs; a further URL is refused once it is polled too."""
+    now = 1000000.0
+    step = (guard.POLL_SECONDS-600)/guard.POLL_COUNT
+    for index in range(guard.POLLED_URLS_PER_HOST+1):
+        for poll in range(guard.POLL_COUNT):
+            guard.admit(f'archive.example/day-{index}/', now+poll*step+index)
+    later = now+guard.POLL_SECONDS-300
+    with pytest.raises(guard.RequestLimitExceeded, match='polled'):
+        guard.admit(f'archive.example/day-{guard.POLLED_URLS_PER_HOST}/', later)
+    guard.admit('archive.example/new-file.fits', later)  # a URL asked for the first time passes
+    guard.admit('other.example/day-0/', later)  # and other hosts are unaffected
+    guard.admit(f'archive.example/day-{guard.POLLED_URLS_PER_HOST}/', now+2*guard.POLL_SECONDS)  # polling stopped
+
+
+def test_one_host_is_capped_per_hour_but_jsoc_is_not(monkeypatch):
+    monkeypatch.setattr(guard, 'HOST_HOUR_LIMIT', 5)
+    monkeypatch.setattr(guard, 'MIN_INTERVAL', 0.0)
+    guard.mark_nrt()
+    for index in range(5):
+        guard.admit(f'files.example/{index}.fits', 1000.0+index)
+        guard.admit(f'jsoc1.stanford.edu/{index}.fits', 1000.0+index)
+    with pytest.raises(guard.RequestLimitExceeded, match='requests to files.example in the last hour'):
+        guard.admit('files.example/5.fits', 1010.0)
+    guard.admit('jsoc1.stanford.edu/5.fits', 1010.0)
+    guard.admit('files.example/5.fits', 1010.0+3600)
+
+
+def test_the_guard_is_installed_with_heliodata_and_has_its_general_name():
+    import http.client
+
+    import heliodata.request_guard as general
+    assert general is guard and guard.JsocLimitExceeded is guard.RequestLimitExceeded
+    assert http.client.HTTPConnection.putrequest is guard._putrequest
