@@ -157,6 +157,16 @@ prefix = "https://soho.nascom.nasa.gov/sdb/stereo/secchi/backgrounds/a/monthly_r
 serves = "STEREO-A SECCHI COR1 monthly roll backgrounds"
 approved = "MERONA request (corona-euv-wl-overlay), user 2026-12-12"
 
+[[source]]
+prefix = "https://umbra.nascom.nasa.gov/pub/lasco_level05/"
+serves = "SOHO LASCO Level 0.5 images and their daily header listings"
+approved = "MERONA request (corona-euv-wl-overlay), user 2026-12-12"
+
+[[source]]
+prefix = "https://umbra.nascom.nasa.gov/sdb/soho/lasco/monthly/"
+serves = "SOHO LASCO monthly minimum background models"
+approved = "MERONA request (corona-euv-wl-overlay), user 2026-12-12"
+
 # Approved removals and renames of held originals. Each [[change]] records its scope, reason, and approval.
 
 [[change]]
