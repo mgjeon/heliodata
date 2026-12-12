@@ -147,6 +147,16 @@ prefix = "https://zenodo.org/records/23061201/"
 serves = "SBCross code v1.1"
 approved = "MERONA request, board A35 2026-12-09"
 
+[[source]]
+prefix = "https://soho.nascom.nasa.gov/solarsoft/stereo/secchi/calibration/"
+serves = "STEREO SECCHI calibration files (EUVI and COR1 flat fields, COR2 vignetting)"
+approved = "MERONA request (corona-euv-wl-overlay), user 2026-12-12"
+
+[[source]]
+prefix = "https://soho.nascom.nasa.gov/sdb/stereo/secchi/backgrounds/a/monthly_roll/"
+serves = "STEREO-A SECCHI COR1 monthly roll backgrounds"
+approved = "MERONA request (corona-euv-wl-overlay), user 2026-12-12"
+
 # Approved removals and renames of held originals. Each [[change]] records its scope, reason, and approval.
 
 [[change]]
