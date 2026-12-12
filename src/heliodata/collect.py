@@ -273,10 +273,18 @@ def store(path: Path, scope: str, items: list[dict], note: str) -> None:
     stamp = time.time()
     with closing(sci_archive.connect(path)) as db, db:
         for item in items:
+            # Preserve legacy keys, but never attach a different provider path
+            # to a previously held file (e.g. WSA6 R5.0 and R21.5 have identical names).
+            key = item["key"]
+            if key.startswith("files:"):
+                existing = db.execute("SELECT target FROM items WHERE key=? AND name=?",
+                                      (key, item["name"])).fetchone()
+                if existing is not None and existing[0] != item["target"]:
+                    key += ":" + item["target"]
             db.execute("INSERT INTO items (key,name,observed,bytes,exact,target,source,scope,updated) VALUES (?,?,?,?,?,?,?,?,?) "
                        "ON CONFLICT(key,name) DO UPDATE SET observed=excluded.observed, bytes=COALESCE(excluded.bytes, items.bytes), "
                        "exact=MAX(excluded.exact, items.exact), source=excluded.source, scope=excluded.scope",
-                       (item["key"], item["name"], item["observed"], item["bytes"], item["exact"], item["target"],
+                       (key, item["name"], item["observed"], item["bytes"], item["exact"], item["target"],
                         json.dumps(item["source"]), scope, stamp))
         db.execute("INSERT OR REPLACE INTO scopes VALUES (?,?,?,?,NULL)", (scope, stamp, len(items), note))
 

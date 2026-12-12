@@ -107,6 +107,24 @@ def test_a_request_fetches_only_its_own_rows(monkeypatch, _isolated_raw_archive)
         assert len(sci_fetch.wanted(db, "all")) == 2
 
 
+def test_distinct_provider_folders_can_have_same_filename(_isolated_raw_archive):
+    root = _isolated_raw_archive
+    db_path = on_demand.database(root)
+    base = "https://iswa.ccmc.gsfc.nasa.gov/iswa_data_tree/model/solar/WSA6/"
+    urls = [base + r + "/WSA_OUT/wsa_map.fits" for r in ("R5.0", "R21.5")]
+    items, note = collect.file_items(urls, "both")
+    collect.store(db_path, "first", items[:1], note)
+    _catalogue_holds(root, items[0]["target"])
+    collect.mark_present(db_path, root, ["first"])
+    collect.store(db_path, "both", items, note)
+    collect.store(db_path, "both", items[::-1], note)
+    with sqlite3.connect(db_path) as db:
+        rows = db.execute("SELECT target,source,held FROM items").fetchall()
+    assert len(rows) == 2
+    assert {p: (json.loads(s)["url"], h) for p, s, h in rows} == {
+        items[0]["target"]: (urls[0], 1), items[1]["target"]: (urls[1], 0)}
+
+
 def test_a_file_that_is_not_fits_is_kept_as_served(monkeypatch, tmp_path):
     from heliodata import sci_transfer
 
