@@ -21,14 +21,35 @@ def test_nrt_explains_listing_error_even_when_queue_is_complete(panel, tmp_path,
     now = 100000
     row = dict(id="so-phi", state="오류", active=True, done=10, listed=10, failed=0)
     monkeypatch.setattr(panel.report, "collect_snapshot", lambda root, stamp, include_jsoc: {"rows": [row]})
-    error = dict(at=datetime.fromtimestamp(now, UTC).isoformat(), stage="listing",
+    error = dict(at=datetime.fromtimestamp(now, UTC).isoformat(), stage="listing", scope="soar-20261214",
                  error="not in approvals.toml: http://soar.esac.esa.int/downtime_page.html")
+    path = panel.queue_path(tmp_path)
+    path.parent.mkdir(parents=True)
+    with closing(sqlite3.connect(path)) as db, db:
+        db.execute("CREATE TABLE scopes(product, scope, listed, count, error)")
+        db.executemany("INSERT INTO scopes VALUES ('PHI', ?, ?, ?, ?)", [
+            ("soar-20261214", now - 5, None, error["error"]),
+            ("mps-20261214", now - 7, 0, None),
+            ("mps-20261213", now - 310, None, "old failure"),
+        ])
     monkeypatch.setattr(panel.nrt_dashboard, "collector_statuses", lambda root: {"so-phi": {"errors": [error]}})
     result = panel.nrt(tmp_path, now)["rows"][0]
-    assert result["reason"] == "SOAR 점검 페이지로 연결"
+    assert result["providers"] == {
+        "SOAR": dict(state="비정상", at=now - 5, reason="SOAR 점검 페이지로 연결"),
+        "MPS": dict(state="정상", at=now - 7),
+    }
     assert result["collector"] == "phi"
     assert result["failed"] == 0
     assert "http" not in str(result)
+    with closing(sqlite3.connect(path)) as db, db:
+        db.execute("UPDATE scopes SET error=NULL WHERE scope LIKE 'soar-%'")
+        db.execute("UPDATE scopes SET listed=? WHERE scope='mps-20261213'", (now - 4,))
+    refreshed = panel.nrt(tmp_path, now)
+    assert refreshed["rows"][0]["providers"]["SOAR"]["state"] == "정상"
+    assert refreshed["rows"][0]["providers"]["MPS"]["state"] == "일부 오류"
+    assert "reason" not in refreshed["rows"][0]
+    for stamp, active in [(now + 901, True), (now, False)]:
+        assert all(p["state"] == "미확인" for p in panel.phi_providers(tmp_path, stamp, active).values())
 
 
 def test_projects_count_current_assignments_and_keep_failures_in_backlog(panel, tmp_path):

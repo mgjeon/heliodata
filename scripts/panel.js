@@ -44,9 +44,19 @@ const products = {
 function issue(r) {
   if (!r.active) return "수집기 중지";
   if (r.reason) return r.reason;
-  if (r.state !== "수집 중") return r.state;
+  if (r.state !== "수집 중" && !(r.providers && r.state === "오류")) return r.state;
   if (r.failed) return `전송 실패 ${num(r.failed)}건`;
   return "";
+}
+function providerStatus(providers, detail = false) {
+  if (!providers) return "";
+  const parts = Object.entries(providers).map(([name, p]) => {
+    const tone = p.state === "정상" ? "ok" : p.state === "미확인" ? "muted" : "bad";
+    const label = `${esc(name)} <b class="${tone}">${esc(p.state)}</b>`;
+    if (!detail) return label;
+    return `<p>${label} · ${p.at == null ? "조회 시각 미확인" : utc(p.at)}${p.reason ? " · " + esc(p.reason) : ""}</p>`;
+  });
+  return detail ? parts.join("") : `<p class="providers">PHI → ${parts.join(" · ")}</p>`;
 }
 function product(r, now) {
   const text = issue(r);
@@ -56,8 +66,8 @@ function product(r, now) {
   return fold("nrt-" + r.id, `<b><span class="short">${esc(name)}</span><span class="full">${esc(full)}</span></b>
     <span>${num(r.done)} / ${num(r.listed)}</span>
     <span class="${text ? 'bad' : ''}">${r.newest_observed == null ? "—" : age(now-r.newest_observed)}</span>`,
-    `<b>${esc(r.label)}</b><p>${esc(text || r.state)} · 대기 ${num(r.pending)} · 실패 ${num(r.failed)}</p>
-    <p>목록 확인 ${utc(r.source_checked)}</p>
+    `<b>${esc(r.label)}</b><p>${esc(text || (r.providers ? "수집기 가동" : r.state))} · 대기 ${num(r.pending)} · 실패 ${num(r.failed)}</p>
+    ${providerStatus(r.providers, true) || `<p>목록 확인 ${utc(r.source_checked)}</p>`}
     <p>출처 최신 관측 ${utc(r.source_newest)}<br>받은 최신 관측 ${utc(r.newest_observed)}<br>
     마지막 수신 ${utc(r.last_download)}</p>`, "product");
 }
@@ -79,6 +89,7 @@ function nrt({nrt: value, at}) {
   }
   const isMap = r => ["hmimap", "gong"].includes(r.collector);
   return heading("NRT 수집", `<b class="${live === collectors ? 'ok' : 'bad'}">수집기 ${live}/${collectors} 가동</b>`)
+    + providerStatus(rows.find(r => r.providers)?.providers)
     + notices.map(warning).join("")
     + group("Disk", rows.filter(r => !isMap(r)))
     + group("Map", rows.filter(isMap));

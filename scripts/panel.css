@@ -46,7 +46,8 @@ button svg { fill:none; stroke:currentColor; stroke-width:1.9; stroke-linejoin:r
 section { padding: 10px 0 5px; border-bottom:1px solid var(--line); }
 section > .line { margin-bottom: 6px; }
 h2 { font-size: 18px; color: var(--ink); }
-b:not(.ok,.bad), .project .line + .line { color:var(--ink); }
+b:not(.ok,.bad,.muted), .project .line + .line { color:var(--ink); }
+.providers { margin-top:9px; padding:8px 12px; background:var(--tint); border-radius:7px; }
 #notice, .warning { margin-top:9px; padding:8px 12px; color:var(--warn); background:var(--amber); border-radius:7px; font-weight:600; }
 .warning::before { content:""; display:inline-block; margin:0 9px 2px 0; height:8px; width:8px; border-radius:50%; background:#ec942b; }
 main[aria-busy] { opacity:.7; }

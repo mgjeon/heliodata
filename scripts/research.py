@@ -15,12 +15,49 @@ from urllib.parse import urlsplit
 import nrt_status_report as report
 
 from heliodata import nrt_dashboard, on_demand, raw_catalog, raw_watch
+from heliodata.nrt_queue import queue_path
 from heliodata.nrt_queue_metrics import read_snapshot
 from heliodata.roots import roots
 
 HERE = Path(__file__).resolve().parent
 ASSETS = {"/": ("research.html", "text/html"), "/panel.js": ("panel.js", "text/javascript"),
           "/panel.css": ("panel.css", "text/css")}
+
+
+def listing_reason(message):
+    if "soar.esac.esa.int/downtime_page.html" in message:
+        return "SOAR 점검 페이지로 연결"
+    if "not in approvals.toml" in message:
+        return "승인 목록 밖 주소로 연결"
+    return "목록 조회 오류"
+
+
+def phi_providers(root, now, active):
+    """Compare the two listings independently. A successful empty day is still a valid response."""
+    providers = {name: dict(state="미확인", at=None) for name in ("SOAR", "MPS")}
+    if not active:
+        return providers
+    try:
+        with read_snapshot(queue_path(root), timeout=2) as db:
+            rows = db.execute("""
+                SELECT scope, listed, error FROM scopes
+                WHERE product='PHI' AND listed>=? ORDER BY listed DESC
+            """, (now - 900,)).fetchall()
+    except (OSError, sqlite3.Error):
+        return providers
+    for name, provider in providers.items():
+        checks = [(stamp, error) for scope, stamp, error in rows if scope.startswith(name.lower() + "-")]
+        if not checks:
+            continue
+        # The worker sleeps 300 s between passes. Include errors from other days of this pass.
+        latest = checks[0][0]
+        batch = [error for stamp, error in checks if latest - stamp < 300]
+        failures = [error for error in batch if error is not None]
+        provider.update(at=latest, state="정상")
+        if failures:
+            provider.update(state="비정상" if len(failures) == len(batch) else "일부 오류",
+                            reason=listing_reason(failures[0]))
+    return providers
 
 
 def nrt(root, now):
@@ -32,18 +69,22 @@ def nrt(root, now):
         key = row["id"]
         priority, source, channel = specs[key]
         row["collector"] = priority
+        if key == "so-phi":
+            row["providers"] = phi_providers(root, now, row["active"])
         if row["state"] != "오류":
             continue
         status = statuses.get(key, statuses.get(priority)) or {}
         errors = nrt_dashboard.product_errors(priority, source, channel, status.get("errors", []))
         for error in reversed(nrt_dashboard.lasting_errors(errors, now)):
             message = str(error.get("error", ""))
-            if "soar.esac.esa.int/downtime_page.html" in message:
-                row["reason"] = "SOAR 점검 페이지로 연결"
+            if error.get("stage") == "listing":
+                if key == "so-phi" and str(error.get("scope", "")).startswith(("soar-", "mps-")):
+                    continue  # Historical errors in the worker log must not override fresh listings.
+                row["reason"] = listing_reason(message)
             elif "not in approvals.toml" in message:
                 row["reason"] = "승인 목록 밖 주소로 연결"
             else:
-                row["reason"] = "목록 조회 오류" if error.get("stage") == "listing" else "수집 오류"
+                row["reason"] = "수집 오류"
             break
     return value
 
