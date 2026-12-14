@@ -100,24 +100,14 @@ def drives():
     return rows
 
 
-def catalog(raw):
+def file_counts(raw):
     # Count indexed paths once, without walking D: or following its junctions.
     with read_snapshot(raw_catalog.database(raw), timeout=2) as db:
         total = db.execute("SELECT count(*) FROM files").fetchone()[0]
         counts = {folder.drive: db.execute("SELECT count(*) FROM files WHERE path GLOB ?", (prefix + "*",)).fetchone()[0]
                   for folder, prefix in raw_watch.ROOTS if prefix}
         counts[raw_catalog.ARCHIVE.drive] = total - sum(counts.values())
-        beat = db.execute("SELECT value FROM watch_state WHERE key='heartbeat'").fetchone()
-        recent = [dict(path=path, observed=observed, registered=registered, size=size)
-                  for path, observed, registered, size in db.execute(
-                      "SELECT path, observed, registered, bytes FROM files ORDER BY rowid DESC LIMIT 8")]
-    return dict(files=total, counts=counts, heartbeat=beat and beat[0], recent=recent)
-
-
-def notes():
-    text = (HERE.parent / "docs/STABILITY.md").read_text(encoding="utf-8")
-    lines = text.split("## 확인 기록\n", 1)[1].splitlines()
-    return [line[2:] for line in reversed(lines) if line.startswith("- 20")]
+    return counts
 
 
 def snapshot():
@@ -126,7 +116,7 @@ def snapshot():
     root = roots().collection("nrt")
     value = {"at": now, "drives": drives()}
     for name, read, args in (("nrt", nrt, (root, now)),
-                             ("projects", projects, (raw,)), ("catalog", catalog, (raw,)), ("notes", notes, ())):
+                             ("projects", projects, (raw,)), ("counts", file_counts, (raw,))):
         try:
             value[name] = read(*args)
         except (OSError, sqlite3.Error, ValueError, LookupError, TypeError):

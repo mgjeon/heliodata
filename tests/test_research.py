@@ -69,16 +69,11 @@ def test_catalog_counts_junctions_only_on_their_physical_drive(panel, tmp_path):
     path = panel.raw_catalog.database(tmp_path)
     path.parent.mkdir(parents=True)
     with closing(sqlite3.connect(path)) as db, db:
-        db.execute("CREATE TABLE watch_state (key, value)")
-        db.execute("INSERT INTO watch_state VALUES ('heartbeat', 123)")
-        db.execute("CREATE TABLE files (path TEXT PRIMARY KEY, observed, registered, bytes)")
-        db.executemany("INSERT INTO files VALUES (?, NULL, 40, 50)", [
+        db.execute("CREATE TABLE files (path TEXT PRIMARY KEY)")
+        db.executemany("INSERT INTO files VALUES (?)", [
             ("sci/a",), ("f-raw/series/b",), ("f-nrt/map/c",), ("f-nrt/nrt/d",), ("f-raw-old/e",)
         ])
-    data = panel.catalog(tmp_path)
-    assert data["counts"] == {"D:": 2, "E:": 1, "F:": 2}
-    assert (data["files"], data["heartbeat"]) == (5, 123)
-    assert data["recent"][0]["path"] == "f-raw-old/e"
+    assert panel.file_counts(tmp_path) == {"D:": 2, "E:": 1, "F:": 2}
 
 
 def test_unavailable_drive_does_not_hide_other_volumes(panel, monkeypatch):
@@ -100,8 +95,9 @@ def test_no_archive_reports_unavailable_not_empty_and_creates_nothing(panel, tmp
     monkeypatch.setenv("HELIODATA_ROOT_RAW", str(tmp_path))
     panel.roots.cache_clear()
     data = panel.snapshot()
-    assert all(data[key] is None for key in ("nrt", "projects", "catalog"))
-    assert data["notes"] and len(data["drives"]) == 3
+    assert all(data[key] is None for key in ("nrt", "projects", "counts"))
+    assert "notes" not in data and "catalog" not in data
+    assert len(data["drives"]) == 3
     assert not list(tmp_path.iterdir())
 
 

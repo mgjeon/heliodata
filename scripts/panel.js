@@ -117,7 +117,7 @@ function progress({projects: groups}) {
   }).join("");
 }
 
-function results({drives, catalog: c, notes, at}) {
+function results({drives, counts}) {
   const tb = bytes => (bytes / 1e12).toFixed(2);
   let out = heading("보관 결과", "용량 단위 TB");
   out += `<table class="drives" aria-label="드라이브별 용량(TB) 및 카탈로그 파일 수">
@@ -125,19 +125,8 @@ function results({drives, catalog: c, notes, at}) {
     <tbody>${drives.map(d => `<tr><th scope="row">${esc(d.drive)}</th>
       ${d.total == null ? '<td colspan="2" class="bad">용량 확인 불가</td>'
         : `<td>${tb(d.used)} / ${tb(d.total)}</td><td>${tb(d.free)}</td>`}
-      <td>${c ? num(c.counts[d.drive]) : "—"}</td></tr>`).join("")}</tbody></table>`;
-  if (c) {
-    const stale = !c.heartbeat || at - c.heartbeat > 180;
-    if (stale) out += warning("카탈로그 감시 신호 확인 필요 · " + utc(c.heartbeat));
-    out += fold("catalog", `<b>카탈로그</b><span>총 ${num(c.files)}개</span>`,
-      `<p>감시 신호 ${utc(c.heartbeat, true)}</p>
-       <h3>최근 카탈로그 등록</h3><ul>${c.recent.map(file =>
-        `<li>${esc(file.path)}<p>관측 ${utc(file.observed)} · 등록 ${utc(file.registered)}<br>${num(file.size)} B</p></li>`).join("")}</ul>`);
-  } else out += warning("카탈로그를 읽지 못했습니다.");
-  if (notes?.length) {
-    out += fold("notes", `<b>검증 기록</b><span>${esc(notes[0].slice(0,10))}</span>`,
-      `<ul>${notes.map(line => `<li>${esc(line)}</li>`).join("")}</ul>`);
-  } else out += warning("검증 기록을 읽지 못했습니다.");
+      <td>${counts ? num(counts[d.drive]) : "—"}</td></tr>`).join("")}</tbody></table>`;
+  if (!counts) out += warning("파일 수를 확인할 수 없습니다.");
   return out;
 }
 
@@ -145,12 +134,10 @@ function render(data) {
   const open = new Set(Array.from(document.querySelectorAll("details[open]"), d => d.id));
   const focus = document.activeElement;
   const active = focus.closest("details")?.id;
-  const notesScroll = $("#notes .body")?.scrollTop;
   const html = [nrt, progress, results]
     .map(view => "<section>" + view(data) + "</section>").join("");
   $("main").innerHTML = html;
   for (const el of document.querySelectorAll("details")) el.open = open.has(el.id);
-  if (notesScroll && $("#notes .body")) $("#notes .body").scrollTop = notesScroll;
   if (active) document.getElementById(active)?.querySelector("summary").focus({preventScroll:true});
   $("#clock").textContent = utc(data.at, true) + " UTC";
 }
