@@ -1,0 +1,9 @@
+{
+  "scripts": {
+    "heliodata": {
+      "type": "service",
+      "command": "uv run --locked --no-sync python scripts/research.py",
+      "port": 8765
+    }
+  }
+}
