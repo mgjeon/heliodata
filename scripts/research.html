@@ -19,7 +19,7 @@
       HELIODATA
     </h1>
     <button id="refresh" title="지금 갱신 · 30초마다 자동 갱신" aria-label="지금 갱신">
-      <time id="clock">KST</time>
+      <time id="clock">UTC</time>
       <svg viewBox="0 0 24 24" width="17" height="17" aria-hidden="true">
         <path d="M20 11a8 8 0 1 0-2 6.4M20 4v7h-7"/>
       </svg>
@@ -27,15 +27,5 @@
   </header>
   <div role="status" id="notice">운영 자료를 읽고 있습니다…</div>
   <main></main>
-  <footer hidden>
-    <button id="copy" title="펼친 항목과 주요 수치를 복사합니다">
-      <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">
-        <rect x="8" y="8" width="13" height="13" rx="3"/>
-        <path d="M15 5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2"/>
-      </svg>
-      <span aria-live="polite">질문용 요약 복사</span>
-    </button>
-    <textarea hidden readonly aria-label="질문용 요약"></textarea>
-  </footer>
 </body>
 </html>

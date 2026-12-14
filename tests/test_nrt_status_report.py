@@ -191,6 +191,7 @@ def test_terminal_watch_retries_with_previous_read_only_frame(monkeypatch, tmp_p
 
     monkeypatch.setattr(report, 'collect_snapshot', collect)
     monkeypatch.setattr(report.time, 'sleep', sleep)
+    assert '12/31 23:59:59 UTC' in report.terminal_table(snapshot, 1735689599, 30)
     report.watch_terminal(tmp_path, 30)
     output = capsys.readouterr().out
     assert output.count('HMI           ') == 2

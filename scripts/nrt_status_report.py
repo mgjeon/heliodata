@@ -176,7 +176,7 @@ def terminal_table(value, now, interval):
             parts.append(text + ' ' * padding)
         return ' '.join([*parts, status])
 
-    at = datetime.fromtimestamp(now).astimezone().strftime('%m/%d %H:%M:%S %z')
+    at = datetime.fromtimestamp(now, UTC).strftime('%m/%d %H:%M:%S UTC')
     rate = value.get('rate_mbps')
     bandwidth = f'{rate:.2f}' if rate is not None else '-'
     lines = [f"NRT 모니터링  {at}  ·  {bandwidth} / {value['limit_mbps']} Mbps",

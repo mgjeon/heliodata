@@ -30,21 +30,19 @@ QUICK_DB_S = 15.0
 
 
 def status_text(p: dict) -> str:
-    """The Korean progress report: percent, held/total bytes and files, last-hour rate, expected finish (the latest source lane, KST),
+    """The Korean progress report: percent, held/total bytes and files, last-hour rate, expected finish (the latest source lane, UTC),
     then one line per source lane with bytes left, its rate and finish, slowest first."""
-    from datetime import timedelta
-
     gb = lambda b: f"{b / 1e12:.2f} TB" if b >= 1e12 else f"{b / 1e9:.1f} GB"
     line = (f"{p.get('stage', 1)}차{'(AIA)' if p.get('stage', 1) == 2 else '(AIA 제외)'} 전체 {p['percent']:.1f}% ({gb(p['held_bytes'])} / {gb(p['bytes'])}, {p['held']:,} / {p['files']:,}개), "
             f"남은 {gb(p['left_bytes'])} {p['left_files']:,}개, 최근 1시간 {p['rate_bytes_s'] / 1e6:.1f} MB/s ({p['recent']:,}개)")
-    kst = lambda t: f"{datetime.fromtimestamp(t, UTC) + timedelta(hours=9):%Y-%m-%d %H:%M}"
-    line += f", 예상 완료 {kst(p['eta'])} KST" if p.get("eta") else ", 예상 완료 시각 없음(받은 파일이 없는 출처가 있음)"
+    utc = lambda t: f"{datetime.fromtimestamp(t, UTC):%Y-%m-%d %H:%M}"
+    line += f", 예상 완료 {utc(p['eta'])} UTC" if p.get("eta") else ", 예상 완료 시각 없음(받은 파일이 없는 출처가 있음)"
     line += f", 실패 {p['failed']:,}개(다음 회차에 다시 받음), 자료 없음 {p['nofile']:,}개"
     names = {"jsoc": "JSOC(HMI·AIA·HMI 지도)", "soar": "SOAR(PHI)", "sidc": "SIDC(EUI)", "stereo": "STEREO(EUVI)", "http": "GONG·ADAPT"}
     for name, lane in sorted(p.get("lanes", {}).items(), key=lambda item: -(item[1]["eta"] or float("inf"))):
         if lane["left_bytes"] <= 0:
             continue
-        when = f"{kst(lane['eta'])} KST" if lane["eta"] else "속도 없음"
+        when = f"{utc(lane['eta'])} UTC" if lane["eta"] else "속도 없음"
         line += f"\n  {names.get(name, name)}: 남은 {gb(lane['left_bytes'])}, {lane['rate_bytes_s'] / 1e6:.2f} MB/s, 완료 {when}"
     return line
 

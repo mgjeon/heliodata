@@ -6,9 +6,9 @@ const sum = (rows, key) => rows.reduce((n, row) => n + row[key], 0);
 const esc = text => String(text).replaceAll("&", "&amp;").replaceAll("<", "&lt;")
   .replaceAll(">", "&gt;").replaceAll('"', "&quot;");
 const epoch = iso => Date.parse(iso) / 1000;
-function kst(seconds, full = false) {
+function utc(seconds, full = false) {
   if (seconds == null) return "—";
-  const date = new Date((seconds + 9 * 3600) * 1000).toISOString();
+  const date = new Date(seconds * 1000).toISOString();
   return date.slice(5, full ? 19 : 16).replace("-", "/").replace("T", " ");
 }
 function age(seconds) {
@@ -19,7 +19,7 @@ function age(seconds) {
   return (seconds / 86400).toFixed(1) + "일";
 }
 
-let current, timer, copyTimer;
+let timer;
 function heading(title, meta = "") {
   return `<div class="line"><h2>${title}</h2><span>${meta}</span></div>`;
 }
@@ -58,9 +58,9 @@ function product(r, now) {
     <span>${num(r.done)} / ${num(r.listed)}</span>
     <span class="${text ? 'bad' : ''}">${r.newest_observed == null ? "—" : age(now-r.newest_observed)}</span>`,
     `<b>${esc(r.label)}</b><p>${esc(text || r.state)} · 대기 ${num(r.pending)} · 실패 ${num(r.failed)}</p>
-    <p>목록 확인 ${kst(r.source_checked)}</p>
-    <p>출처 최신 관측 ${kst(r.source_newest)}<br>받은 최신 관측 ${kst(r.newest_observed)}<br>
-    마지막 수신 ${kst(r.last_download)}</p>`, "product");
+    <p>목록 확인 ${utc(r.source_checked)}</p>
+    <p>출처 최신 관측 ${utc(r.source_newest)}<br>받은 최신 관측 ${utc(r.newest_observed)}<br>
+    마지막 수신 ${utc(r.last_download)}</p>`, "product");
 }
 function nrt({nrt: value, at}) {
   if (!value?.rows.length) return heading("NRT 수집") + warning("NRT 상태를 읽지 못했습니다.");
@@ -106,7 +106,7 @@ function progress({projects: groups}) {
     const state = remaining(group);
     const items = group.items.map(item => `<li><b>${esc(item.name)}</b>
       <p>보유 ${num(item.held)} / ${num(item.total)} · 미제공 ${num(item.missing)} · 실패 ${num(item.failed)}</p>
-      <p>${item.matched ? "동명 보관 " + num(item.matched) + " · " : ""}항목 갱신 ${kst(item.updated)}</p></li>`).join("");
+      <p>${item.matched ? "동명 보관 " + num(item.matched) + " · " : ""}항목 갱신 ${utc(item.updated)}</p></li>`).join("");
     return fold("project-" + group.name,
       `<div class="line"><b>${esc(name)}</b><span class="${group.errors || failed ? 'bad' : 'muted'}">${state}</span></div>
        <div class="line"><progress max="${total || 1}" value="${held}" aria-label="${esc(name)} 보유량"></progress>
@@ -119,15 +119,15 @@ function progress({projects: groups}) {
 }
 
 function results({catalog: c, notes, at}) {
-  let out = heading("보관 결과", c ? "관측 집계 " + kst(epoch(c.utc)) : "");
+  let out = heading("보관 결과", c ? "관측 집계 " + utc(epoch(c.utc)) : "");
   if (c) {
     const stale = !c.heartbeat || at - c.heartbeat > 180;
-    if (stale) out += warning("카탈로그 감시 신호 확인 필요 · " + kst(c.heartbeat));
+    if (stale) out += warning("카탈로그 감시 신호 확인 필요 · " + utc(c.heartbeat));
     if (c.unfinished) out += warning("미완성 파일 " + num(c.unfinished) + "개");
     out += fold("catalog", `<b>관측 ${num(c.files)}개</b><span>${(c.size / 1e12).toFixed(2)} TB</span>`,
-      `<p>감시 신호 ${kst(c.heartbeat, true)} · 미완성 ${num(c.unfinished)}개</p>
+      `<p>감시 신호 ${utc(c.heartbeat, true)} · 미완성 ${num(c.unfinished)}개</p>
        <h3>최근 카탈로그 등록</h3><ul>${c.recent.map(file =>
-        `<li>${esc(file.path)}<p>관측 ${kst(file.observed)} · 등록 ${kst(file.registered)}<br>${num(file.size)} B</p></li>`).join("")}</ul>`);
+        `<li>${esc(file.path)}<p>관측 ${utc(file.observed)} · 등록 ${utc(file.registered)}<br>${num(file.size)} B</p></li>`).join("")}</ul>`);
   } else out += warning("카탈로그를 읽지 못했습니다.");
   if (notes?.length) {
     out += fold("notes", `<b>검증 기록</b><span>${esc(notes[0].slice(0,10))}</span>`,
@@ -147,8 +147,7 @@ function render(data) {
   for (const el of document.querySelectorAll("details")) el.open = open.has(el.id);
   if (notesScroll && $("#notes .body")) $("#notes .body").scrollTop = notesScroll;
   if (active) document.getElementById(active)?.querySelector("summary").focus({preventScroll:true});
-  $("#clock").textContent = kst(data.at, true) + " KST";
-  $("footer").hidden = false;
+  $("#clock").textContent = utc(data.at, true) + " UTC";
 }
 
 async function refresh() {
@@ -160,12 +159,11 @@ async function refresh() {
     if (!r.ok) throw Error(r.status);
     const data = await r.json();
     render(data);
-    current = data;
     $("#notice").hidden = true;
     $("main").removeAttribute("aria-busy");
   } catch (e) {
     console.error(e);
-    $("#notice").textContent = current ? "갱신 실패 · 이전 조회 결과입니다." : "운영 자료 연결 실패 · 30초 뒤 다시 시도합니다.";
+    $("#notice").textContent = $("main").childElementCount ? "갱신 실패 · 이전 조회 결과입니다." : "운영 자료 연결 실패 · 30초 뒤 다시 시도합니다.";
     $("#notice").hidden = false;
     $("main").setAttribute("aria-busy", "true");
   } finally {
@@ -173,52 +171,6 @@ async function refresh() {
     if (!document.hidden) timer = setTimeout(refresh, 30000);
   }
 }
-
-function summary() {
-  const lines = ["HELIODATA · " + $("#clock").textContent];
-  if (!$("#notice").hidden) lines.push($("#notice").textContent);
-  for (const w of document.querySelectorAll("section > .warning")) lines.push(w.textContent);
-  if (current.nrt) {
-    const rows = current.nrt.rows;
-    lines.push(`NRT 수신 ${sum(rows,"done")}/${sum(rows,"listed")} · 대기 ${sum(rows,"pending")} · 실패 ${sum(rows,"failed")}`);
-    for (const r of rows) {
-      if (issue(r) || document.getElementById("nrt-" + r.id).open) {
-        lines.push(`${r.label} ${r.done}/${r.listed} · 목록 확인 ${kst(r.source_checked)} · 받은 최신 관측 ${kst(r.newest_observed)} · ${issue(r) || r.state}`);
-      }
-    }
-  }
-  for (const g of current.projects || []) {
-    const {held,total} = totals(g);
-    lines.push(`${g.name} 보유 ${held}/${total} · ${remaining(g)}`);
-    if (document.getElementById("project-" + g.name).open) {
-      for (const i of g.items) lines.push(`  ${i.name} ${i.held}/${i.total} · 미제공 ${i.missing} · 동명 보관 ${i.matched} · 실패 ${i.failed}`);
-    }
-  }
-  const c = current.catalog;
-  if (c) {
-    lines.push(`보관 관측 ${c.files}개 · ${kst(epoch(c.utc))} 집계`);
-    if ($("#catalog").open) lines.push(...c.recent.map(f => f.path));
-  }
-  if ($("#notes")?.open) lines.push("최근 검증 기록 · " + current.notes[0]);
-  return lines.join("\n");
-}
-
-$("#copy").onclick = async () => {
-  const text = summary();
-  const field = $("textarea");
-  clearTimeout(copyTimer);
-  try {
-    await navigator.clipboard.writeText(text);
-    field.hidden = true;
-    $("#copy span").textContent = "복사됨 · Paseo 채팅에 붙여넣기";
-  } catch {
-    field.value = text;
-    field.hidden = false;
-    field.select();
-    $("#copy span").textContent = "선택된 요약을 Ctrl+C로 복사";
-  }
-  copyTimer = setTimeout(() => $("#copy span").textContent = "질문용 요약 복사", 3500);
-};
 
 $("#refresh").onclick = refresh;
 document.addEventListener("visibilitychange", () => {
