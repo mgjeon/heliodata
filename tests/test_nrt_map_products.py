@@ -21,12 +21,21 @@ def test_gong_feeds_give_time_and_rotation():
     assert gong.path('gong-zqs', 'mrzqs261026t0944c2317_259.fits.gz') == Path('root/map/gong/gong-zqs/20261026/mrzqs261026t0944c2317_259.fits.gz')
 
 
-def test_gong_lists_swpc_feeds_nso_days_and_rotation_months():
-    scopes = GONG('unused').scopes(datetime(2026, 10, 25, tzinfo=UTC), NOW)
-    # Rotation-map months reach back to CR 2310 (2026-04-15).
-    assert [s[0] for s in scopes] == ['zqs', 'zqs-20261026', 'zqs-20261025']+['nqs-2026%02d' % m for m in range(4, 11)]
-    # Rolling feeds never settle; NSO days settle two days after they end, months 60 days after.
-    assert scopes[0][2].year == 9999 and scopes[-1][2] == datetime(2026, 12, 31, tzinfo=UTC)
+def test_nrt_collectors_list_only_six_disk_and_three_map_products():
+    from heliodata.nrt_dashboard import QUEUE_KEYS, SPECS
+    from heliodata.nrt_products import PRODUCTS, HMIMap
+
+    expected = {'PHI', 'EUI304', 'EUI174', 'EUVI304', 'EUVI195', 'HMI', 'daily', 'polfil', 'gong-zqs'}
+    assert set(PRODUCTS) == {'phi', 'eui', 'euvi', 'hmi', 'hmimap', 'gong'}
+    assert {k for cls, _ in PRODUCTS.values() for k in cls.keys} == expected
+    assert {QUEUE_KEYS[spec[0]] for spec in SPECS} == expected
+    start = datetime(2026, 10, 25, tzinfo=UTC)
+    scopes = GONG('unused').scopes(start, NOW)
+    assert [s[0] for s in scopes] == ['zqs', 'zqs-20261026', 'zqs-20261025']
+    assert scopes[0][2].year == 9999
+    hmi = HMIMap('unused')
+    assert [s[0] for s in hmi.scopes(start, NOW)] == ['20261026', '20261025']
+    assert set(hmi.series.values()) == {'hmi.mrdailysynframe_720s_nrt', 'hmi.mrdailysynframe_polfil_720s_nrt'}
 
 
 def test_gong_hourly_maps_come_from_nso_day_folders():

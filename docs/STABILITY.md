@@ -32,12 +32,21 @@
 
 ## (e) NRT 수집
 
-안정화 동안 NRT 수집을 멈췄다(사용자 지시 2026-12-10). 재개 뒤에는 수집 예약 작업 8개가 Running이고, 별도 정각 보고 작업이 성공해 점검 문제를 보고하지 않으며, 멈춘 구간을 메워 받았는지 확인한다.
+2026-12-14부터 NRT는 수집기 6개(예약 작업 1·2·3·4·6·7)가 제품 9개를 상시 수집한다. 여섯 작업의 Running 상태와 정각 보고의 점검 결과를 확인한다.
+
+| 구분 | 수집기 | 제품 |
+|---|---|---|
+| Disk | Solar Orbiter PHI-FDT, EUI-FSI | PHI-FDT LOS, EUI-FSI 304·174 |
+| Disk | STEREO-A EUVI, SDO HMI | EUVI 304·195, HMI LOS |
+| Map | HMI | 일별 갱신 지도 `hmi.mrdailysynframe_720s_nrt`, `hmi.mrdailysynframe_polfil_720s_nrt` |
+| Map | GONG | 시간별 영점 보정 지도 `mrzqs` |
+
+AIA(5번)와 ADAPT(8번) 예약 작업은 비활성으로 유지한다. HMI 회전 지도 3종과 GONG `mrnqs`도 상시 조회·다운로드 대상에서 제외했다. 과거 수집 원본과 큐 내역, 정각 보고는 유지한다.
 
 - 멈춤: 2026-12-10 09:07:47 KST. 대상: 예약 작업 `HELIODATA NRT 1`~`8`과 `HELIODATA NRT status report`(Disabled), 그 감독·`heliodata.nrt_products` 프로세스. `HELIODATA Raw Catalog`(변경 감시)는 계속 돈다.
-- 재개: `Get-ScheduledTask | ? TaskName -match '^HELIODATA (NRT \d|NRT status report)' | % { Enable-ScheduledTask -TaskName $_.TaskName; Start-ScheduledTask -TaskName $_.TaskName }`. 수집기는 시작 기간을 다시 목록에 올려 멈춘 구간을 스스로 메운다.
+- 재개할 때는 `Get-ScheduledTask | Where-Object TaskName -match '^HELIODATA NRT ([123467] |status report$)' | ForEach-Object { Enable-ScheduledTask -TaskName $_.TaskName; Start-ScheduledTask -TaskName $_.TaskName }`로 현재 대상과 정각 보고만 켠다.
 - 실시간 확인: Paseo 터미널에서 `uv run --locked --no-sync python scripts/nrt_status_report.py --watch`를 실행한다. 정각 보고에 쓰는 큐와 상태 파일을 30초마다 읽어 표를 갱신하고, `--interval`로 초 단위 간격을 바꿀 수 있다. 화면은 로컬 프로그램에서 갱신하며, `Ctrl+C`로 종료한다.
-- 메울 수 있는지(제공처 보관 기간): JSOC NRT(HMI·AIA synoptic NRT·HMI NRT 지도)는 수 주, STEREO 비콘·GONG·ADAPT·SOAR PHI LL는 보관 폴더로 계속 남는다. 가장 짧은 것은 SIDC EUI-FSI의 lastWeek 피드(7일)다. 멈춤이 7일을 넘지 않으면 잃는 자료는 없다.
+- 메울 수 있는지(제공처 보관 기간): JSOC NRT(HMI·HMI NRT 지도)는 수 주, STEREO 비콘·GONG·SOAR PHI LL는 보관 폴더로 계속 남는다. 가장 짧은 것은 SIDC EUI-FSI의 lastWeek 피드(7일)다. 멈춤이 7일을 넘지 않으면 잃는 자료는 없다.
 
 ## Paseo 연구 현황
 
@@ -45,7 +54,7 @@ Paseo의 HELIODATA 작업공간에서 `heliodata` 서비스를 실행하고 [연
 
 화면이 보일 때 30초마다 로컬 상태를 읽는다. 오른쪽 위에 마지막 조회 시각을 KST로 표시한다. 10초 이내에 다시 조회하면 같은 결과를 사용한다. 원본을 열거나 제공처에 접속하지 않는다.
 
-- **NRT 수집**은 `scripts/nrt_status_report.py --watch`와 같은 큐와 점검 결과를 쓴다. 수집기 가동 수는 제품별 작업 프로세스를 수집기 단위로 센 값이다. 대기와 실패가 0이어도 목록 조회 오류는 따로 표시한다. 막대는 최근 24개 정각의 직전 1시간 수신량이며 막대를 선택하면 해당 보고의 시각과 수량을 볼 수 있다. 제품별 관측 경과는 받은 최신 관측 시각부터 계산한다.
+- **NRT 수집**은 `scripts/nrt_status_report.py --watch`와 같은 큐와 점검 결과를 쓴다. 수집기 가동 수는 제품별 작업 프로세스를 수집기 단위로 센 값이다. 대기와 실패가 0이어도 목록 조회 오류는 따로 표시한다. Disk와 Map 표를 기본으로 표시한다. 각 제품을 펼치면 목록 확인 시각, 대기·실패 수, 출처와 수신본의 최신 관측 시각, 마지막 수신 시각을 볼 수 있다. 제품별 관측 경과는 받은 최신 관측 시각부터 계산한다.
 - **연구 자료**는 `heliodata.collect` 장부에서 프로젝트별 보유 수량과 목록 크기를 보여 준다. PHOMAP, MERONA, AISFM-NEXT 순으로 먼저 표시하고 나머지는 이름순으로 표시한다. 프로젝트명이 없는 이전 요청은 숨긴다. 같은 항목을 다시 요청하면 귀속이 바뀔 수 있다. `--plan`으로 작성한 목록도 포함한다.
 - **남음**은 장부에서 보유와 미제공(`nofile`)을 빼고 카탈로그의 현행 파일과 이름이 같은 항목도 뺀 수다. 이름만 같은 파일은 **동명 보관**으로 따로 표시한다. 원본의 동일성은 판정하지 않는다. 카탈로그를 열 수 없으면 **장부상 남음**으로 표시한다. 전송 실패는 별도로 집계하며 남음이나 동명 보관과 겹칠 수 있다. 남은 수량만으로 수집이 진행 중인지는 알 수 없다.
 - **보관 결과**의 관측 수와 용량은 `raw-overview.json`의 집계 시각 기준이며 기준일 이전 관측도 더한다. 펼치면 카탈로그 감시 신호와 최근 추가된 8개 행을 볼 수 있다. 검증 기록은 아래 확인 기록을 최신순으로 보여 준다.
@@ -95,3 +104,4 @@ Paseo의 HELIODATA 작업공간에서 `heliodata` 서비스를 실행하고 [연
 - 2026-12-11 16:00 KST 동일한 SOAR PHI 목록 조회 URL을 일반 경로와 NordVPN에서 비교했다. 두 경로 모두 HTTP 302로 SOAR 점검 페이지를 가리켰다. 15:56 KST MPS 목록 조회는 성공했고, 표시된 70개는 모두 보관돼 있었다.
 - 2026-12-11 22:00 KST 다른 프로젝트가 HELIODATA를 요청을 받는 세션으로 오해하던 원인(문서가 수집과 대량 읽기를 HELIODATA 세션에 맡기는 절차로 설명했고, 수집 대상은 `on_demand`에 요청별로 하드코딩돼 있었다)을 없앴다. 다른 프로젝트가 직접 실행하는 `heliodata.collect`(JSOC 레코드 집합, 승인 provider 파일, 이름 있는 제품)와 드라이브별 대량 읽기 잠금 `heliodata.bulk_read`를 추가했다. `C:/codes/merona`에서 보관된 HMI 레코드 하나로 목록 작성부터 수집 단계까지 실행했고, 다시 받지 않고 완료됐다. 승인 밖 주소는 종료 코드 2와 사용자 요청 안내로 멈췄다. 확인용 목록 행 1개는 지웠다. 전체 시험 461개 통과, 1개 건너뜀이다.
 - 2026-12-12 07:44–08:21 KST 예전 방식으로 승인돼 멈춰 있던 요청을 `heliodata.collect`로 이어 받아 새 파일 내려받기 경로를 운영에서 확인했다. MERONA GONG mrzqs 1,758개(새로 1,329개)와 ADAPT GONG 정오 지도 366개(새로 365개)를 모두 받았고, 카탈로그에서 이름 중복 없이 각각 1,758개(0.42 GB), 366개(1.14 GB)다. ADAPT는 GONG이 끝날 때까지 수집 잠금에서 기다린 뒤 시작했다. AISFM Next MDI는 사용자 지시로 중간에 멈췄다(5,205개 중 보관 885개, JSOC에 파일 없음 16개, 남은 4,304개). 남은 MDI는 AISFM Next가 필요할 때 같은 명령으로 이어 받는다. MAGSOLARWIND AIA 211 정오 영상 911개는 이미 모두 보관돼 있었다. 출력이 파일로 갈 때도 진행이 바로 기록되도록 `collect`의 표준 출력을 줄 단위로 비우게 했다. 기록: `H:/heliodata/collect-20261212/`.
+- 2026-12-14 09:43–09:48 KST NRT 상시 수집을 Disk 6종과 Map 3종으로 축소했다. 예약 작업 5·8번과 두 작업의 수집 프로세스를 정지하고 HMI 지도와 GONG 수집기만 재시작했다. 09:45 KST 운영 주기에서 GONG은 `gong-zqs`만 4개 범위로 조회했다. HMI 지도는 재조회 간격이 남아 새 목록 요청 없이 `daily`와 `polfil`만 집계했다. `Get-ScheduledTask`에서 수집기 6개 Running, 5·8번 Disabled를 확인했다. 연구 화면에서 09:47:56 KST 수신 51,880/51,880건, 대기·실패 각 0건이며 PHI의 SOAR 점검 페이지 경고는 남아 있다. 전체 시험 473개 통과, 1개 건너뜀.

@@ -23,7 +23,7 @@ def test_task_states_reads_only_the_heliodata_collectors(monkeypatch):
     commands = []
     monkeypatch.setattr(health.subprocess, 'run', lambda command, **kwargs: commands.append(command) or Done())
     states = health.task_states()
-    assert set(states) == set(health.TASKS) and len(health.TASKS) == 8
+    assert set(states) == set(health.TASKS) and len(health.TASKS) == 6
     assert all(task.startswith('HELIODATA NRT ') for task in health.TASKS)
     assert states['HELIODATA NRT 1 PHI-FDT'] == 'Running'
     assert states['HELIODATA NRT 2 EUI-FSI'] == 'Missing'

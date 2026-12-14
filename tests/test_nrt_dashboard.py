@@ -38,7 +38,7 @@ def test_missing_catalog_is_unavailable_not_zero(tmp_path):
     assert value['bandwidth']['rates'] is None
     # Disk rows are unavailable; map folders appear with their first download, so they count zero.
     maps=[r for r in value['rows'] if r['priority'] in ('hmimap','gong','adapt')]
-    assert len(maps)==10 and all(r['count']==0 and not r['error'] for r in maps)
+    assert len(maps)==3 and all(r['count']==0 and not r['error'] for r in maps)
     assert all(r['count'] is None for r in value['rows'] if r not in maps)
     assert value['total_files']==0
     assert not value['validation']['full_audit']
@@ -59,7 +59,7 @@ def test_registered_missing_files_and_historical_sha_mismatch_are_not_counted(tm
     assert row['count']==1 and row['missing']==1 and row['historical_mismatches']==1
 
 
-def test_hmi_uses_drms_time_and_aia_has_no_latest_copy(tmp_path):
+def test_hmi_uses_drms_time_and_archived_aia_is_not_live(tmp_path):
     db=setup(tmp_path);db.close()
     folder=tmp_path/'sdo/hmi.m_720s_nrt';folder.mkdir(parents=True)
     (folder/'native.fits').write_bytes(b'preserved original')
@@ -67,8 +67,7 @@ def test_hmi_uses_drms_time_and_aia_has_no_latest_copy(tmp_path):
     aia=tmp_path/'sdo/aia/hmi-matched';(aia/'matched/171').mkdir(parents=True)
     rows=build(tmp_path,START+86400)['rows'];hmi=next(r for r in rows if r['id']=='hmi')
     assert hmi['count']==1 and hmi['time_basis']=='DRMS T_OBS 연계'
-    a=next(r for r in rows if r['id']=='aia171')
-    assert a['count']==0 and a['latest'] is None
+    assert not any(r['id']=='aia171' for r in rows)
 
 
 def test_live_process_check_is_read_only():
@@ -164,17 +163,17 @@ def test_quick_model_reads_the_queue_and_never_touches_originals(tmp_path, monke
     db = sqlite3.connect(queue)
     db.execute('CREATE TABLE items(product TEXT,item TEXT,observed REAL,payload TEXT,state TEXT,attempts INT,error TEXT,next_try REAL,updated REAL)')
     db.executemany('INSERT INTO items(product,item,observed,state) VALUES (?,?,?,?)',
-                   [('AIA171', 'a', 10., 'done'), ('AIA171', 'b', 20., 'done'), ('AIA171', 'c', 30., 'pending')])
+                   [('EUI174', 'a', 10., 'done'), ('EUI174', 'b', 20., 'done'), ('AIA171', 'c', 30., 'pending')])
     db.commit(); db.close()
-    monkeypatch.setattr(module, 'bandwidth', lambda root, now: dict(clients=[dict(source='aia')], rates=None))
+    monkeypatch.setattr(module, 'bandwidth', lambda root, now: dict(clients=[dict(source='eui')], rates=None))
     monkeypatch.setattr(module, 'connection', lambda path: (_ for _ in ()).throw(AssertionError('catalog opened')))
-    aia = tmp_path/'sdo/aia/hmi-matched'
-    aia.mkdir(parents=True)
-    (aia/'status.json').write_text(json.dumps(dict(errors=[dict(stage='listing', error='boom', at=datetime.fromtimestamp(START+50, UTC).isoformat())])))
+    eui = tmp_path/'manifests/operations/acquisition/eui'
+    eui.mkdir(parents=True)
+    (eui/'status.json').write_text(json.dumps(dict(errors=[dict(stage='listing', error='boom', at=datetime.fromtimestamp(START+50, UTC).isoformat())])))
     rows = {row['id']: row for row in build_quick(tmp_path, START+100)['rows']}
-    assert len(rows) == 19
-    assert (rows['aia171']['count'], rows['aia171']['last']) == (2, 20.)
-    assert rows['aia171']['state'] == '오류' and rows['aia171']['worker_active']
+    assert len(rows) == 9 and 'aia171' not in rows
+    assert (rows['so-eui174']['count'], rows['so-eui174']['last']) == (2, 20.)
+    assert rows['so-eui174']['state'] == '오류' and rows['so-eui174']['worker_active']
     assert rows['hmi']['state'] == '수집기 중지' and rows['hmi']['last'] is None
 
 

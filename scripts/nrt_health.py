@@ -20,8 +20,8 @@ from heliodata.roots import roots
 NRT_ROOT = roots().collection("nrt")
 
 TASKS = ('HELIODATA NRT 1 PHI-FDT', 'HELIODATA NRT 2 EUI-FSI', 'HELIODATA NRT 3 STEREO-A EUVI',
-         'HELIODATA NRT 4 SDO HMI', 'HELIODATA NRT 5 SDO AIA', 'HELIODATA NRT 6 HMI maps',
-         'HELIODATA NRT 7 GONG maps', 'HELIODATA NRT 8 ADAPT maps')
+         'HELIODATA NRT 4 SDO HMI', 'HELIODATA NRT 6 HMI maps',
+         'HELIODATA NRT 7 GONG maps')
 # A dataset whose newest stored observation is older than this needs a look.
 STALE_HOURS = {'phi': 48, 'eui': 24, 'sta': 24, 'hmi': 6, 'aia': 6, 'hmimap': 30, 'gong': 12, 'adapt': 12}
 # ADAPT HMI maps arrive in bursts; gaps of 27 h were observed with no fault on either side.
@@ -95,7 +95,7 @@ def inspect_health(root, now, mode='nrt', model=None):
         lines.append(f"{row['label']:<28} {row['count'] or 0:>6}  last {'-' if age is None else f'{age:5.1f} h'}  "
                      f"{'live' if row['active'] else 'DOWN'}  {row['state']}")
     checked = None
-    for task, service in zip(TASKS, ('phi', 'eui', 'euvi', 'hmi', 'aia', 'hmimap', 'gong', 'adapt'), strict=True):
+    for task, service in zip(TASKS, ('phi', 'eui', 'euvi', 'hmi', 'hmimap', 'gong'), strict=True):
         log = root / 'manifests/operations/services/solar-raw' / service / 'supervisor.log'
         try:
             failures = [(datetime.fromisoformat(line.split()[0]).timestamp(), line)

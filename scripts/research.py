@@ -7,7 +7,6 @@ import os
 import sqlite3
 import threading
 import time
-from datetime import datetime
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import urlsplit
@@ -46,24 +45,6 @@ def nrt(root, now):
                 row["reason"] = "목록 조회 오류" if error.get("stage") == "listing" else "수집 오류"
             break
     return value
-
-
-def history(root, now):
-    """One count per hourly report, leaving gaps rather than shifting the time axis."""
-    path = root / "manifests/operations/status-reports/nrt-status.jsonl"
-    hours = {hour: None for hour in range(int(now // 3600) - 23, int(now // 3600) + 1)}
-    with path.open("rb") as log:
-        # Only read the tail, even when the hourly log spans years.
-        log.seek(max(0, log.seek(0, os.SEEK_END) - 512 * 1024))
-        for line in log:
-            try:
-                value = json.loads(line)
-                hour = int(datetime.fromisoformat(value["utc"]).timestamp() // 3600)
-                if hour in hours and value["rows"]:
-                    hours[hour] = sum(r["recent_downloads"] for r in value["rows"])
-            except (ValueError, KeyError, TypeError):
-                continue  # A truncated first line or a report still being appended.
-    return [{"at": h * 3600, "count": count} for h, count in hours.items()]
 
 
 def projects(raw):
@@ -131,7 +112,7 @@ def snapshot():
     raw = roots().raw
     root = roots().collection("nrt")
     value = {"at": now}
-    for name, read, args in (("nrt", nrt, (root, now)), ("history", history, (root, now)),
+    for name, read, args in (("nrt", nrt, (root, now)),
                              ("projects", projects, (raw,)), ("catalog", catalog, (raw,)), ("notes", notes, ())):
         try:
             value[name] = read(*args)

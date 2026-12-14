@@ -14,8 +14,8 @@ if (-not (Test-Path -LiteralPath (Join-Path $repo '.venv\Scripts\python.exe'))) 
 $launcher=Get-HeliodataTaskLauncher
 $identity=[Security.Principal.WindowsIdentity]::GetCurrent().Name
 $services=[ordered]@{'phi'='HELIODATA NRT 1 PHI-FDT';'eui'='HELIODATA NRT 2 EUI-FSI';'euvi'='HELIODATA NRT 3 STEREO-A EUVI';
-                     'hmi'='HELIODATA NRT 4 SDO HMI';'aia'='HELIODATA NRT 5 SDO AIA';'hmimap'='HELIODATA NRT 6 HMI maps';
-                     'gong'='HELIODATA NRT 7 GONG maps';'adapt'='HELIODATA NRT 8 ADAPT maps';'raw-catalog'='HELIODATA Raw Catalog'}
+                     'hmi'='HELIODATA NRT 4 SDO HMI';'hmimap'='HELIODATA NRT 6 HMI maps';
+                     'gong'='HELIODATA NRT 7 GONG maps';'raw-catalog'='HELIODATA Raw Catalog'}
 $unknown=@($Only | Where-Object { -not $services.Contains($_) })
 if ($unknown) { throw "Unknown service: $($unknown -join ', ')" }
 $chosen=@($services.Keys | Where-Object { -not $Only -or $Only -contains $_ })

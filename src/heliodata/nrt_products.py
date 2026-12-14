@@ -1,4 +1,4 @@
-"""Listing and download adapters of the NRT collectors (five disk, three map) for ``heliodata.nrt_queue``.
+"""Listing and download adapters of the NRT collectors (four disk, two map) for ``heliodata.nrt_queue``.
 
 Each adapter keeps its provider's existing discovery, validation and archive
 registration rules; only the order of work changes (complete listing first,
@@ -313,26 +313,8 @@ class HMI(Product):
         return 0 if now < last else 3600
 
 
-# Rotation (CR) maps are collected from this Carrington rotation on, not from START.
+# Lower bound for parsing archived GONG rotation maps.
 CR_FIRST = 2310
-
-
-def rotation_start(cr):
-    """UTC start of Carrington rotation ``cr``."""
-    from sunpy.coordinates.sun import carrington_rotation_time
-    return carrington_rotation_time(cr).to_datetime(timezone=UTC)
-
-
-def rotations(start, now):
-    """(CR number, start, end) of every Carrington rotation overlapping [start, now], newest first."""
-    from astropy.time import Time
-    from sunpy.coordinates.sun import (
-        carrington_rotation_number,
-        carrington_rotation_time,
-    )
-    first, last = int(carrington_rotation_number(Time(start))), int(carrington_rotation_number(Time(now)))
-    edge = lambda cr: carrington_rotation_time(cr).to_datetime(timezone=UTC)
-    return [(cr, edge(cr), edge(cr+1)) for cr in range(last, first-1, -1)]
 
 
 def map_time(keywords, now):
@@ -348,53 +330,15 @@ def map_time(keywords, now):
 
 
 class HMIMap(HMI):
-    """HMI radial-field maps from JSOC DRMS, plain and polar-filled: the synoptic
-    map per Carrington rotation and the daily synchronic frame per day.
-
-    Definitive synoptic maps appear after a rotation is complete, sometimes weeks
-    later, so rotation scopes stay open 60 days longer. The NRT synoptic map of the
-    current rotation, rewritten daily, is its own product ('synoptic-nrt'); every
-    version listed is kept as its own item.
-    """
-    keys = ('synoptic', 'synoptic-nrt', 'synoptic-polfil', 'daily', 'polfil')
+    """Daily updated HMI radial synoptic frames, plain and polar-filled."""
+    keys = ('daily', 'polfil')
     series = {'daily': 'hmi.mrdailysynframe_720s_nrt', 'polfil': 'hmi.mrdailysynframe_polfil_720s_nrt'}
-    # The definitive synoptic map, published once a rotation is complete, and the NRT one rewritten daily during it.
-    # (NRT versions listed before 2026-11-12 sit in the queue under 'synoptic'; their originals are shared.)
-    synoptic = {'synoptic': {'hmi.Synoptic_Mr_720s': 'synopMr'},
-                'synoptic-nrt': {'hmi.synoptic_mr_720s_nrt': 'synopMr'},
-                'synoptic-polfil': {'hmi.synoptic_mr_polfil_720s': 'Mr_polfil'}}
     source = 'hmimap'
-    LATE = timedelta(days=60)
 
     def relist_seconds(self, scope, first, last, now):
-        # Daily frames arrive about every two hours and synoptic versions about daily: no need for every cycle.
-        if scope.startswith('CR'):
-            return 6*3600
         return 1800 if now < last else 6*3600
 
-    def scopes(self, start, now):
-        self.start = start
-        first_rotation = rotation_start(CR_FIRST)+timedelta(hours=1)
-        return ([('CR%d' % cr, first, last+self.LATE) for cr, first, last in rotations(first_rotation, now)]
-                +list(days(start, now)))
-
-    def list(self, scope, first, last, now):
-        if not scope.startswith('CR'):
-            return super().list(scope, first, last, now)
-        cr, out = int(scope[2:]), []
-        for key, sources in self.synoptic.items():
-            for series, segment in sources.items():
-                for token, item, _, _ in self.records(series, f'{series}[{cr}]', {segment}):
-                    epoch = map_time(item['keywords'], now)
-                    if epoch is None:  # rotation maps since CR_FIRST, whatever their time
-                        continue
-                    # The map time is when its newest data were taken, not the rotation midpoint.
-                    item.update(observed_utc=epoch.isoformat(), carrington_rotation=cr)
-                    out.append((key, token, epoch.timestamp(), item, False))
-        return out
-
     def unavailable(self, error):
-        # A superseded NRT synoptic version is removed from JSOC.
         return 'NoDataDirectory' in str(error) or http_status(error) == 404
 
 
@@ -496,29 +440,14 @@ GONG_FEEDS = {
 
 
 class GONG(MapFiles):
-    """GONG zero-point-corrected hourly maps (mrzqs) and rotation maps (mrnqs).
-
-    NOAA SWPC keeps only the newest 72 hourly maps, relisted every cycle. The NSO archive keeps every hourly map per
-    UTC day (which also fills what SWPC has dropped) and every rotation map
-    per month; a rotation map is written after its rotation ends, so months
-    stay open 60 days. The same file from either source is one item.
-    """
-    keys = tuple(GONG_FEEDS)
+    """Hourly zero-point-corrected mrzqs maps from SWPC and NSO daily folders."""
+    keys = ('gong-zqs',)
     source = 'gong'
     family = 'gong'
     settle = 2*86400
-    LATE = timedelta(days=60)
 
     def scopes(self, start, now):
-        # Rotation-map months reach back to CR_FIRST; hourly-map days start at ``start``.
-        month = min(start, rotation_start(CR_FIRST)).replace(day=1, hour=0, minute=0, second=0, microsecond=0)
-        months = []
-        while month <= now:
-            following = (month+timedelta(days=32)).replace(day=1)
-            months.append(('nqs-'+month.strftime('%Y%m'), month, following+self.LATE))
-            month = following
-        return ([('zqs', start, ROLLING)]
-                +[('zqs-'+scope, first, last) for scope, first, last in days(start, now)]+months)
+        return [('zqs', start, ROLLING)] + [('zqs-'+scope, first, last) for scope, first, last in days(start, now)]
 
     def row(self, key, name, url, now):
         _, pattern, layout = GONG_FEEDS[key]
@@ -1003,10 +932,8 @@ PRODUCTS = {'phi': (PHI, 'manifests/operations/acquisition/solar-raw/phi/status.
             'eui': (EUI, 'manifests/operations/acquisition/eui/status.json'),
             'euvi': (EUVI, 'manifests/operations/acquisition/euvi/stereo-a/status.json'),
             'hmi': (HMI, 'sdo/metadata/status.json'),
-            'aia': (AIA, 'sdo/aia/hmi-matched/status.json'),
             'hmimap': (HMIMap, 'manifests/operations/acquisition/maps/hmi/status.json'),
-            'gong': (GONG, 'manifests/operations/acquisition/maps/gong/status.json'),
-            'adapt': (ADAPT, 'manifests/operations/acquisition/maps/adapt/status.json')}
+            'gong': (GONG, 'manifests/operations/acquisition/maps/gong/status.json')}
 
 
 def main():
@@ -1025,7 +952,7 @@ def main():
     if args.interval < 60:
         parser.error('Interval must be at least 60 seconds')
     kind, status = PRODUCTS[args.product]
-    product = (AIA(args.root/'sdo/aia/hmi-matched') if kind is AIA else kind(args.root/'sdo', provider=args.provider) if kind in (HMI, HMIMap)
+    product = (kind(args.root/'sdo', provider=args.provider) if kind in (HMI, HMIMap)
                else kind(args.root, start))
     lock = args.root/'manifests/operations/nrt-queue'/(args.product+'.lock')
     lock.parent.mkdir(parents=True, exist_ok=True)

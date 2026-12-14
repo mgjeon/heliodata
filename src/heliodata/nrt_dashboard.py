@@ -24,25 +24,14 @@ LIMIT_MBPS = RATE*8/1e6
 START = datetime(2026,10,1,tzinfo=UTC).timestamp()
 # Rows follow the shared transport priority (heliodata.nrt_bandwidth.PRIORITIES).
 SPECS = [('so-phi','Solar Orbiter · PHI-FDT LOS','phi','PHI','los','so/phi/raw'),
-         ('so-eui174','Solar Orbiter · EUI-FSI 174','eui','EUI','174','so/eui/raw/174'),
          ('so-eui304','Solar Orbiter · EUI-FSI 304','eui','EUI','304','so/eui/raw/304'),
-         ('sta195','STEREO-A · EUVI 195','sta','EUVI','195','sta/euvi/raw/195'),
+         ('so-eui174','Solar Orbiter · EUI-FSI 174','eui','EUI','174','so/eui/raw/174'),
          ('sta304','STEREO-A · EUVI 304','sta','EUVI','304','sta/euvi/raw/304'),
+         ('sta195','STEREO-A · EUVI 195','sta','EUVI','195','sta/euvi/raw/195'),
          ('hmi','SDO · HMI LOS','hmi','hmi.m_720s_nrt',None,'sdo/hmi.m_720s_nrt'),
-         ('aia171','SDO · AIA 171','aia','AIA','171','sdo/aia/hmi-matched/matched/171'),
-         ('aia193','SDO · AIA 193','aia','AIA','193','sdo/aia/hmi-matched/matched/193'),
-         ('aia304','SDO · AIA 304','aia','AIA','304','sdo/aia/hmi-matched/matched/304'),
-         # Maps after every disk product: HMI > GONG > ADAPT. Folders separated by ';' are one row.
-         ('hmi-synoptic','HMI synoptic map (mr)','hmimap','hmi.Synoptic_Mr_720s',None,'sdo/hmi.Synoptic_Mr_720s'),
-         ('hmi-synoptic-nrt','HMI synoptic map (mr, NRT)','hmimap','hmi.synoptic_mr_720s_nrt',None,'sdo/hmi.synoptic_mr_720s_nrt'),
-         ('hmi-synoptic-polfil','HMI synoptic map (mr, polfil)','hmimap','hmi.synoptic_mr_polfil_720s',None,'sdo/hmi.synoptic_mr_polfil_720s'),
          ('hmi-daily','HMI daily map (mr)','hmimap','hmi.mrdailysynframe_720s_nrt',None,'sdo/hmi.mrdailysynframe_720s_nrt'),
          ('hmi-polfil','HMI daily map (mr, polfil)','hmimap','hmi.mrdailysynframe_polfil_720s_nrt',None,'sdo/hmi.mrdailysynframe_polfil_720s_nrt'),
-         ('gong-nqs','GONG synoptic map (mrnqs, zero-point)','gong','gong-nqs',None,'map/gong/gong-nqs'),
-         ('gong-zqs','GONG hourly map (mrzqs, zero-point)','gong','gong-zqs',None,'map/gong/gong-zqs'),
-         ('adapt-gong','ADAPT-GONG','adapt','adapt-gong',None,'map/adapt/adapt-gong'),
-         ('adapt-hmi','ADAPT-HMI','adapt','adapt-hmi',None,'map/adapt/adapt-hmi'),
-         ('adapt-hmi-phi','ADAPT-HMI-PHI','adapt','adapt-hmi-phi',None,'map/adapt/adapt-hmi-phi')]
+         ('gong-zqs','GONG hourly map (mrzqs, zero-point)','gong','gong-zqs',None,'map/gong/gong-zqs')]
 _cache={}
 _lock=threading.Lock()
 _hashes={}
@@ -153,11 +142,8 @@ RECENT_ERROR_SECONDS=3600  # older status errors are history, not the current st
 
 
 # NRT dashboard row -> NRT queue key, in dashboard (transfer priority) order.
-QUEUE_KEYS={'so-phi':'PHI','so-eui174':'EUI174','so-eui304':'EUI304',
-            'sta195':'EUVI195','sta304':'EUVI304','hmi':'HMI','aia171':'AIA171','aia193':'AIA193',
-            'aia304':'AIA304','hmi-synoptic':'synoptic','hmi-synoptic-nrt':'synoptic-nrt','hmi-synoptic-polfil':'synoptic-polfil',
-            'hmi-daily':'daily','hmi-polfil':'polfil','gong-nqs':'gong-nqs','gong-zqs':'gong-zqs',
-            'adapt-gong':'adapt-gong','adapt-hmi':'adapt-hmi','adapt-hmi-phi':'adapt-hmi-phi'}
+QUEUE_KEYS={'so-phi':'PHI','so-eui304':'EUI304','so-eui174':'EUI174','sta304':'EUVI304','sta195':'EUVI195',
+            'hmi':'HMI','hmi-daily':'daily','hmi-polfil':'polfil','gong-zqs':'gong-zqs'}
 
 
 def recent_error(error, now):
@@ -233,8 +219,7 @@ def collector_statuses(root):
                   'so-phi':'solar-raw/phi/status.json','sta':'euvi/stereo-a/status.json'}
     statuses={k:read(root/'manifests/operations/acquisition'/p,{}) for k,p in status_paths.items()}
     statuses['hmi']=read(root/'sdo/metadata/status.json',{})
-    statuses['aia']=read(root/'sdo/aia/hmi-matched/status.json',{})
-    for family in ('hmimap','gong','adapt'):
+    for family in ('hmimap','gong'):
         statuses[family]=read(root/'manifests/operations/acquisition/maps'/('hmi' if family=='hmimap' else family)/'status.json',{})
     return statuses
 
@@ -266,7 +251,6 @@ def build(root, now=None):
     try:db=connection(root/'manifests/catalog.sqlite3')
     except (OSError,sqlite3.Error) as exc:db_error=str(exc)
     rows=[]
-    aia_slots=list(range(int(START),int(now)+1,AIA_SLOT_SECONDS))
     for key,label,priority,source,ch,folder in SPECS:
         row=dict(id=key,label=label,priority=priority,folder=str(root/folder),error=None,missing=0,
                  historical_mismatches=0,latest=None,time_basis='FITS')
@@ -283,7 +267,7 @@ def build(root, now=None):
             else:
                 directories=[root/f for f in folder.split(';')]
                 # A map folder appears with its first download.
-                maps=priority in ('hmimap','gong','adapt')
+                maps=priority in ('hmimap','gong')
                 for directory in directories:
                     if not directory.is_dir() and not maps:raise FileNotFoundError(f'Original folder unavailable: {directory}')
                 row['unknown_times']=0;row['outside_period']=0
@@ -340,14 +324,6 @@ def build(root, now=None):
                          for e in unprovided if isinstance(e.get('item'),dict) and e['item'].get('recorded_utc')]
             if unprovided:row['detail']['reason']='공식 DRMS에 record는 있으나 FITS 원본 경로가 NoDataDirectory인 항목입니다. 이 표시는 T_REC 기준의 원본 미제공 증거이며 실제 관측시각을 추정하지 않습니다.'
             if unprovided and any(retry_error(e) for e in errors):row['detail']['reason']+=' 그 외 일시 전송 오류는 재시도 대상입니다.'
-        if priority=='aia':
-            selection=read(root/'sdo/aia/hmi-matched/selection.json',{})
-            missing_candidates=selection.get('unmatched',state.get('unmatched',[])) if phase=='listing' else state.get('unmatched',[])
-            unmatched=cached_aia_absences(root,aia_slots,stamps,ch,now)
-            row['gaps'],pending,absent=aia_gap_reasons(aia_slots,stamps,unmatched,row['buckets'],now)
-            row['detail'].update(pending_matches=pending,unavailable_matches=absent,
-                previous_unmatched_count=sum(x.get('channel')==ch for x in missing_candidates),
-                reason='AIA는 HMI 유무와 관계없이 매 12분 UTC 슬롯을 보존합니다. 아직 받지 못한 슬롯은 수집 대기이며, 공식 목록에서 후보 없음이 확인된 슬롯만 미제공으로 구분합니다.')
         rows.append(row)
     if db:db.close()
     report=read(root/'manifests/operations/nrt-monitor/last-report.json',{})

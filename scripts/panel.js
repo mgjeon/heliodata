@@ -30,22 +30,17 @@ function fold(id, title, body, cls = "") {
 function warning(text) {
   return `<p class="warning">${esc(text)}</p>`;
 }
-function trend(hours) {
-  if (!hours || !hours.some(h => h.count != null)) return warning("최근 24시간의 정각 보고가 없습니다.");
-  const max = Math.max(1, ...hours.map(h => h.count));
-  const label = h => kst(h.at) + " · " + (h.count == null ? "보고 없음" : num(h.count) + "건 수신");
-  const bars = hours.map((h, i) => {
-    const height = h.count == null ? 3 : Math.max(h.count ? 2 : 0.7, 48 * h.count / max);
-    return `<button aria-label="${label(h)}" data-hour="${i}" class="${h.count == null ? 'gap' : ''}">
-      <svg width="100%" height="50" viewBox="0 0 12 50" preserveAspectRatio="none" aria-hidden="true"><rect y="${50-height}" width="12" height="${height}" rx="2"/></svg>
-    </button>`;
-  }).join("");
-  return `<div class="trend">
-    <div class="line"><span>시간별 수신</span><output>${label(hours.at(-1))}</output></div>
-    <div class="bars">${bars}</div>
-    <div class="line">${[0, 8, 16, 23].map(i => `<span>${kst(hours[i].at).slice(6, 8)}시</span>`).join("")}</div>
-  </div>`;
-}
+const products = {
+  "so-phi": "PHI-FDT",
+  "so-eui304": "EUI-FSI 304",
+  "so-eui174": "EUI-FSI 174",
+  sta304: "EUVI 304",
+  sta195: "EUVI 195",
+  hmi: "SDO HMI",
+  "hmi-daily": "HMI mr",
+  "hmi-polfil": "HMI mr-polfil",
+  "gong-zqs": "GONG mrzqs"
+};
 
 function issue(r) {
   if (!r.active) return "수집기 중지";
@@ -56,20 +51,22 @@ function issue(r) {
 }
 function product(r, now) {
   const text = issue(r);
-  return fold("nrt-" + r.id, `<b>${esc(r.queue)}</b>
+  const name = products[r.id] || r.queue;
+  const full = r.collector === "gong" ? "GONG hourly · mrzqs"
+    : r.collector === "hmimap" ? name.replace("HMI ", "HMI daily · ") : r.label;
+  return fold("nrt-" + r.id, `<b><span class="short">${esc(name)}</span><span class="full">${esc(full)}</span></b>
     <span>${num(r.done)} / ${num(r.listed)}</span>
     <span class="${text ? 'bad' : ''}">${r.newest_observed == null ? "—" : age(now-r.newest_observed)}</span>`,
     `<b>${esc(r.label)}</b><p>${esc(text || r.state)} · 대기 ${num(r.pending)} · 실패 ${num(r.failed)}</p>
-    <p>목록 확인 ${kst(r.source_checked)} · 최근 1시간 ${num(r.recent_downloads)}건</p>
+    <p>목록 확인 ${kst(r.source_checked)}</p>
     <p>출처 최신 관측 ${kst(r.source_newest)}<br>받은 최신 관측 ${kst(r.newest_observed)}<br>
-    마지막 수신 ${kst(r.last_download)}<br>최근 1시간 수신 지연 중앙값 ${age(r.recent_delay_median)}</p>`, "product");
+    마지막 수신 ${kst(r.last_download)}</p>`, "product");
 }
-function nrt({nrt: value, history, at}) {
+function nrt({nrt: value, at}) {
   if (!value?.rows.length) return heading("NRT 수집") + warning("NRT 상태를 읽지 못했습니다.");
   const rows = value.rows;
   const collectors = new Set(rows.map(r => r.collector)).size;
   const live = new Set(rows.filter(r => r.active).map(r => r.collector)).size;
-  const metric = (label, n) => `<div><span>${label}</span><strong>${num(n)}</strong></div>`;
   const notices = rows.filter(issue).map(r => r.queue + " · " + issue(r));
   for (const p of value.problems) {
     if (!rows.some(r => p === r.label + ": " + r.state || (!r.active && p === r.label + ": no live collector"))) {
@@ -77,16 +74,15 @@ function nrt({nrt: value, history, at}) {
         .replace(/newest observation ([\d.]+) h old/, "최신 관측 $1시간 경과"));
     }
   }
-  const rate = value.rate_mbps == null ? "대역폭 미확인" : value.rate_mbps.toFixed(2) + " Mbps";
+  function group(name, items) {
+    return `<div class="columns"><b>${name}</b><span>수신 / 목록</span><span>관측 경과</span></div>`
+      + items.map(r => product(r, at)).join("");
+  }
+  const isMap = r => ["hmimap", "gong"].includes(r.collector);
   return heading("NRT 수집", `<b class="${live === collectors ? 'ok' : 'bad'}">수집기 ${live}/${collectors} 가동</b>`)
     + notices.map(warning).join("")
-    + `<div class="metrics">${metric("최근 1시간", sum(rows, "recent_downloads"))}
-        ${metric("대기", sum(rows, "pending"))}${metric("실패", sum(rows, "failed"))}</div>`
-    + trend(history)
-    + fold("products", `<b>제품별 현황</b><span>${num(sum(rows,"done"))} / ${num(sum(rows,"listed"))}건 수신</span>`,
-      `<p>${rows.length}개 제품 · 최근 1분 ${rate}</p>
-       <div class="columns"><span>제품</span><span>수신 / 목록</span><span>관측 경과</span></div>`
-       + rows.map(r => product(r, at)).join(""));
+    + group("Disk", rows.filter(r => !isMap(r)))
+    + group("Map", rows.filter(isMap));
 }
 
 function totals(group) {
@@ -144,7 +140,6 @@ function render(data) {
   const open = new Set(Array.from(document.querySelectorAll("details[open]"), d => d.id));
   const focus = document.activeElement;
   const active = focus.closest("details")?.id;
-  const hour = focus.dataset.hour;
   const notesScroll = $("#notes .body")?.scrollTop;
   const html = [nrt, progress, results]
     .map(view => "<section>" + view(data) + "</section>").join("");
@@ -152,7 +147,6 @@ function render(data) {
   for (const el of document.querySelectorAll("details")) el.open = open.has(el.id);
   if (notesScroll && $("#notes .body")) $("#notes .body").scrollTop = notesScroll;
   if (active) document.getElementById(active)?.querySelector("summary").focus({preventScroll:true});
-  if (hour != null) $(`[data-hour="${hour}"]`)?.focus({preventScroll:true});
   $("#clock").textContent = kst(data.at, true) + " KST";
   $("footer").hidden = false;
 }
@@ -186,9 +180,9 @@ function summary() {
   for (const w of document.querySelectorAll("section > .warning")) lines.push(w.textContent);
   if (current.nrt) {
     const rows = current.nrt.rows;
-    lines.push(`NRT 수신 ${sum(rows,"done")}/${sum(rows,"listed")} · 최근 1시간 ${sum(rows,"recent_downloads")} · 대기 ${sum(rows,"pending")} · 실패 ${sum(rows,"failed")}`);
+    lines.push(`NRT 수신 ${sum(rows,"done")}/${sum(rows,"listed")} · 대기 ${sum(rows,"pending")} · 실패 ${sum(rows,"failed")}`);
     for (const r of rows) {
-      if (issue(r) || document.getElementById("nrt-" + r.id).open && $("#products").open) {
+      if (issue(r) || document.getElementById("nrt-" + r.id).open) {
         lines.push(`${r.label} ${r.done}/${r.listed} · 목록 확인 ${kst(r.source_checked)} · 받은 최신 관측 ${kst(r.newest_observed)} · ${issue(r) || r.state}`);
       }
     }
@@ -226,13 +220,6 @@ $("#copy").onclick = async () => {
   copyTimer = setTimeout(() => $("#copy span").textContent = "질문용 요약 복사", 3500);
 };
 
-function highlight(e) {
-  const bar = e.target.closest("[data-hour]") || $(".bars button:focus") || $(".bars button:last-child");
-  if (bar) $("output").textContent = bar.getAttribute("aria-label");
-}
-$("main").addEventListener("pointerleave", highlight);
-$("main").addEventListener("pointerover", highlight);
-$("main").addEventListener("focusin", highlight);
 $("#refresh").onclick = refresh;
 document.addEventListener("visibilitychange", () => {
   if (document.hidden) clearTimeout(timer);

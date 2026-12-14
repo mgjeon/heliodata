@@ -2,7 +2,7 @@
 # Each service owns one mutex; a second launch for the same service exits. The mutex names and log folders are the
 # ones the PHOMAP supervisors used, so a PHOMAP and a HELIODATA supervisor of one service can never run together.
 [CmdletBinding()]
-param([ValidateSet('phi','eui','euvi','hmi','aia','hmimap','gong','adapt','raw-catalog')][string]$Service,[string]$Root)
+param([ValidateSet('phi','eui','euvi','hmi','hmimap','gong','raw-catalog')][string]$Service,[string]$Root)
 $ErrorActionPreference='Stop'
 $repo=Split-Path $PSScriptRoot -Parent
 . (Join-Path $PSScriptRoot 'collection-roots.ps1')

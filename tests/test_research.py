@@ -65,20 +65,6 @@ def test_projects_count_current_assignments_and_keep_failures_in_backlog(panel, 
     assert group["items"][0]["held"] == 1
 
 
-def test_history_keeps_zero_missing_and_partial_reports_distinct(panel, tmp_path):
-    log = tmp_path / "manifests/operations/status-reports/nrt-status.jsonl"
-    log.parent.mkdir(parents=True)
-
-    def report(hour, *values):
-        return json.dumps(dict(utc=datetime.fromtimestamp(hour * 3600, UTC).isoformat(),
-                               rows=[dict(recent_downloads=v) for v in values])) + "\n"
-
-    log.write_text(report(10, 30) + report(33, 2, 4) + report(35, 0) + '{"utc":', encoding="utf-8")
-    series = panel.history(tmp_path, 36 * 3600 + 1)
-    assert len(series) == 24
-    assert [h["count"] for h in series] == [None] * 20 + [6, None, 0, None]
-
-
 def test_catalog_uses_overview_and_latest_insertions(panel, tmp_path):
     overview = tmp_path / panel.raw_overview.OUTPUT
     overview.parent.mkdir(parents=True)
@@ -99,7 +85,7 @@ def test_no_archive_reports_unavailable_not_empty_and_creates_nothing(panel, tmp
     monkeypatch.setenv("HELIODATA_ROOT_RAW", str(tmp_path))
     panel.roots.cache_clear()
     data = panel.snapshot()
-    assert all(data[key] is None for key in ("nrt", "projects", "catalog", "history"))
+    assert all(data[key] is None for key in ("nrt", "projects", "catalog"))
     assert data["notes"]
     assert not list(tmp_path.iterdir())
 
