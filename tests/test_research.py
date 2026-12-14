@@ -65,28 +65,43 @@ def test_projects_count_current_assignments_and_keep_failures_in_backlog(panel, 
     assert group["items"][0]["held"] == 1
 
 
-def test_catalog_uses_overview_and_latest_insertions(panel, tmp_path):
-    overview = tmp_path / panel.raw_overview.OUTPUT
-    overview.parent.mkdir(parents=True)
-    overview.write_text(json.dumps(dict(written_utc="2026-12-10T00:00:00Z", files=45, bytes=456,
-                                        before_first_day=dict(files=3, bytes=100), issues=dict(unfinished=[]))),
-                        encoding="utf-8")
-    with closing(sqlite3.connect(panel.raw_catalog.database(tmp_path))) as db, db:
+def test_catalog_counts_junctions_only_on_their_physical_drive(panel, tmp_path):
+    path = panel.raw_catalog.database(tmp_path)
+    path.parent.mkdir(parents=True)
+    with closing(sqlite3.connect(path)) as db, db:
         db.execute("CREATE TABLE watch_state (key, value)")
         db.execute("INSERT INTO watch_state VALUES ('heartbeat', 123)")
-        db.execute("CREATE TABLE files (path, observed, registered, bytes)")
-        db.execute("INSERT INTO files VALUES ('a', 10, 20, 30), ('b', NULL, 40, 50)")
+        db.execute("CREATE TABLE files (path TEXT PRIMARY KEY, observed, registered, bytes)")
+        db.executemany("INSERT INTO files VALUES (?, NULL, 40, 50)", [
+            ("sci/a",), ("f-raw/series/b",), ("f-nrt/map/c",), ("f-nrt/nrt/d",), ("f-raw-old/e",)
+        ])
     data = panel.catalog(tmp_path)
-    assert (data["files"], data["size"], data["heartbeat"]) == (48, 556, 123)
-    assert [f["path"] for f in data["recent"]] == ["b", "a"]
+    assert data["counts"] == {"D:": 2, "E:": 1, "F:": 2}
+    assert (data["files"], data["heartbeat"]) == (5, 123)
+    assert data["recent"][0]["path"] == "f-raw-old/e"
+
+
+def test_unavailable_drive_does_not_hide_other_volumes(panel, monkeypatch):
+    def space(folder):
+        if folder.drive == "E:":
+            raise OSError
+        return 400, 250, 150
+
+    monkeypatch.setattr(panel.shutil, "disk_usage", space)
+    assert panel.drives() == [
+        dict(drive="D:", total=400, used=250, free=150),
+        dict(drive="E:", total=None, used=None, free=None),
+        dict(drive="F:", total=400, used=250, free=150),
+    ]
 
 
 def test_no_archive_reports_unavailable_not_empty_and_creates_nothing(panel, tmp_path, monkeypatch):
+    monkeypatch.setattr(panel.shutil, "disk_usage", lambda _: (400, 250, 150))
     monkeypatch.setenv("HELIODATA_ROOT_RAW", str(tmp_path))
     panel.roots.cache_clear()
     data = panel.snapshot()
     assert all(data[key] is None for key in ("nrt", "projects", "catalog"))
-    assert data["notes"]
+    assert data["notes"] and len(data["drives"]) == 3
     assert not list(tmp_path.iterdir())
 
 

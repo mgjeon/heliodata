@@ -83,6 +83,11 @@ progress::-moz-progress-bar { background:var(--teal); }
 ul { list-style:none; padding:0; }
 li { padding:9px 0; }
 li + li { border-top:1px solid var(--line); }
+.drives { width:100%; border-collapse:collapse; font-size:14px; text-align:right; }
+.drives th, .drives td { padding:6px 0; border-bottom:1px solid var(--line); }
+.drives th:first-child { text-align:left; }
+.drives thead th { color:var(--muted); font-weight:400; }
+.drives tbody th { color:var(--teal); font-size:15px; }
 #notes .body { max-height:52vh; overflow:auto; color:var(--ink); }
 @media (max-width:759px) and (max-height:860px) {
   header { padding:6px 0; }

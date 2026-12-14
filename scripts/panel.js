@@ -5,7 +5,6 @@ const num = n => n.toLocaleString("ko-KR");
 const sum = (rows, key) => rows.reduce((n, row) => n + row[key], 0);
 const esc = text => String(text).replaceAll("&", "&amp;").replaceAll("<", "&lt;")
   .replaceAll(">", "&gt;").replaceAll('"', "&quot;");
-const epoch = iso => Date.parse(iso) / 1000;
 function utc(seconds, full = false) {
   if (seconds == null) return "—";
   const date = new Date(seconds * 1000).toISOString();
@@ -118,14 +117,20 @@ function progress({projects: groups}) {
   }).join("");
 }
 
-function results({catalog: c, notes, at}) {
-  let out = heading("보관 결과", c ? "관측 집계 " + utc(epoch(c.utc)) : "");
+function results({drives, catalog: c, notes, at}) {
+  const tb = bytes => (bytes / 1e12).toFixed(2);
+  let out = heading("보관 결과", "용량 단위 TB");
+  out += `<table class="drives" aria-label="드라이브별 용량(TB) 및 카탈로그 파일 수">
+    <thead><tr><th>드라이브</th><th>사용 / 전체</th><th>여유</th><th>파일 수</th></tr></thead>
+    <tbody>${drives.map(d => `<tr><th scope="row">${esc(d.drive)}</th>
+      ${d.total == null ? '<td colspan="2" class="bad">용량 확인 불가</td>'
+        : `<td>${tb(d.used)} / ${tb(d.total)}</td><td>${tb(d.free)}</td>`}
+      <td>${c ? num(c.counts[d.drive]) : "—"}</td></tr>`).join("")}</tbody></table>`;
   if (c) {
     const stale = !c.heartbeat || at - c.heartbeat > 180;
     if (stale) out += warning("카탈로그 감시 신호 확인 필요 · " + utc(c.heartbeat));
-    if (c.unfinished) out += warning("미완성 파일 " + num(c.unfinished) + "개");
-    out += fold("catalog", `<b>관측 ${num(c.files)}개</b><span>${(c.size / 1e12).toFixed(2)} TB</span>`,
-      `<p>감시 신호 ${utc(c.heartbeat, true)} · 미완성 ${num(c.unfinished)}개</p>
+    out += fold("catalog", `<b>카탈로그</b><span>총 ${num(c.files)}개</span>`,
+      `<p>감시 신호 ${utc(c.heartbeat, true)}</p>
        <h3>최근 카탈로그 등록</h3><ul>${c.recent.map(file =>
         `<li>${esc(file.path)}<p>관측 ${utc(file.observed)} · 등록 ${utc(file.registered)}<br>${num(file.size)} B</p></li>`).join("")}</ul>`);
   } else out += warning("카탈로그를 읽지 못했습니다.");

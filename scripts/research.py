@@ -4,6 +4,7 @@ import argparse
 import json
 import logging
 import os
+import shutil
 import sqlite3
 import threading
 import time
@@ -13,7 +14,7 @@ from urllib.parse import urlsplit
 
 import nrt_status_report as report
 
-from heliodata import nrt_dashboard, on_demand, raw_catalog, raw_overview
+from heliodata import nrt_dashboard, on_demand, raw_catalog, raw_watch
 from heliodata.nrt_queue_metrics import read_snapshot
 from heliodata.roots import roots
 
@@ -87,18 +88,30 @@ def projects(raw):
     return sorted(groups.values(), key=lambda g: (order.get(g["name"].lower(), len(order)), g["name"].lower()))
 
 
+def drives():
+    """Disk space is volume-wide, independent of the availability of the catalogue on E:."""
+    rows = []
+    for folder, _ in raw_watch.ROOTS:
+        try:
+            total, used, free = shutil.disk_usage(folder)
+        except OSError:
+            total = used = free = None
+        rows.append(dict(drive=folder.drive, total=total, used=used, free=free))
+    return rows
+
+
 def catalog(raw):
-    # raw_watch already computes the expensive totals hourly, including earlier observations.
-    data = json.loads((raw / raw_overview.OUTPUT).read_text(encoding="utf-8"))
-    earlier = data["before_first_day"]
+    # Count indexed paths once, without walking D: or following its junctions.
     with read_snapshot(raw_catalog.database(raw), timeout=2) as db:
+        total = db.execute("SELECT count(*) FROM files").fetchone()[0]
+        counts = {folder.drive: db.execute("SELECT count(*) FROM files WHERE path GLOB ?", (prefix + "*",)).fetchone()[0]
+                  for folder, prefix in raw_watch.ROOTS if prefix}
+        counts[raw_catalog.ARCHIVE.drive] = total - sum(counts.values())
         beat = db.execute("SELECT value FROM watch_state WHERE key='heartbeat'").fetchone()
         recent = [dict(path=path, observed=observed, registered=registered, size=size)
                   for path, observed, registered, size in db.execute(
                       "SELECT path, observed, registered, bytes FROM files ORDER BY rowid DESC LIMIT 8")]
-    return dict(utc=data["written_utc"], files=data["files"] + earlier["files"],
-                size=data["bytes"] + earlier["bytes"], heartbeat=beat and beat[0], recent=recent,
-                unfinished=len(data["issues"]["unfinished"]))
+    return dict(files=total, counts=counts, heartbeat=beat and beat[0], recent=recent)
 
 
 def notes():
@@ -111,7 +124,7 @@ def snapshot():
     now = time.time()
     raw = roots().raw
     root = roots().collection("nrt")
-    value = {"at": now}
+    value = {"at": now, "drives": drives()}
     for name, read, args in (("nrt", nrt, (root, now)),
                              ("projects", projects, (raw,)), ("catalog", catalog, (raw,)), ("notes", notes, ())):
         try:
