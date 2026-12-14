@@ -2,7 +2,6 @@
 
 const $ = selector => document.querySelector(selector);
 const num = n => n.toLocaleString("ko-KR");
-const sum = (rows, key) => rows.reduce((n, row) => n + row[key], 0);
 const esc = text => String(text).replaceAll("&", "&amp;").replaceAll("<", "&lt;")
   .replaceAll(">", "&gt;").replaceAll('"', "&quot;");
 function utc(seconds, full = false) {
@@ -95,36 +94,38 @@ function nrt({nrt: value, at}) {
     + group("Map", rows.filter(isMap));
 }
 
-function totals(group) {
-  const held = sum(group.items, "held"), total = sum(group.items, "total"), missing = sum(group.items, "missing");
-  const matched = sum(group.items, "matched");
-  return {held, total, missing, matched, left:total - held - missing - matched, failed:sum(group.items, "failed")};
-}
-function remaining(group) {
-  const {missing, left, matched, failed} = totals(group);
-  return [group.errors && "목록 오류 " + num(group.errors), failed && "실패 " + num(failed),
-    missing && "미제공 " + num(missing), matched && "동명 보관 " + num(matched),
-    left && (group.checked ? "남음 " : "장부상 남음 ") + num(left)].filter(Boolean).join(" · ") || "완료";
-}
-function progress({projects: groups}) {
-  const title = heading("연구 자료", "보유 / 요청 목록");
-  if (!groups) return title + warning("프로젝트 수집 장부를 읽지 못했습니다.");
-  if (!groups.length) return title + "<p>요청 기록이 없습니다.</p>";
-  return title + groups.map(group => {
-    const {held, total, missing, left, failed, matched} = totals(group);
-    const name = group.name.toUpperCase();
-    const state = remaining(group);
-    const items = group.items.map(item => `<li><b>${esc(item.name)}</b>
-      <p>보유 ${num(item.held)} / ${num(item.total)} · 미제공 ${num(item.missing)} · 실패 ${num(item.failed)}</p>
-      <p>${item.matched ? "동명 보관 " + num(item.matched) + " · " : ""}항목 갱신 ${utc(item.updated)}</p></li>`).join("");
-    return fold("project-" + group.name,
-      `<div class="line"><b>${esc(name)}</b><span class="${group.errors || failed ? 'bad' : 'muted'}">${state}</span></div>
-       <div class="line"><progress max="${total || 1}" value="${held}" aria-label="${esc(name)} 보유량"></progress>
-       <span>${num(held)} / ${num(total)}</span></div>`,
-      `<p>${group.checked ? "남음" : "장부상 남음"} ${num(left)}건 · 제공처 파일 없음 ${num(missing)}건</p>
-       ${matched ? "<p>카탈로그에 같은 이름의 파일이 " + num(matched) + "건 있어 남은 수에서 제외했습니다. 동일한 자료인지는 확인이 필요합니다.</p>" : ""}
-       ${!group.checked ? warning("카탈로그 대조 불가 · 수집 장부 기준") : ""}
-       ${group.errors ? warning("목록 조회 실패 " + group.errors + "건") : ""}<ul>${items}</ul>`, "project");
+const phases = {
+  waiting: "순서 대기", listing: "목록 조회", checking: "보유 확인", fetching: "수집 중",
+  done: "완료", incomplete: "미완료", error: "오류", stopped: "중단"
+};
+
+function requests({requests: runs}) {
+  if (!runs) return heading("요청 목록") + warning("수집 진행 상황을 읽지 못했습니다.");
+  if (!runs.length) return heading("요청 목록") + '<p class="empty">진행 중인 요청이 없습니다.</p>';
+  const active = runs.filter(run => !run.ended).length;
+  const title = heading("요청 목록", active ? `진행·대기 ${active}건` : "최근 1시간");
+  return title + runs.map(run => {
+    const c = run.counts;
+    const status = phases[run.phase];
+    const tone = ["error", "incomplete", "stopped"].includes(run.phase) ? "bad" : "ok";
+    const name = esc(run.project.toUpperCase());
+    let bar = "", detail = "";
+    if (c) {
+      const done = c.held + c.nofile;
+      const percent = c.files ? Math.floor(done * 100 / c.files) + "%" : "대상 없음";
+      bar = `<div class="line"><progress max="${c.files || 1}" value="${done}" aria-label="${name} 처리율"></progress>
+        <span>처리 ${num(done)} / ${num(c.files)} · ${percent}</span></div>`;
+      detail = `<p>보유 ${num(c.held)} · 미제공 ${num(c.nofile)} · 남음 ${num(c.left)}</p>
+        <p>전송 실패 ${num(c.failed)} · 목록 오류 ${num(c.errors)}</p>`;
+    } else if (run.phase === "listing" && run.parts > 1) {
+      bar = `<div class="line"><progress max="${run.parts}" value="${run.listed}" aria-label="목록 조회"></progress>
+        <span>목록 ${num(run.listed)} / ${num(run.parts)}</span></div>`;
+    }
+    return fold("request-" + run.id,
+      `<div class="line"><b>${name}</b><span class="${tone}">${status}${c?.nofile ? " · 미제공 " + num(c.nofile) : ""}</span></div>
+       <span class="dataset">${esc(run.label)}</span>${bar}`,
+      `<p>요청 ${utc(run.started, true)}${run.ended ? "<br>종료 " + utc(run.ended, true) : ""}</p>
+       ${detail}<p>${esc(run.request)}</p>`, "request");
   }).join("");
 }
 
@@ -145,7 +146,7 @@ function render(data) {
   const open = new Set(Array.from(document.querySelectorAll("details[open]"), d => d.id));
   const focus = document.activeElement;
   const active = focus.closest("details")?.id;
-  const html = [nrt, progress, results]
+  const html = [nrt, results, requests]
     .map(view => "<section>" + view(data) + "</section>").join("");
   $("main").innerHTML = html;
   for (const el of document.querySelectorAll("details")) el.open = open.has(el.id);

@@ -52,40 +52,6 @@ def test_nrt_explains_listing_error_even_when_queue_is_complete(panel, tmp_path,
         assert all(p["state"] == "미확인" for p in panel.phi_providers(tmp_path, stamp, active).values())
 
 
-def test_projects_count_current_assignments_and_keep_failures_in_backlog(panel, tmp_path):
-    path = panel.on_demand.database(tmp_path)
-    path.parent.mkdir(parents=True)
-    with closing(sqlite3.connect(path)) as db, db:
-        db.execute("CREATE TABLE scopes (scope, error)")
-        db.execute("INSERT INTO scopes VALUES ('collect:test:hash:0', 'private error')")
-        db.execute("INSERT INTO scopes VALUES ('legacy', 'old error')")
-        db.execute("CREATE TABLE items (scope, key, held, state, updated, name)")
-        db.executemany("INSERT INTO items VALUES (?, ?, ?, ?, ?, 'example.cdf')", [
-            ("collect:test:x:1", "files:example.org", 1, "held", 5),
-            ("collect:test:y", "files:example.org:path", 0, "failed", 4),
-            ("collect:test:y", "files:example.org", 0, "nofile", 3),
-            ("collect:test:y", "files:example.org", 0, "listed", 2),
-            ("legacy", "EUI", 1, "held", 1),
-            ("collect:merona:x", "EUI", 1, "held", 9),
-            ("collect:PHOMAP:x", "HMI", 1, "held", 1),
-            ("collect:aisfm-next:x", "MDI", 1, "held", 7),
-        ])
-    data = panel.projects(tmp_path)
-    assert [group["name"] for group in data] == ["PHOMAP", "merona", "aisfm-next", "test"]
-    assert data[-1] == dict(name="test", errors=1, checked=False, items=[
-        dict(name="example.org", total=4, held=1, missing=1, failed=1, updated=5, matched=0)
-    ])
-    catalog = panel.raw_catalog.database(tmp_path)
-    assert not catalog.exists()
-    with closing(sqlite3.connect(catalog)) as db, db:
-        db.execute("CREATE TABLE files (name, status)")
-        db.execute("INSERT INTO files VALUES ('example.cdf', 'current'), ('example.cdf', 'current')")
-    group = panel.projects(tmp_path)[-1]
-    assert group["checked"]
-    assert group["items"][0]["matched"] == 2  # listed and failed, never held or nofile
-    assert group["items"][0]["held"] == 1
-
-
 def test_catalog_counts_junctions_only_on_their_physical_drive(panel, tmp_path):
     path = panel.raw_catalog.database(tmp_path)
     path.parent.mkdir(parents=True)
@@ -114,12 +80,49 @@ def test_unavailable_drive_does_not_hide_other_volumes(panel, monkeypatch):
 def test_no_archive_reports_unavailable_not_empty_and_creates_nothing(panel, tmp_path, monkeypatch):
     monkeypatch.setattr(panel.shutil, "disk_usage", lambda _: (400, 250, 150))
     monkeypatch.setenv("HELIODATA_ROOT_RAW", str(tmp_path))
+    monkeypatch.setattr(panel.collect, "LOCKS", tmp_path / "locks")
     panel.roots.cache_clear()
     data = panel.snapshot()
-    assert all(data[key] is None for key in ("nrt", "projects", "counts"))
+    assert data["nrt"] is None and data["counts"] is None
+    assert data["requests"] == [] and "projects" not in data
     assert "notes" not in data and "catalog" not in data
     assert len(data["drives"]) == 3
     assert not list(tmp_path.iterdir())
+
+
+def test_panel_refreshes_only_the_running_request(panel, _isolated_raw_archive, monkeypatch):
+    from heliodata import sci_fetch
+
+    raw = _isolated_raw_archive
+    (raw / "f-raw").mkdir()
+    panel.raw_catalog.register([], raw)
+    monkeypatch.setenv("HELIODATA_ROOT_RAW", str(raw))
+    panel.roots.cache_clear()
+    monkeypatch.setattr(panel.collect, "LOCKS", raw / "locks")
+    monkeypatch.setattr(panel, "nrt", lambda *args: {})
+    base = "https://spdf.gsfc.nasa.gov/pub/data/omni/low_res_omni/"
+    path = panel.on_demand.database(raw)
+    items, note = panel.collect.file_items([base + "omni2_2018.dat"], "previous")
+    panel.collect.store(path, "previous", items, note)
+
+    with panel.Panel(0) as server:
+        def read():
+            server.expires = 0
+            [run] = json.loads(server.status())["requests"]
+            return run
+
+        def fetch(path, rule, *, scopes, **kwargs):
+            assert read()["counts"]["left"] == 2
+            with closing(sqlite3.connect(path)) as db, db:
+                db.execute("UPDATE items SET state='nofile' WHERE name='omni2_2019.dat'")
+                db.execute("UPDATE items SET state='failed' WHERE name='omni2_2020.dat'")
+            run = read()
+            assert run["project"] == "aisfm-next" and run["phase"] == "fetching"
+            assert run["counts"] == dict(files=2, held=0, nofile=1, failed=1, left=1, errors=0)
+
+        monkeypatch.setattr(sci_fetch, "run_until_complete", fetch)
+        assert panel.collect.main(["--by", "aisfm-next", "files", base + "omni2_2019.dat", base + "omni2_2020.dat"]) == 0
+        assert read()["phase"] == "incomplete"
 
 
 def test_server_only_serves_dashboard_and_shares_snapshot(panel, monkeypatch):

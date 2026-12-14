@@ -24,7 +24,6 @@ import hashlib
 import json
 import os
 import re
-import sqlite3
 import sys
 import time
 from contextlib import closing, contextmanager
@@ -32,7 +31,8 @@ from datetime import UTC, datetime, timedelta
 from pathlib import Path, PurePosixPath
 from urllib.parse import unquote, urlsplit
 
-from . import approvals, on_demand, sci_archive
+from . import approvals, collect_runs, on_demand, sci_archive
+from .nrt_queue_metrics import read_snapshot
 
 MAX_RECORDS = 5000  # records of one JSOC record set; a larger set is split by the caller (by day or month)
 LOCKS = Path(os.environ.get("LOCALAPPDATA", Path.home())) / "heliodata" / "locks"
@@ -305,9 +305,9 @@ def mark_present(path: Path, root: Path, scopes: list[str]) -> int:
     return changed
 
 
-def tally(path: Path, scopes: list[str]) -> dict:
+def tally(path: Path, scopes: list[str], *, timeout=60) -> dict:
     marks = ",".join("?" * len(scopes))
-    with closing(sci_archive.connect(path)) as db:
+    with read_snapshot(path, timeout=timeout) as db:
         rows = db.execute(f"SELECT held, state, count(*), sum(CASE WHEN exact THEN bytes ELSE 0 END), sum(NOT exact) FROM items "
                           f"WHERE scope IN ({marks}) GROUP BY held, state", scopes).fetchall()
         errors = db.execute(f"SELECT scope, error FROM scopes WHERE scope IN ({marks}) AND error IS NOT NULL", scopes).fetchall()
@@ -333,9 +333,10 @@ def collect(args, progress=print) -> dict:
     path = on_demand.database(root)
     scope = request_scope(args.by, args)
     listers = request_listers(args, scope)
-    with one_at_a_time("collect", args.by, progress):
+    with collect_runs.track(LOCKS, path, args, scope, len(listers)) as update, one_at_a_time("collect", args.by, progress):
         scopes = []
         for name, lister in listers:
+            update("listing", listed=len(scopes))
             try:
                 items, note = lister()
             except NotApproved:
@@ -349,6 +350,7 @@ def collect(args, progress=print) -> dict:
             store(path, name, items, f"by {args.by}: {note}")
             progress(f"{name}: {note}")
             scopes.append(name)
+        update("checking")
         on_demand.mark_held(path)
         mark_present(path, root, scopes)
         result = {"request": scope, "plan": tally(path, scopes)}
@@ -357,9 +359,12 @@ def collect(args, progress=print) -> dict:
         from . import sci_fetch
 
         on_demand.ensure_f_raw(root)
+        update("fetching", scopes=scopes, counts=collect_runs.counts(result["plan"]))
         result["fetch"] = sci_fetch.run_until_complete(path, "all", scopes=tuple(scopes), rate_mb=args.rate_mb, root=root,
                                                        progress=progress, rest_s=args.rest, idle_passes=args.idle_passes)
         result["done"] = tally(path, scopes)
+        counts = collect_runs.counts(result["done"])
+        update("incomplete" if counts["left"] or counts["errors"] else "done", final=True, counts=counts)
     return result
 
 

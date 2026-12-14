@@ -14,7 +14,14 @@ from urllib.parse import urlsplit
 
 import nrt_status_report as report
 
-from heliodata import nrt_dashboard, on_demand, raw_catalog, raw_watch
+from heliodata import (
+    collect,
+    collect_runs,
+    nrt_dashboard,
+    on_demand,
+    raw_catalog,
+    raw_watch,
+)
 from heliodata.nrt_queue import queue_path
 from heliodata.nrt_queue_metrics import read_snapshot
 from heliodata.roots import roots
@@ -89,46 +96,6 @@ def nrt(root, now):
     return value
 
 
-def projects(raw):
-    """Current association only. collect.store can reassign an item to a later scope."""
-    groups = {}
-    order = {"phomap": 0, "merona": 1, "aisfm-next": 2}
-
-    def project(scope):
-        name = scope.split(":")[1]
-        return groups.setdefault(name, dict(name=name, errors=0, items={}, checked=checked))
-
-    with read_snapshot(on_demand.database(raw), timeout=2) as db:
-        # Different provider paths can share a filename. Report matches separately, never mark them held.
-        try:
-            db.execute("ATTACH DATABASE ? AS catalog", (raw_catalog.database(raw).as_uri() + "?mode=ro",))
-            db.execute("SELECT name, status FROM catalog.files LIMIT 0")
-            checked = True
-        except sqlite3.Error:
-            checked = False
-        match = """sum(CASE WHEN held=0 AND state!='nofile' THEN EXISTS (
-            SELECT 1 FROM catalog.files f WHERE f.name=items.name AND f.status='current'
-        ) ELSE 0 END)""" if checked else "0"
-        for (scope,) in db.execute("SELECT scope FROM scopes WHERE scope GLOB 'collect:*:*' AND error IS NOT NULL"):
-            project(scope)["errors"] += 1
-        for scope, key, total, held, missing, failed, updated, matched in db.execute(f"""
-                SELECT scope, key, count(*), sum(held),
-                       sum(held=0 AND state='nofile'), sum(held=0 AND state='failed'), max(updated), {match}
-                FROM items WHERE scope GLOB 'collect:*:*' GROUP BY scope, key ORDER BY max(updated) DESC"""):
-            if key.startswith("files:"):
-                key = key.split(":")[1]  # combine paths at the same host
-            items = project(scope)["items"]
-            row = items.setdefault(key, dict(name=key, total=0, held=0, missing=0, failed=0, updated=updated, matched=0))
-            row["matched"] += matched
-            row["total"] += total
-            row["held"] += held
-            row["missing"] += missing
-            row["failed"] += failed
-    for group in groups.values():
-        group["items"] = list(group["items"].values())
-    return sorted(groups.values(), key=lambda g: (order.get(g["name"].lower(), len(order)), g["name"].lower()))
-
-
 def drives():
     """Disk space is volume-wide, independent of the availability of the catalogue on E:."""
     rows = []
@@ -157,7 +124,8 @@ def snapshot():
     root = roots().collection("nrt")
     value = {"at": now, "drives": drives()}
     for name, read, args in (("nrt", nrt, (root, now)),
-                             ("projects", projects, (raw,)), ("counts", file_counts, (raw,))):
+                             ("counts", file_counts, (raw,)),
+                             ("requests", collect_runs.recent, (collect.LOCKS, on_demand.database(raw), now))):
         try:
             value[name] = read(*args)
         except (OSError, sqlite3.Error, ValueError, LookupError, TypeError):

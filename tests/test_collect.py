@@ -6,7 +6,16 @@ from datetime import UTC, datetime
 
 import pytest
 
-from heliodata import bulk_read, collect, jsoc, on_demand, raw_catalog, sci_archive, sci_fetch
+from heliodata import (
+    bulk_read,
+    collect,
+    collect_runs,
+    jsoc,
+    on_demand,
+    raw_catalog,
+    sci_archive,
+    sci_fetch,
+)
 
 
 @pytest.fixture(autouse=True)
@@ -90,6 +99,7 @@ def test_a_planned_request_counts_held_files_and_downloads_nothing(monkeypatch, 
     monkeypatch.setattr(sci_fetch, "run_until_complete", lambda *a, **k: pytest.fail("a plan downloads nothing"))
     parsed = collect.main(["--by", "merona", "--plan", "product", "GONG-zqs", "--start", "2019-08-18", "--stop", "2019-08-19"])
     assert parsed == 0
+    assert not (collect.LOCKS / collect_runs.DB_NAME).exists()
     with sqlite3.connect(on_demand.database(root)) as db:
         rows = db.execute("SELECT key, held, target, scope FROM items ORDER BY name").fetchall()
     assert [(key, held) for key, held, _, _ in rows] == [("GONG-zqs", 1), ("GONG-zqs", 0)]
@@ -105,6 +115,64 @@ def test_a_request_fetches_only_its_own_rows(monkeypatch, _isolated_raw_archive)
     with sqlite3.connect(path) as db:
         assert [row[1] for row in sci_fetch.wanted(db, "all", scopes=("mine",))] == ["a"]
         assert len(sci_fetch.wanted(db, "all")) == 2
+
+
+def test_live_progress_and_final_counts_survive_another_project_request(monkeypatch, _isolated_raw_archive):
+    root = _isolated_raw_archive
+    path = on_demand.database(root)
+    base = "https://spdf.gsfc.nasa.gov/pub/data/omni/low_res_omni/"
+    first, second = base + "omni2_2019.dat", base + "omni2_2020.dat"
+    _catalogue_holds(root, "f-raw/" + collect.file_target(first).as_posix())
+
+    def current():
+        return collect_runs.recent(collect.LOCKS, path, time.time())
+
+    def transfer(kind, url, target):
+        assert url == second
+        [active] = current()
+        assert active["phase"] == "fetching"
+        assert active["counts"] == dict(held=1, left=1, files=2, nofile=0, failed=0, errors=0)
+        assert "https://" not in json.dumps(active)
+        target.write_bytes(b"local test data")
+
+    monkeypatch.setattr(sci_fetch, "fetch_http", transfer)
+    assert current() == []
+    assert collect.main(["--by", "merona", "files", first, second]) == 0
+    assert collect.main(["--by", "phomap", "files", second]) == 0
+    reports = {run["project"]: run for run in current()}
+    assert reports["merona"]["counts"]["held"] == 2
+    assert reports["phomap"]["counts"]["held"] == 1
+    assert all(row["phase"] == "done" for row in reports.values())
+    assert collect_runs.recent(collect.LOCKS, path, time.time() + 3601) == []
+
+
+def test_waiting_and_interrupted_requests_are_distinct(_isolated_raw_archive):
+    from argparse import Namespace
+
+    path = on_demand.database(_isolated_raw_archive)
+    args = Namespace(what="product", name="GONG-zqs", by="merona", plan=False)
+
+    def current():
+        return collect_runs.recent(collect.LOCKS, path, time.time())
+
+    with collect_runs.track(collect.LOCKS, path, args, "collect:merona:x", 3) as update:
+        update("listing", listed=1)
+        with pytest.raises(KeyboardInterrupt):
+            with collect_runs.track(collect.LOCKS, path, args, "collect:merona:x", 3):
+                assert [r["phase"] for r in current()] == ["listing", "waiting"]
+                raise KeyboardInterrupt
+        assert {r["phase"] for r in current()} == {"listing", "stopped"}
+        update("done", final=True)
+
+
+def test_broken_progress_database_does_not_prevent_collection(monkeypatch, _isolated_raw_archive):
+    root = _isolated_raw_archive
+    url = "https://spdf.gsfc.nasa.gov/pub/data/omni/low_res_omni/omni2_2019.dat"
+    _catalogue_holds(root, "f-raw/" + collect.file_target(url).as_posix())
+    monkeypatch.setattr(sci_fetch, "fetch_http", lambda *a: pytest.fail("the file is already held"))
+    collect.LOCKS.mkdir()
+    (collect.LOCKS / collect_runs.DB_NAME).write_bytes(b"not sqlite")
+    assert collect.main(["--by", "merona", "files", url]) == 0
 
 
 def test_distinct_provider_folders_can_have_same_filename(_isolated_raw_archive):
