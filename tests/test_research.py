@@ -37,20 +37,32 @@ def test_projects_count_current_assignments_and_keep_failures_in_backlog(panel, 
     with closing(sqlite3.connect(path)) as db, db:
         db.execute("CREATE TABLE scopes (scope, error)")
         db.execute("INSERT INTO scopes VALUES ('collect:test:hash:0', 'private error')")
-        db.execute("CREATE TABLE items (scope, key, held, state, updated)")
-        db.executemany("INSERT INTO items VALUES (?, ?, ?, ?, ?)", [
+        db.execute("INSERT INTO scopes VALUES ('legacy', 'old error')")
+        db.execute("CREATE TABLE items (scope, key, held, state, updated, name)")
+        db.executemany("INSERT INTO items VALUES (?, ?, ?, ?, ?, 'example.cdf')", [
             ("collect:test:x:1", "files:example.org", 1, "held", 5),
             ("collect:test:y", "files:example.org:path", 0, "failed", 4),
             ("collect:test:y", "files:example.org", 0, "nofile", 3),
             ("collect:test:y", "files:example.org", 0, "listed", 2),
             ("legacy", "EUI", 1, "held", 1),
+            ("collect:merona:x", "EUI", 1, "held", 9),
+            ("collect:PHOMAP:x", "HMI", 1, "held", 1),
+            ("collect:aisfm-next:x", "MDI", 1, "held", 7),
         ])
     data = panel.projects(tmp_path)
-    assert data[0] == dict(name="test", errors=1, items=[
-        dict(name="example.org", total=4, held=1, missing=1, failed=1, updated=5)
+    assert [group["name"] for group in data] == ["PHOMAP", "merona", "aisfm-next", "test"]
+    assert data[-1] == dict(name="test", errors=1, checked=False, items=[
+        dict(name="example.org", total=4, held=1, missing=1, failed=1, updated=5, matched=0)
     ])
-    assert data[1]["name"] == "이전 요청"
-    assert data[1]["items"][0]["total"] == 1
+    catalog = panel.raw_catalog.database(tmp_path)
+    assert not catalog.exists()
+    with closing(sqlite3.connect(catalog)) as db, db:
+        db.execute("CREATE TABLE files (name, status)")
+        db.execute("INSERT INTO files VALUES ('example.cdf', 'current'), ('example.cdf', 'current')")
+    group = panel.projects(tmp_path)[-1]
+    assert group["checked"]
+    assert group["items"][0]["matched"] == 2  # listed and failed, never held or nofile
+    assert group["items"][0]["held"] == 1
 
 
 def test_history_keeps_zero_missing_and_partial_reports_distinct(panel, tmp_path):

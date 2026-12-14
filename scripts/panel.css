@@ -85,7 +85,7 @@ summary > span { color:var(--muted); }
 .project summary { display:grid; grid-template-columns: 1fr 14px; row-gap:0; padding:4px 0; }
 .project summary::after { grid-area:1/2/3/3; }
 .project .line { gap:14px; }
-.project .line span { white-space:nowrap; }
+.project .line span { text-align:right; word-break:keep-all; }
 .project .line + .line span { min-width:100px; text-align:right; }
 progress { appearance:none; flex:1; width:0; min-width:28px; height:6px; border:0; background:var(--track); border-radius:6px; overflow:hidden; }
 progress::-webkit-progress-bar { background:var(--track); }

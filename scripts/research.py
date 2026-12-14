@@ -69,29 +69,41 @@ def history(root, now):
 def projects(raw):
     """Current association only. collect.store can reassign an item to a later scope."""
     groups = {}
+    order = {"phomap": 0, "merona": 1, "aisfm-next": 2}
 
     def project(scope):
-        name = scope.split(":")[1] if scope.startswith("collect:") else "이전 요청"
-        return groups.setdefault(name, dict(name=name, errors=0, items={}))
+        name = scope.split(":")[1]
+        return groups.setdefault(name, dict(name=name, errors=0, items={}, checked=checked))
 
     with read_snapshot(on_demand.database(raw), timeout=2) as db:
-        for (scope,) in db.execute("SELECT scope FROM scopes WHERE error IS NOT NULL"):
+        # Different provider paths can share a filename. Report matches separately, never mark them held.
+        try:
+            db.execute("ATTACH DATABASE ? AS catalog", (raw_catalog.database(raw).as_uri() + "?mode=ro",))
+            db.execute("SELECT name, status FROM catalog.files LIMIT 0")
+            checked = True
+        except sqlite3.Error:
+            checked = False
+        match = """sum(CASE WHEN held=0 AND state!='nofile' THEN EXISTS (
+            SELECT 1 FROM catalog.files f WHERE f.name=items.name AND f.status='current'
+        ) ELSE 0 END)""" if checked else "0"
+        for (scope,) in db.execute("SELECT scope FROM scopes WHERE scope GLOB 'collect:*:*' AND error IS NOT NULL"):
             project(scope)["errors"] += 1
-        for scope, key, total, held, missing, failed, updated in db.execute("""
+        for scope, key, total, held, missing, failed, updated, matched in db.execute(f"""
                 SELECT scope, key, count(*), sum(held),
-                       sum(held=0 AND state='nofile'), sum(held=0 AND state='failed'), max(updated)
-                FROM items GROUP BY scope, key ORDER BY max(updated) DESC"""):
+                       sum(held=0 AND state='nofile'), sum(held=0 AND state='failed'), max(updated), {match}
+                FROM items WHERE scope GLOB 'collect:*:*' GROUP BY scope, key ORDER BY max(updated) DESC"""):
             if key.startswith("files:"):
                 key = key.split(":")[1]  # combine paths at the same host
             items = project(scope)["items"]
-            row = items.setdefault(key, dict(name=key, total=0, held=0, missing=0, failed=0, updated=updated))
+            row = items.setdefault(key, dict(name=key, total=0, held=0, missing=0, failed=0, updated=updated, matched=0))
+            row["matched"] += matched
             row["total"] += total
             row["held"] += held
             row["missing"] += missing
             row["failed"] += failed
     for group in groups.values():
         group["items"] = list(group["items"].values())
-    return list(groups.values())
+    return sorted(groups.values(), key=lambda g: (order.get(g["name"].lower(), len(order)), g["name"].lower()))
 
 
 def catalog(raw):

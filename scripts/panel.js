@@ -91,25 +91,33 @@ function nrt({nrt: value, history, at}) {
 
 function totals(group) {
   const held = sum(group.items, "held"), total = sum(group.items, "total"), missing = sum(group.items, "missing");
-  return {held, total, missing, left:total - held - missing, failed:sum(group.items, "failed")};
+  const matched = sum(group.items, "matched");
+  return {held, total, missing, matched, left:total - held - missing - matched, failed:sum(group.items, "failed")};
+}
+function remaining(group) {
+  const {missing, left, matched, failed} = totals(group);
+  return [group.errors && "목록 오류 " + num(group.errors), failed && "실패 " + num(failed),
+    missing && "미제공 " + num(missing), matched && "동명 보관 " + num(matched),
+    left && (group.checked ? "남음 " : "장부상 남음 ") + num(left)].filter(Boolean).join(" · ") || "완료";
 }
 function progress({projects: groups}) {
   const title = heading("연구 자료", "보유 / 요청 목록");
   if (!groups) return title + warning("프로젝트 수집 장부를 읽지 못했습니다.");
   if (!groups.length) return title + "<p>요청 기록이 없습니다.</p>";
   return title + groups.map(group => {
-    const {held, total, missing, left, failed} = totals(group);
+    const {held, total, missing, left, failed, matched} = totals(group);
     const name = group.name.toUpperCase();
-    const state = [group.errors && "목록 오류", failed && "실패 " + num(failed),
-      missing && "미제공 " + num(missing), left && "남음 " + num(left)].filter(Boolean).join(" · ") || "완료";
+    const state = remaining(group);
     const items = group.items.map(item => `<li><b>${esc(item.name)}</b>
       <p>보유 ${num(item.held)} / ${num(item.total)} · 미제공 ${num(item.missing)} · 실패 ${num(item.failed)}</p>
-      <p>항목 갱신 ${kst(item.updated)}</p></li>`).join("");
+      <p>${item.matched ? "동명 보관 " + num(item.matched) + " · " : ""}항목 갱신 ${kst(item.updated)}</p></li>`).join("");
     return fold("project-" + group.name,
       `<div class="line"><b>${esc(name)}</b><span class="${group.errors || failed ? 'bad' : 'muted'}">${state}</span></div>
        <div class="line"><progress max="${total || 1}" value="${held}" aria-label="${esc(name)} 보유량"></progress>
        <span>${num(held)} / ${num(total)}</span></div>`,
-      `<p>남음 ${num(left)}건 (실패 ${num(failed)}건 포함) · 제공처 파일 없음 ${num(missing)}건</p>
+      `<p>${group.checked ? "남음" : "장부상 남음"} ${num(left)}건 · 제공처 파일 없음 ${num(missing)}건</p>
+       ${matched ? "<p>카탈로그에 같은 이름의 파일이 " + num(matched) + "건 있어 남은 수에서 제외했습니다. 동일한 자료인지는 확인이 필요합니다.</p>" : ""}
+       ${!group.checked ? warning("카탈로그 대조 불가 · 수집 장부 기준") : ""}
        ${group.errors ? warning("목록 조회 실패 " + group.errors + "건") : ""}<ul>${items}</ul>`, "project");
   }).join("");
 }
@@ -186,10 +194,10 @@ function summary() {
     }
   }
   for (const g of current.projects || []) {
-    const {held,total,left,missing,failed} = totals(g);
-    lines.push(`${g.name} 보유 ${held}/${total} · 남음 ${left} · 미제공 ${missing} · 실패 ${failed} · 목록 오류 ${g.errors}`);
+    const {held,total} = totals(g);
+    lines.push(`${g.name} 보유 ${held}/${total} · ${remaining(g)}`);
     if (document.getElementById("project-" + g.name).open) {
-      for (const i of g.items) lines.push(`  ${i.name} ${i.held}/${i.total} · 미제공 ${i.missing} · 실패 ${i.failed}`);
+      for (const i of g.items) lines.push(`  ${i.name} ${i.held}/${i.total} · 미제공 ${i.missing} · 동명 보관 ${i.matched} · 실패 ${i.failed}`);
     }
   }
   const c = current.catalog;
