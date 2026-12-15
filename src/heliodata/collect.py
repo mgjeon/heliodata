@@ -10,6 +10,7 @@ lists anything, naming the address; the user decides whether to add it to approv
         "hmi.M_720s[2011.10.01_12:00:00_TAI]" --segment magnetogram
     ... python -m heliodata.collect --by PROJECT files https://gong.nso.edu/.../file.fits.gz
     ... python -m heliodata.collect --by PROJECT product GONG-zqs --start 2019-08-18 --stop 2019-11-01
+    ... python -m heliodata.collect --by PROJECT --plan images euvi --quantity flux --start 2026-06-29T19:00 --stop 2026-06-29T21:00
     ... python -m heliodata.collect products            # the named products and what each lists
     ... python -m heliodata.collect status              # rows per product in the collection listing
 
@@ -218,6 +219,9 @@ def request_listers(args, scope: str) -> list[tuple[str, object]]:
                 for index, recordset in enumerate(args.recordset)]
     if args.what == "files":
         return [(scope, lambda: file_items(args.url, scope))]
+    if args.what == "images":
+        items = [dict(item, scope=scope) for item in args.selected_items]
+        return [(scope, lambda: (items, f"{len(items)} selected files"))]
     split, lister, _ = product_kind(args.name)
     return [(f"{scope}:{first:%Y-%m-%d}", lambda f=first, l=last, s=f"{scope}:{first:%Y-%m-%d}": lister(args.name, f, l, s))
             for first, last in periods(split, args.start, args.stop)]
@@ -227,6 +231,8 @@ def request_scope(by: str, args) -> str:
     spec = {"jsoc": [args.what, sorted(getattr(args, "recordset", []) or []), sorted(getattr(args, "segment", None) or [])],
             "files": [args.what, sorted(getattr(args, "url", []) or [])],
             "product": [args.what, getattr(args, "name", None), str(getattr(args, "start", "")), str(getattr(args, "stop", ""))]}
+    if args.what == "images":
+        spec["images"] = ["images", args.instrument, sorted(item["target"] for item in args.selected_items)]
     digest = hashlib.sha256(json.dumps(spec[args.what]).encode()).hexdigest()[:12]
     return f"collect:{by}:{digest}"
 
@@ -391,6 +397,13 @@ def main(argv=None) -> int:
     product.add_argument("name")
     product.add_argument("--start", type=_moment, required=True, help="UTC, e.g. 2019-08-18")
     product.add_argument("--stop", type=_moment, required=True, help="UTC, exclusive")
+    images = sub.add_parser("images", help="list exposures, then fetch only --select file names",
+                            description="See docs/IMAGES.md. First use --plan, then --select names from that list.")
+    images.add_argument("instrument", choices=("aia", "euvi", "cor2", "c2"))
+    images.add_argument("--start", type=_moment, required=True)
+    images.add_argument("--stop", type=_moment, required=True)
+    images.add_argument("--quantity", required=True)
+    images.add_argument("--select", nargs="+", help="file names from --plan, including any needed calibration files")
     sub.add_parser("products", help="the named products")
     sub.add_parser("status", help="rows per product in the collection listing")
     args = parser.parse_args(argv)
@@ -410,8 +423,25 @@ def main(argv=None) -> int:
         if args.stop <= args.start:
             parser.error("--stop must be after --start")
     try:
+        if args.what == "images":
+            from . import image_sets, lookup
+
+            if not args.plan and not args.select:
+                parser.error("images needs --plan or an explicit --select list")
+            plan, items = image_sets.listing(args.instrument, args.start, args.stop, args.quantity)
+            if args.plan:
+                print(json.dumps(plan))
+                return 0
+            selected = set(args.select)
+            if not selected <= items.keys():
+                parser.error("Files outside the current provider listing. Run --plan again.")
+            args.selected_items = [items[name] for name in sorted(selected.difference(plan["held"]))]
+            result = collect(args) if args.selected_items else {}
+            result["held"] = sorted(lookup.held_names(selected))
+            print(json.dumps(result))
+            return 0
         result = collect(args)
-    except NotApproved as exc:
+    except (NotApproved, approvals.NotApproved) as exc:
         print(exc, file=sys.stderr)
         return 2
     print(json.dumps(result, indent=1))

@@ -231,6 +231,52 @@ def scene(time, *, aia_tolerance: float = 60.0, hmi_tolerance: float = 720.0, db
     return out
 
 
+def held_names(names, *, db_path=None, root=None):
+    """Current provider files with unique basenames, including series outside science layouts."""
+    root = root or _root()
+    names = sorted(set(names))
+    held = set()
+    with closing(_connect(db_path)) as db:
+        for i in range(0, len(names), 500):
+            batch = names[i:i+500]
+            marks = ",".join("?" for _ in batch)
+            for name, path in db.execute(f"SELECT name,path FROM files WHERE status='current' AND name IN ({marks})", batch):
+                if (root / path).is_file():
+                    held.add(name)
+    return held
+
+
+def image_candidates(instrument, start, stop, *, db_path=None, root=None):
+    """Possible exposure paths from both science and provider layouts; check DATE-OBS in the FITS headers."""
+    root = root or _root()
+    start, stop = _utc(start), _utc(stop)
+    first, last = start.date(), (stop - timedelta(microseconds=1)).date()
+    paths = set()
+    with closing(_connect(db_path)) as db:
+        def add(condition, values):
+            for (name,) in db.execute("SELECT path FROM files WHERE status='current' AND " + condition, values):
+                path = root / name
+                if not path.is_relative_to(root) or ".." in path.parts:
+                    raise ValueError("Invalid HELIODATA path")
+                paths.add(path)
+        if instrument != "c2":
+            observation = {"aia":"lev1_euv_12s/193","euvi":"L0/195","cor2":"L0"}[instrument]
+            lo = first - timedelta(days=int(start.hour == 0 and first.year > 1))
+            hi = last + timedelta(days=int(last.year < 9999 and (stop.hour == 23 or stop.date() != last)))
+            add("kind='observation' AND variant=0 AND instrument=? AND observation=? AND day BETWEEN ? AND ?",
+                (instrument.upper(), observation, lo.isoformat(), hi.isoformat()))
+        for offset in range((last - first).days + 1):
+            day = first + timedelta(days=offset)
+            if instrument == "c2":
+                add("path GLOB ?", (f"f-raw/archive/umbra.nascom.nasa.gov/pub/lasco_level05/{day:%y%m%d}/c2/2???????.fts",))
+            elif instrument in ("cor2", "euvi"):
+                for series in ("img", "seq"):
+                    add("path GLOB ?", (("f-raw/archive/stereo-ssc.nascom.nasa.gov/pub/ins_data/secchi/"
+                                        f"L0/a/{series}/{instrument}/{day:%Y%m%d}/*.fts"),))
+                add("name GLOB ?", (f"{day:%Y%m%d}_??????_n4{'c2' if instrument=='cor2' else 'eu'}A.fts",))
+    return paths
+
+
 def ephemeris(target: str, year: int, *, db_path: Path | None = None) -> list[Found]:
     """The JPL Horizons table of `target` (e.g. sdo, stereo-a, ace, psp) for `year`."""
     with closing(_connect(db_path)) as db:

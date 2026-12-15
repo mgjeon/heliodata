@@ -19,6 +19,8 @@ DB_NAME = "collect-runs.sqlite3"
 
 def label(args):
     """Do not expose full URLs, query parameters, or the process command line."""
+    if args.what == "images":
+        return f"{args.instrument.upper()} · {args.quantity}"
     if args.what == "product":
         return args.name
     if args.what == "jsoc":
