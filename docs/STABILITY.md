@@ -50,7 +50,7 @@ AIA(5번)와 ADAPT(8번) 예약 작업은 비활성으로 유지한다. HMI 회�
 
 ## Paseo 연구 현황
 
-Paseo의 HELIODATA 작업공간에서 `heliodata` 서비스를 실행하고 [연구 현황](http://127.0.0.1:8765/)을 이 PC의 브라우저 탭으로 연다. 터미널에서 직접 실행하려면 저장소에서 `uv run --locked --no-sync python scripts/research.py`를 쓴다. `PASEO_PORT` 또는 `--port`로 포트를 바꾸면 실행 시 출력된 주소를 사용한다.
+SSWLAB-PC에서는 Windows 작업 `Research Panel - heliodata`가 로그인할 때 [연구 현황](http://127.0.0.1:8765/)을 시작한다. HELIODATA 작업공간에서 **Ctrl+K → HTML 미리보기**(Mac은 **⌘K**) 또는 [대표 HTML](../scripts/research.html)의 **Open with → HTML 미리보기**로 연다. 별도 터미널은 필요 없다. 이 작업은 NRT 수집·카탈로그 갱신과 독립적이다. 수동 실행은 백그라운드 작업이 꺼진 경우에만 저장소에서 `uv run --locked --no-sync python scripts/research.py`로 한다.
 
 화면이 보일 때 30초마다 로컬 상태를 읽는다. 마지막 조회 시각과 상세 항목의 시각은 모두 UTC로 표시한다. 10초 이내에 다시 조회하면 같은 결과를 사용한다. 원본을 열거나 제공처에 접속하지 않는다.
 
