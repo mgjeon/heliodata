@@ -88,6 +88,8 @@ def nrt(root, now):
                 if key == "so-phi" and str(error.get("scope", "")).startswith(("soar-", "mps-")):
                     continue  # Historical errors in the worker log must not override fresh listings.
                 row["reason"] = listing_reason(message)
+            elif "Incomplete JSOC segment" in message:
+                row["reason"] = "JSOC 수신 크기 불일치 · 재시도 대기" if row["failed"] else "JSOC 수신 크기 불일치 이력"
             elif "not in approvals.toml" in message:
                 row["reason"] = "승인 목록 밖 주소로 연결"
             else:

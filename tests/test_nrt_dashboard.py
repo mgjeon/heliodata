@@ -10,10 +10,20 @@ from heliodata.nrt_dashboard import (
     alive,
     build,
     cached_aia_absences,
+    product_errors,
     recent_error,
     retry_error,
     timeline,
 )
+
+
+def test_map_transfer_errors_only_affect_the_matching_product():
+    daily = {"stage": "download", "product": "daily"}
+    polfil = {"stage": "download", "product": "polfil"}
+    shared = {"stage": "listing"}
+    errors = [daily, polfil, shared]
+    assert product_errors("hmimap", "hmi.mrdailysynframe_720s_nrt", None, errors) == [daily, shared]
+    assert product_errors("hmimap", "hmi.mrdailysynframe_polfil_720s_nrt", None, errors) == [polfil, shared]
 
 
 def setup(root):

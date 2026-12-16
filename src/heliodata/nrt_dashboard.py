@@ -226,6 +226,10 @@ def collector_statuses(root):
 
 def product_errors(priority, source, ch, errors):
     """The errors of one collector's status that concern this product."""
+    if priority=='hmimap':
+        # Queue transfers identify the map by product, without a JSOC series.
+        from .nrt_products import HMIMap
+        errors=[e for e in errors if not e.get('product') or HMIMap.series.get(e['product'],source)==source]
     if priority in ('hmi','hmimap'):
         series=lambda e:e.get('series') or (e['item'].get('series') if isinstance(e.get('item'),dict) else None)
         errors=[e for e in errors if not series(e) or series(e) in source.split(';')]
