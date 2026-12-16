@@ -98,6 +98,15 @@ def test_auto_uses_medoc_only_after_jsoc_transport_failure(tmp_path, monkeypatch
     assert len(source['fallback_from_jsoc']) == 3
 
 
+def test_short_jsoc_response_reports_transfer_sizes_and_time(tmp_path, monkeypatch):
+    import io
+    response = io.BytesIO(b'abc')
+    response.headers = {'Content-Length': '10'}
+    monkeypatch.setattr(collector, 'urlopen', lambda *a, **k: response)
+    with pytest.raises(ValueError, match='Incomplete JSOC segment.*received=3 expected=10 elapsed='):
+        collector.acquire({'segment': {'storage_path': '/SUM/raw'}}, tmp_path / 'raw.part', 'jsoc', 'https://jsoc1.stanford.edu')
+
+
 def test_auto_does_not_mask_corrupt_jsoc_fits(tmp_path, monkeypatch):
     import io
     monkeypatch.setattr(collector, 'urlopen', lambda *a, **k: io.BytesIO(b'corrupt'))

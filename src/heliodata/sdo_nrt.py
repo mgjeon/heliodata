@@ -185,11 +185,14 @@ def acquire(item, partial, provider, base):
 
     @vpn_fallback
     def fetch_jsoc():
+        started = time.monotonic()
         with urlopen(url, timeout=30) as response, partial.open('wb') as stream:
             shutil.copyfileobj(response, stream)
             expected = getattr(response, 'headers', {}).get('Content-Length')
-        if expected is not None and partial.stat().st_size != int(expected):
-            raise ValueError('Incomplete JSOC segment; no mirror substitution')
+        received = partial.stat().st_size
+        if expected is not None and received != int(expected):
+            raise ValueError(f'Incomplete JSOC segment; no mirror substitution; received={received} expected={expected} '
+                             f'elapsed={time.monotonic() - started:.1f}s')
 
     if provider != 'medoc':
         for attempt in range(3):

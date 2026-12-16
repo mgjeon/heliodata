@@ -12,6 +12,23 @@ def test_budget_is_shared_across_clients_and_priorities(tmp_path):
     assert not first.try_reserve('c',3,50,100.6)
 
 
+def test_continuous_eui_cannot_starve_open_jsoc_transfers(tmp_path):
+    from heliodata.nrt_bandwidth import CHUNK, PRIORITIES
+
+    budget = Budget(tmp_path/'budget.sqlite3')
+    assert budget.try_reserve('init', 0, CHUNK, 100)
+    served = dict.fromkeys(('eui', 'hmi', 'hmimap'), 0)
+    for tick in range(51):
+        now = 100 + tick * 0.02
+        for source in served:
+            rank = PRIORITIES[source]
+            if budget.try_reserve(source, rank, CHUNK, now):
+                served[source] += 1
+                assert not budget.try_reserve(source, rank, CHUNK, now + 0.001)
+    assert sum(served.values()) == 50
+    assert min(served.values()) >= 8
+
+
 def test_priority_waiters_preempt_low_priority_but_expire_on_crash(tmp_path):
     budget=Budget(tmp_path/'budget.sqlite3',rate=100)
     assert budget.try_reserve('busy',4,100,10)

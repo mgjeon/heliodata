@@ -2,8 +2,8 @@
 
 Socket reads are paced before I/O, including HTTP metadata. Requests are counted
 but never queued, because a request waiting behind higher priorities times out at
-the server (HTTP 408). Listing requests (``listing_requests``) are served before
-every download and each is cut after LISTING_REQUEST_SECONDS: a listing starved
+the server (HTTP 408). Listing requests (``listing_requests``) get a head start
+and each is cut after LISTING_REQUEST_SECONDS: a listing starved
 behind downloads for tens of minutes had its connection dropped by the server
 (10054, IncompleteRead; py-spy diagnosis 2026-11-30). TLS control packets and
 kernel buffering are outside Python: this is application transport shaping, not
@@ -34,10 +34,12 @@ NRT_ROOT = roots().collection("nrt")
 PRIORITIES = {'phi': 0, 'eui': 1, 'sta': 2, 'hmi': 3, 'aia': 4, 'hmimap': 5, 'gong': 6, 'adapt': 7}
 RATE = 500_000  # 4 decimal Mbps, shared by all clients and both directions.
 CHUNK = 8192
-OLD_TIER = 10  # transfers older than one day queue behind every recent transfer
-# Listings and their metadata are small and decide what to download, so they go before every download (all
-# priority_for values are >= 0). The total RATE still holds: a listing only takes the next slot.
+OLD_TIER = 10
 LISTING_PRIORITY = -1
+# A new high-priority read must not indefinitely preempt an open transfer.
+# Rank costs 8 ms per step (roughly half a chunk); listings get a 150 ms lead.
+# Keep the same order in the read-only poll and the atomic reservation.
+WAITER_ORDER = "created + CASE WHEN priority < 0 THEN -0.150 ELSE priority * 0.008 END, priority, created, token"
 # Whole-request limit of one listing request (one HTTP request per redirect hop: every socket of the hop, a proxy
 # CONNECT tunnel and the TLS socket over it included, shares its clock; different redirect hops are separate requests
 # with their own clocks and cuts), counted from its first paced read: connecting, the TLS handshake and sending the
@@ -72,7 +74,7 @@ DATABASE = database_path(NRT_ROOT)
 
 
 def priority_for(source, recent=True):
-    """Arbiter priority: recent data of every source before older data, then source rank."""
+    """Prefer recent data, then source rank, among reads arriving together."""
     return PRIORITIES[source] + (0 if recent else OLD_TIER)
 
 
@@ -299,7 +301,7 @@ class Budget:
             # A reboot resets the shared monotonic clock. At most one tiny read
             # is reserved ahead, so a multi-second future clock cannot be valid.
             if next_at>now+3:next_at=now
-            first=db.execute('SELECT token FROM waiters ORDER BY priority,created,token LIMIT 1').fetchone()[0]
+            first=db.execute(f'SELECT token FROM waiters ORDER BY {WAITER_ORDER} LIMIT 1').fetchone()[0]
             granted=first==token and next_at<=now
             if granted:
                 db.execute('UPDATE clock SET next=? WHERE id=1',(now+size/self.rate,))
@@ -331,7 +333,7 @@ class Budget:
                     if now-last_touch<0.5:
                         db=self.connection()
                         next_at=db.execute('SELECT next FROM clock WHERE id=1').fetchone()[0]
-                        first=db.execute('SELECT token FROM waiters WHERE heartbeat BETWEEN ? AND ? ORDER BY priority,created,token LIMIT 1',(now-3,now+3)).fetchone()
+                        first=db.execute(f'SELECT token FROM waiters WHERE heartbeat BETWEEN ? AND ? ORDER BY {WAITER_ORDER} LIMIT 1',(now-3,now+3)).fetchone()
                         if next_at>now or (first and first[0]!=token):
                             time.sleep(0.01)
                             continue
