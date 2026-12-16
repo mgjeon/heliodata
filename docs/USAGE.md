@@ -36,6 +36,8 @@ uv run --project C:/codes/heliodata --locked --no-sync python -m heliodata.colle
 uv run --project C:/codes/heliodata --locked --no-sync python -m heliodata.collect products
 ```
 
+`PHI-FDT-V03-observables`의 실제 수집에서만 병렬 성능을 시험하려면 제품 인자 뒤에 `--phi-trial-kbps 102.38`처럼 직전 3개 연결의 실측 속도(초당 1,000바이트 단위)를 넣는다. 수치는 실행할 때 측정한 값으로 바꾼다. 기본값은 3개 연결이다. 시험은 요청 범위 내 2024년 이후 미수집 파일을 6개 연결과 12개 연결에서 순서대로 최대 24개씩 받는다. 각 단계에서 24개가 모두 성공하고 처리량이 이전보다 10% 이상 높아야 해당 단계를 채택한다. 조건을 충족하지 못하면 이전 연결 수로 본 수집을 진행한다. 시험에서 받은 파일도 카탈로그에 등록한다. 이 설정은 해당 실행에만 적용되며 요청 간격과 총 전송률 상한은 유지한다. `--plan`에서는 시험 전송도 하지 않는다.
+
 - 카탈로그에 이미 있는 파일은 내려받지 않는다. 같은 파일을 두 프로젝트가 요청해도 한 번만 받는다.
   `files`로 받는 제공처 자료는 경로가 다르면 같은 파일명도 구분한다(예를 들어 WSA6의 R5.0과 R21.5).
 - 받은 파일은 `E:/raw`(카탈로그 경로 `f-raw/...`)에 rawarchive 배치 규칙대로 저장되고 카탈로그에 등록된다. 레이아웃 규칙이 없는 provider 파일은 `f-raw/archive/<host>/<provider 경로>`에 원래 이름으로 저장된다. 끝나면 `heliodata.lookup`이나 카탈로그로 찾는다.

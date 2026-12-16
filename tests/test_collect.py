@@ -18,6 +18,26 @@ from heliodata import (
 )
 
 
+@pytest.mark.parametrize("rates,expected", [([105], 3), ([160, 165], 6), ([180, 270], 12), ([160, None], 6)])
+def test_phi_trial_selection(monkeypatch, rates, expected):
+    left = [100_000_000]
+    clock = [0]
+    calls = []
+
+    def run(path, rule, *, workers, limit, **kwargs):
+        rate = rates[len(calls)]
+        calls.append(workers["soar"])
+        clock[0] += 100
+        left[0] -= (rate or 230) * 100000
+        return {"downloaded": limit} if rate else {"failed": 1, "downloaded": limit - 1}
+
+    monkeypatch.setattr(time, "monotonic", lambda: clock[0])
+    monkeypatch.setattr(sci_fetch, "run", run)
+    monkeypatch.setattr(collect, "tally", lambda *a: {"left_bytes_known": left[0]})
+    assert collect._phi_trials(None, ["scope"], 100, {}, lambda *a, **kw: None, print) == expected
+    assert calls == [6, 12][:len(rates)]
+
+
 def test_soar_gate_spaces_small_downloads(monkeypatch):
     now = [10.0]
     monkeypatch.setattr(time, "monotonic", lambda: now[0])

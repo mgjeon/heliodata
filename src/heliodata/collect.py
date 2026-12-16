@@ -351,6 +351,35 @@ def _soar_start_gate(interval=1.8):
     return wait
 
 
+def _phi_trials(path, scopes, baseline, options, update, progress):
+    """Time two bounded batches of real pending files, retaining every successful download."""
+    from . import sci_fetch
+
+    best = 3
+    trials = []
+    speed = baseline
+    previous = tally(path, scopes)["left_bytes_known"]
+    for workers in (6, 12):
+        update("fetching", phi_workers=workers, phi_trials=trials)
+        # Match the regular HTTP queue: sample the 2024+ block before the older observations.
+        start = time.monotonic()
+        result = sci_fetch.run(path, "all", scopes=tuple(scopes), limit=24, workers={"soar": workers},
+                               span=(datetime(2024, 1, 1, tzinfo=UTC).timestamp(),
+                                     datetime(2026, 8, 16, tzinfo=UTC).timestamp()),
+                               progress=progress, **options)
+        elapsed = time.monotonic() - start
+        current = tally(path, scopes)
+        size = previous - current["left_bytes_known"]
+        rate = size / elapsed / 1000
+        trials.append(dict(workers=workers, seconds=round(elapsed, 2), kBps=round(rate, 2), **result))
+        progress(str(trials[-1]))
+        if result.get("downloaded") != 24 or result.get("failed") or rate < speed * 1.10:
+            break
+        best, speed, previous = workers, rate, current["left_bytes_known"]
+    update("fetching", phi_workers=best, phi_trials=trials)
+    return best
+
+
 def collect(args, progress=print) -> dict:
     root = sci_archive.archive()
     path = on_demand.database(root)
@@ -384,6 +413,10 @@ def collect(args, progress=print) -> dict:
         on_demand.ensure_f_raw(root)
         update("fetching", scopes=scopes, counts=collect_runs.counts(result["plan"]))
         pacing = {"gate": _soar_start_gate()} if getattr(args, "name", None) == "PHI-FDT-V03-observables" else {}
+        if pacing and getattr(args, "phi_trial_kbps", None) and not result["plan"].get("listing_errors"):
+            options = dict(pacing, root=root, rate_mb=args.rate_mb)
+            selected = _phi_trials(path, scopes, args.phi_trial_kbps, options, update, progress)
+            pacing["workers"] = {"soar": selected}
         result["fetch"] = sci_fetch.run_until_complete(path, "all", scopes=tuple(scopes), rate_mb=args.rate_mb, root=root,
                                                        progress=progress, rest_s=args.rest, idle_passes=args.idle_passes, **pacing)
         result["done"] = tally(path, scopes)
@@ -413,6 +446,8 @@ def main(argv=None) -> int:
     files.add_argument("url", nargs="+")
     product = sub.add_parser("product", help="a named product over a period")
     product.add_argument("name")
+    product.add_argument("--phi-trial-kbps", type=float,
+                         help="PHI-FDT-V03-observables only: test 6/12 workers against measured 3-worker kB/s")
     product.add_argument("--start", type=_moment, required=True, help="UTC, e.g. 2019-08-18")
     product.add_argument("--stop", type=_moment, required=True, help="UTC, exclusive")
     images = sub.add_parser("images", help="list exposures, then fetch only --select file names",
@@ -438,6 +473,8 @@ def main(argv=None) -> int:
         parser.error("--by PROJECT is required (letters, digits, '.', '_', '-')")
     if args.what == "product":
         product_kind(args.name)
+        if args.phi_trial_kbps is not None and (args.name != "PHI-FDT-V03-observables" or not args.phi_trial_kbps > 0):
+            parser.error("--phi-trial-kbps requires PHI-FDT-V03-observables and a positive baseline")
         if args.stop <= args.start:
             parser.error("--stop must be after --start")
     try:
