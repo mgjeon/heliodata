@@ -83,6 +83,22 @@ def track(folder: Path, path: Path, args, scope: str, parts: int):
         raise
 
 
+def remaining_seconds(path, scopes, started, now, left):
+    """Estimate from recent completions of this invocation, excluding pre-existing holdings."""
+    if not left:
+        return None
+    marks = ",".join("?" * len(scopes))
+    with read_snapshot(path, timeout=2) as db:
+        count, first, last = db.execute(
+            f"SELECT count(*), min(updated), max(updated) FROM items WHERE scope IN ({marks}) "
+            "AND state IN ('downloaded','nofile') AND updated BETWEEN ? AND ?",
+            (*scopes, max(started, now - 900), now),
+        ).fetchone()
+    if count < 2 or last - first < 10 or now - last > 300:
+        return None
+    return round(left * (now - first) / (count - 1))
+
+
 def recent(folder: Path, path: Path, now: float):
     from .collect import tally
     from .nrt_dashboard import alive
@@ -103,6 +119,7 @@ def recent(folder: Path, path: Path, now: float):
                 continue
             if scopes:
                 run["counts"] = counts(tally(path, scopes, timeout=2))
+                run["remaining_seconds"] = remaining_seconds(path, scopes, run["started"], now, run["counts"]["left"])
         runs.append(run)
 
     def order(run):

@@ -99,6 +99,15 @@ const phases = {
   done: "완료", incomplete: "미완료", error: "오류", stopped: "중단"
 };
 
+function remaining(seconds) {
+  if (seconds == null) return "남은 시간 계산 중";
+  if (seconds < 60) return "1분 미만 남음";
+  if (seconds >= 86400) return `약 ${(seconds / 86400).toFixed(1)}일 남음`;
+  const minutes = Math.ceil(seconds / 60);
+  const hours = Math.floor(minutes / 60);
+  return "약 " + [hours && hours + "시간", minutes % 60 && minutes % 60 + "분"].filter(Boolean).join(" ") + " 남음";
+}
+
 function requests({requests: runs}) {
   if (!runs) return heading("요청 목록") + warning("수집 진행 상황을 읽지 못했습니다.");
   if (!runs.length) return heading("요청 목록") + '<p class="empty">진행 중인 요청이 없습니다.</p>';
@@ -123,7 +132,8 @@ function requests({requests: runs}) {
     }
     return fold("request-" + run.id,
       `<div class="line"><b>${name}</b><span class="${tone}">${status}${c?.nofile ? " · 미제공 " + num(c.nofile) : ""}</span></div>
-       <span class="dataset">${esc(run.label)}</span>${bar}`,
+       <div class="line"><span class="dataset">${esc(run.label)}</span>
+       ${run.phase === "fetching" && c?.left ? `<span class="eta">${remaining(run.remaining_seconds)}</span>` : ""}</div>${bar}`,
       `<p>요청 ${utc(run.started, true)}${run.ended ? "<br>종료 " + utc(run.ended, true) : ""}</p>
        ${detail}<p>${esc(run.request)}</p>`, "request");
   }).join("");

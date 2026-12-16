@@ -76,6 +76,7 @@ summary > span { color:var(--muted); }
 .request .line { gap:14px; }
 .request .line span { text-align:right; word-break:keep-all; }
 .request .dataset { white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.request .eta { flex:none; color:var(--ink); }
 .request .line:last-child { grid-column:1; color:var(--ink); }
 .request + .request { border-top:1px solid var(--line); }
 .empty { color:var(--muted); font-size:14px; padding:4px 0 10px; }

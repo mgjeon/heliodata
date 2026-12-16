@@ -6,7 +6,6 @@ from datetime import UTC, datetime
 
 import pytest
 
-
 from heliodata import (
     bulk_read,
     collect,
@@ -158,6 +157,20 @@ def test_live_progress_and_final_counts_survive_another_project_request(monkeypa
     assert reports["phomap"]["counts"]["held"] == 1
     assert all(row["phase"] == "done" for row in reports.values())
     assert collect_runs.recent(collect.LOCKS, path, time.time() + 3601) == []
+
+
+def test_remaining_time_uses_only_recent_completions_for_this_run(tmp_path):
+    path = tmp_path / "items.db"
+    with sqlite3.connect(path) as db:
+        db.execute("CREATE TABLE items(scope, state, updated)")
+        db.executemany("INSERT INTO items VALUES(?,?,?)", [
+            ("a", "downloaded", 100), ("a", "downloaded", 950), ("a", "held", 970),
+            ("a", "downloaded", 960), ("a", "nofile", 980), ("b", "downloaded", 985),
+        ])
+    assert collect_runs.remaining_seconds(path, ["a"], 951, 990, 10) == 300
+    assert collect_runs.remaining_seconds(path, ["a"], 0, 1010, 10) == 300
+    assert collect_runs.remaining_seconds(path, ["a"], 970, 990, 10) is None
+    assert collect_runs.remaining_seconds(path, ["a"], 0, 1300, 10) is None
 
 
 def test_waiting_and_interrupted_requests_are_distinct(_isolated_raw_archive):
