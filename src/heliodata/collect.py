@@ -26,6 +26,7 @@ import json
 import os
 import re
 import sys
+import threading
 import time
 from contextlib import closing, contextmanager
 from datetime import UTC, datetime, timedelta
@@ -174,6 +175,7 @@ def _aia_noon(name, first, stop, scope):
 
 # name -> (how a period is split into listings, lister(name, first, stop, scope), what it lists)
 PRODUCTS = {
+    "PHI-FDT-V03-observables": ("whole", on_demand.list_phi_fdt_v03, "SOAR PHI-FDT L2 R4/R5 V03, excluding Stokes"),
     "GONG-zqs": ("month", _gong("zqs"), "NSO GONG hourly mrzqs maps"),
     "GONG-nqs": ("month", _gong("nqs"), "NSO GONG rotation mrnqs maps (the folder of the first month)"),
     **{f"ADAPT-{key[len('adapt-'):]}": ("year" if yearly else "whole", _adapt(key), f"NSO ADAPT {folder}/, Carrington frame")
@@ -334,6 +336,21 @@ def tally(path: Path, scopes: list[str], *, timeout=60) -> dict:
     return out
 
 
+def _soar_start_gate(interval=1.8):
+    """Share ~2,000 starts/hour across the three workers, leaving bulk headroom for SOAR listings."""
+    lock = threading.Lock()
+    next_start = 0.0
+
+    def wait():
+        nonlocal next_start
+        with lock:
+            delay = next_start - time.monotonic()
+            if delay > 0:
+                time.sleep(delay)
+            next_start = time.monotonic() + interval
+    return wait
+
+
 def collect(args, progress=print) -> dict:
     root = sci_archive.archive()
     path = on_demand.database(root)
@@ -366,8 +383,9 @@ def collect(args, progress=print) -> dict:
 
         on_demand.ensure_f_raw(root)
         update("fetching", scopes=scopes, counts=collect_runs.counts(result["plan"]))
+        pacing = {"gate": _soar_start_gate()} if getattr(args, "name", None) == "PHI-FDT-V03-observables" else {}
         result["fetch"] = sci_fetch.run_until_complete(path, "all", scopes=tuple(scopes), rate_mb=args.rate_mb, root=root,
-                                                       progress=progress, rest_s=args.rest, idle_passes=args.idle_passes)
+                                                       progress=progress, rest_s=args.rest, idle_passes=args.idle_passes, **pacing)
         result["done"] = tally(path, scopes)
         counts = collect_runs.counts(result["done"])
         update("incomplete" if counts["left"] or counts["errors"] else "done", final=True, counts=counts)

@@ -126,6 +126,40 @@ def choose_phi(names: list[str], releases: dict[tuple[str, int], str]) -> list[t
     return out
 
 
+def list_phi_fdt_v03(name, first, stop, scope):
+    """SOAR FDT R4/R5 derived observables only. Keep incomplete sets and distinct IDs."""
+    from rawarchive.layout import phi
+    from .remote_products import soar_filename_url
+
+    items = []
+    for product in ("blos", "bmag", "binc", "bazi", "bamb", "icnt", "vlos"):
+        where = ("instrument='PHI' AND processing_level='L2' AND "
+                 f"file_name LIKE 'solo_L2_phi-fdt-{product}_%_V03%'")
+        totals = sci_archive._tap(f"SELECT count(*) AS n,sum(file_size) AS b FROM v_public_files WHERE {where}")[0][0]
+        rows, _ = sci_archive._tap(f"SELECT file_name,file_size FROM v_public_files WHERE {where}")
+        sizes = {row["file_name"]: int(row["file_size"]) for row in rows}
+        if len(sizes) != int(totals["n"]) or sum(sizes.values()) != int(totals["b"] or 0):
+            raise ValueError(f"Incomplete SOAR listing for {product} V03")
+        for filename, size in sizes.items():
+            match = re.fullmatch(rf"solo_L2_phi-fdt-{product}_(\d{{8}}T\d{{6}})_V03_\d+\.fits", filename)
+            if not match:
+                raise ValueError(f"Unexpected PHI filename: {filename}")
+            stamp = datetime.strptime(match[1], "%Y%m%dT%H%M%S").replace(tzinfo=UTC)
+            if not first <= stamp < stop:
+                continue
+            day = match[1][:8]
+            if "20240101" <= day <= "20251231":
+                release = "R4"
+            elif "20220408" <= day <= "20231231" or "20260101" <= day <= "20260815":
+                release = "R5"
+            else:
+                raise ValueError(f"Outside R4/R5: {filename}")
+            items.append({"key": f"PHI-{product}", "name": filename, "observed": stamp.timestamp(),
+                          "bytes": size, "exact": 1, "target": on_f(phi(filename, release)),
+                          "source": {"kind": "soar", "url": soar_filename_url(filename)}, "scope": scope})
+    return items, f"{len(items)} FDT V03 files, excluding Stokes"
+
+
 def list_phi(product: str, first: datetime, stop: datetime, scope: str, releases: dict) -> tuple[list[dict], str]:
     """SOAR PHI-FDT L2 `product` files observed in [first, stop), chosen by choose_phi."""
     from rawarchive.layout import phi

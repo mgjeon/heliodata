@@ -5,6 +5,27 @@ from datetime import UTC, datetime
 from heliodata import on_demand, raw_catalog, sci_archive
 
 
+def test_phi_fdt_v03_product_scope(monkeypatch):
+    def tap(query):
+        product = query.split("phi-fdt-")[1].split("_")[0]
+        assert product != "stokes" and "_V03%" in query
+        if "count(*)" in query:
+            return [{"n": 2, "b": 6000}], ""
+        return [{"file_name": f"solo_L2_phi-fdt-{product}_{stamp}_V03_0000000001.fits", "file_size": 3000}
+                for stamp in ("20220408T000000", "20241218T031503")], ""
+
+    monkeypatch.setattr(sci_archive, "_tap", tap)
+    start = datetime(2022, 4, 8, tzinfo=UTC)
+    stop = datetime(2026, 8, 16, tzinfo=UTC)
+    rows, _ = on_demand.list_phi_fdt_v03("", start, stop, "request")
+    assert len(rows) == 14
+    assert {r["key"] for r in rows} == {"PHI-" + k for k in "blos bmag binc bazi bamb icnt vlos".split()}
+    assert all("/R5/" in r["target"] if "20220408" in r["name"] else "/R4/" in r["target"] for r in rows)
+    assert all(r["target"].startswith("f-raw/") and r["scope"] == "request" for r in rows)
+    before, _ = on_demand.list_phi_fdt_v03("", start, datetime(2024, 12, 18, 3, 15, 3, tzinfo=UTC), "request")
+    assert len(before) == 7
+
+
 def test_f_raw_files_are_classified_like_the_archive_root_and_keep_their_path():
     relative = "f-raw/sci/sdo/mdi/fd_M_96m_lev182/jsoc/2010/06/01/mdi.fd_M_96m_lev182.29385.data.fits"
     row = raw_catalog.describe(None, relative, 30000, 1.0)

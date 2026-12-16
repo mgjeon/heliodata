@@ -6,6 +6,7 @@ from datetime import UTC, datetime
 
 import pytest
 
+
 from heliodata import (
     bulk_read,
     collect,
@@ -16,6 +17,19 @@ from heliodata import (
     sci_archive,
     sci_fetch,
 )
+
+
+def test_soar_gate_spaces_small_downloads(monkeypatch):
+    now = [10.0]
+    monkeypatch.setattr(time, "monotonic", lambda: now[0])
+    monkeypatch.setattr(time, "sleep", lambda delay: now.__setitem__(0, now[0] + delay))
+    wait = collect._soar_start_gate()
+    wait()
+    wait()
+    assert now[0] == pytest.approx(11.8)
+    now[0] += 10
+    wait()
+    assert now[0] == pytest.approx(21.8)
 
 
 @pytest.fixture(autouse=True)

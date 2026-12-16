@@ -1,5 +1,7 @@
 # HELIODATA 사용법
 
+Paseo 데스크톱에서 **Ctrl+K → 연구 Studio**로 [localhost:8765](http://localhost:8765/)를 연다. 포트와 접속 상태는 **연구 Studio: 사이트·서비스 관리**에서 확인한다.
+
 HELIODATA는 공통 라이브러리다. 다른 프로젝트는 이 패키지의 명령을 직접 실행해 자료를 조회(`heliodata.lookup`)하고 수집(`heliodata.collect`)한다. HELIODATA 작업 세션에 요청하거나 알릴 일은 없다. 중복 수집 차단, 접속 허용 목록, JSOC 요청 제한, 대량 읽기 조율은 모두 코드가 맡는다.
 
 ## 보유 자료 조회
@@ -29,6 +31,8 @@ uv run --project C:/codes/heliodata --locked --no-sync python -m heliodata.colle
 uv run --project C:/codes/heliodata --locked --no-sync python -m heliodata.collect --by merona files https://spdf.gsfc.nasa.gov/pub/data/omni/low_res_omni/omni2_2019.dat
 # 이름 있는 제품의 기간(목록: collect products)
 uv run --project C:/codes/heliodata --locked --no-sync python -m heliodata.collect --by merona product GONG-zqs --start 2019-08-18 --stop 2019-11-01
+# SOAR PHI-FDT L2 R4·R5 V03 7종(blos, bmag, binc, bazi, bamb, icnt, vlos). Stokes 제외, 종료일 미포함.
+uv run --project C:/codes/heliodata --locked --no-sync python -m heliodata.collect --by aisfm-next --plan product PHI-FDT-V03-observables --start 2022-04-08 --stop 2026-08-16
 uv run --project C:/codes/heliodata --locked --no-sync python -m heliodata.collect products
 ```
 
