@@ -215,12 +215,32 @@ def cached_aia_absences(root, slots, observed, channel, now):
 
 
 def collector_statuses(root):
+    from .nrt_queue import queue_path
+    from .nrt_queue_metrics import read_snapshot
+
     status_paths={'so-eui174':'eui/status.json','so-eui304':'eui/status.json',
                   'so-phi':'solar-raw/phi/status.json','sta':'euvi/stereo-a/status.json'}
     statuses={k:read(root/'manifests/operations/acquisition'/p,{}) for k,p in status_paths.items()}
     statuses['hmi']=read(root/'sdo/metadata/status.json',{})
     for family in ('hmimap','gong'):
         statuses[family]=read(root/'manifests/operations/acquisition/maps'/('hmi' if family=='hmimap' else family)/'status.json',{})
+    # Keep the log intact. Only suppress transfers confirmed complete for the same queue item.
+    def transfer(error):
+        if error.get('stage') == 'download' and error.get('candidate') and error.get('product'):
+            return error['product'], error['candidate']
+
+    keys = {transfer(e) for status in statuses.values() for e in status.get('errors', [])}
+    keys.discard(None)
+    if keys:
+        try:
+            with read_snapshot(queue_path(root), timeout=1) as db:
+                done = {key for key in keys if db.execute(
+                    "SELECT 1 FROM items WHERE product=? AND item=? AND state='done'", key).fetchone()}
+        except (OSError, sqlite3.Error):
+            return statuses
+        for status in statuses.values():
+            if status.get('errors'):
+                status['errors'] = [e for e in status['errors'] if transfer(e) not in done]
     return statuses
 
 

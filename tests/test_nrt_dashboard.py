@@ -164,6 +164,34 @@ def test_fits_transfer_faults_are_temporary_but_invalid_fits_are_errors():
     assert not retry_error({'error': 'Empty or corrupt FITS file'})
 
 
+def test_recovered_transfer_clears_only_its_own_warning(tmp_path):
+    from heliodata.nrt_dashboard import build_quick
+    from heliodata.nrt_queue import queue_path
+
+    queue = queue_path(tmp_path)
+    queue.parent.mkdir(parents=True)
+    marker = tmp_path / 'sdo/metadata/status.json'
+    marker.parent.mkdir(parents=True)
+    error = dict(stage='download', product='HMI', candidate='a', error='Incomplete JSOC segment',
+                 at=datetime.fromtimestamp(START, UTC).isoformat())
+
+    def state(*errors):
+        marker.write_text(json.dumps(dict(errors=errors)))
+        model = build_quick(tmp_path, START+120, done={}, bw=dict(clients=[dict(source='hmi')]))
+        return next(row['state'] for row in model['rows'] if row['id']=='hmi')
+
+    with sqlite3.connect(queue) as db:
+        db.execute('CREATE TABLE items(product, item, state)')
+        db.executemany('INSERT INTO items VALUES (?,?,?)', [('HMI','a','failed'), ('daily','a','done'), ('HMI','b','failed')])
+        db.commit()
+        assert state(error) == '오류'
+        db.execute("UPDATE items SET state='done' WHERE item='a'")
+        db.commit()
+        assert state(error) == '수집 중'
+        assert state(error, dict(error, candidate='b')) == '오류'
+        assert state(error, dict(error, stage='listing')) == '오류'
+
+
 def test_quick_model_reads_the_queue_and_never_touches_originals(tmp_path, monkeypatch):
     import heliodata.nrt_dashboard as module
     from heliodata.nrt_dashboard import build_quick
