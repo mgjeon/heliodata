@@ -163,6 +163,16 @@ serves = "STEREO-A SECCHI monthly minimum backgrounds (COR2 total brightness)"
 approved = "MERONA request (corona-euv-wl-overlay), user 2026-12-13"
 
 [[source]]
+prefix = "https://p3sc.oma.be/"
+serves = "PROBA-3 ASPIICS science archive and selected FITS files"
+approved = "MERONA user, 2026-12-17, search and selected records"
+
+[[source]]
+prefix = "https://lasco-www.nrl.navy.mil/lz/level_05/"
+serves = "NRL SOHO LASCO C1/C2/C3 and EIT Level 0.5 listings and FITS files"
+approved = "MERONA user, 2026-12-17, search and selected records"
+
+[[source]]
 prefix = "https://umbra.nascom.nasa.gov/pub/lasco_level05/"
 serves = "SOHO LASCO Level 0.5 images and their daily header listings"
 approved = "MERONA request (corona-euv-wl-overlay), user 2026-12-12"

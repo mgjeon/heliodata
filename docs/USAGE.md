@@ -29,7 +29,19 @@ uv run --project C:/codes/heliodata --locked --no-sync python -m heliodata.searc
 uv run --project C:/codes/heliodata --locked --no-sync python -m heliodata.search hmi-cr 2311 2313
 ```
 
-UTC는 시작 포함, 종료 제외로 최대 7일이고 CR은 양끝을 포함해 최대 25개다. 출력 JSON 목록의 `name`이 파일 식별자다. `utc`는 JSOC 영상의 T_OBS, PHI·EUI·EUVI의 목록상 시작 시각, GONG·ADAPT의 파일명 시각이다. 회전 지도는 `rotation`을 쓴다. EUI는 SIDC 일별 원격 목록과 보유한 Release 7.0 공식 명단의 교집합이다.
+UTC는 시작 포함, 종료 제외로 최대 7일이고 CR은 양끝을 포함해 최대 25개다. 출력 JSON 목록의 `name`이 파일 식별자다. `utc`는 JSOC 영상의 T_OBS, PHI·EUI·SECCHI·EIT·LASCO·Metis·ASPIICS의 목록상 시작 시각, GONG·ADAPT의 파일명 시각이다. 회전 지도는 `rotation`을 쓴다. EUI는 SIDC 일별 원격 목록과 보유한 Release 7.0 공식 명단의 교집합이다.
+
+| 제품 키 | 검색 대상 |
+| --- | --- |
+| `mdi-m`, `mdi-ic` | JSOC의 SOHO/MDI `mdi.fd_M_96m_lev182`, `mdi.fd_Ic` data 세그먼트 |
+| `eit-171`, `eit-195`, `eit-284`, `eit-304` | NRL Level 0.5 일별 c4 목록의 SOHO/EIT 전면 영상 |
+| `lasco-c1`, `lasco-c2`, `lasco-c3` | NRL Level 0.5 일별 SOHO/LASCO 영상. C1은 1997-06-01 등 과거 날짜에서 조회 |
+| `euvi-195`, `euvib-195` 등 | STEREO SSC의 A·B SECCHI/EUVI. 두 기체 모두 171·195·284·304 Å 지원 |
+| `sta-cor1`, `sta-cor2`, `stb-cor1`, `stb-cor2` | STEREO SSC의 A·B SECCHI COR1·COR2 Level 0 개별 노출 |
+| `metis-image`, `metis-tb`, `metis-pb` | SOAR의 Solar Orbiter/Metis L2 VL image·tB·pB 최신판 |
+| `aspiics-l1`, `aspiics-l2`, `aspiics-bt`, `aspiics-pb` | P3SC에서 공개한 PROBA-3/ASPIICS L1·L2 광대역, L3 총밝기·편광밝기. 관측별로 공개 폴더에 있는 최신판만 표시 |
+
+NRL 접속 실패 시 UMBRA 목록을 시도한다. EIT·LASCO의 과거 영상 한 건을 수집할 때 SOHO 수신 거리가 필요한 구형 FITS를 위해 해당 연도의 JPL Horizons SOHO 궤도표가 보관소에 없으면 한 파일을 함께 받는다. 올해 자료는 기존 궤도 수집 주기를 따른다. 궤도 미확보 시에도 원본 영상은 유지한다.
 
 같은 명령에 `--by 프로젝트명 --select 파일명`을 붙이면 제공처에서 다시 확인한 한 건을 `heliodata.collect`의 단일 파일 경로로 받는다. 대량 수집이 끝날 때까지 기다리지 않는다. 대량 수집기와 단일 파일 수집기가 같은 파일명으로 동시에 전송하지 않도록 파일 잠금을 공유한다. 중복 검사, 제공처 요청 제한, FITS 검증, 카탈로그 등록은 그대로 적용한다. 파일 잠금 도입 전에 시작된 구버전 수집기가 같은 파일을 확보할 예정이면 해당 파일을 기다린다. 여러 건을 받을 때에는 아래 수집 명령을 쓴다.
 

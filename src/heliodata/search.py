@@ -6,9 +6,10 @@ import re
 from datetime import UTC, datetime, timedelta
 from pathlib import PurePosixPath
 
-from . import collect
+from . import collect, instrument_search
 from . import sci_archive as archive
 
+MDI = {"mdi-m": "mdi.fd_M_96m_lev182", "mdi-ic": "mdi.fd_Ic"}
 HMI = {
     "hmi-720s": "hmi.M_720s",
     "hmi-ic": "hmi.Ic_720s",
@@ -24,6 +25,8 @@ AIA = {f"aia-{w}": w for w in (94, 131, 171, 193, 211, 304, 335, 1600, 1700)}
 DAILY = {"hmi": archive.DAILY["polfil"], "hmi-nrt": archive.DAILY_NRT["polfil-nrt"]}
 PRODUCTS = (
     set(HMI)
+    | set(MDI)
+    | instrument_search.PRODUCTS
     | set(ADAPT)
     | set(AIA)
     | set(DAILY)
@@ -52,6 +55,8 @@ def _jsoc(key, first, stop):
     if wave:
         series = "aia.lev1_uv_24s" if wave >= 1600 else "aia.lev1_euv_12s"
         segment = "image"
+    elif key in MDI:
+        series, segment = MDI[key], "data"
     elif key in DAILY:
         series, segment = DAILY[key]
     else:
@@ -65,7 +70,7 @@ def _jsoc(key, first, stop):
             if not segment:
                 raise ValueError("Ambiguous HMI continuum segment")
     # Search by slot with padding, then cut on the actual observation timestamp.
-    pad = timedelta(minutes=12 if not wave else 1)
+    pad = timedelta(minutes=96 if key in MDI else 12 if not wave else 1)
 
     def slot(t):
         return Time(t).tai.strftime("%Y.%m.%d_%H:%M:%S_TAI")
@@ -264,7 +269,9 @@ def listing(key, start, end):
     first, stop = first.astimezone(UTC), stop.astimezone(UTC)
     if not timedelta(0) < stop - first <= timedelta(days=7, seconds=1):
         raise ValueError("Invalid time window")
-    if key in AIA:
+    if key in instrument_search.PRODUCTS:
+        return instrument_search.listing(key, first, stop)
+    if key in AIA or key in MDI:
         # Keep each 12 s series request well below the 5000-record limit.
         items = []
         while first < stop:
@@ -347,7 +354,13 @@ def _execute(args,parser,state):
         rest=600.0,
         idle_passes=1,
     )
-    print(json.dumps(collect.collect(request)["done"]))
+    done = collect.collect(request)["done"]
+    if args.product in instrument_search.SOHO:
+        try:
+            collect.soho_ephemeris(datetime.fromtimestamp(item["observed"], UTC).year)
+        except (OSError, ValueError):
+            done["orbit"] = "unavailable"
+    print(json.dumps(done))
 
 
 if __name__ == "__main__":

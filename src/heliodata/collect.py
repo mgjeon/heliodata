@@ -463,6 +463,35 @@ def transfer_lock(name):
             msvcrt.locking(stream.fileno(), msvcrt.LK_UNLCK, 1)
 
 
+def soho_ephemeris(year):
+    """Resolve the orbit for a selected SOHO exposure lacking DSUN_OBS."""
+    from dataclasses import replace
+    from datetime import date
+
+    from . import lookup, raw_catalog, series
+    from .transfer_progress import phase
+
+    if not 1996 <= year < datetime.now(UTC).year:
+        return
+    name = f"horizons_soho_{year}.txt"
+    with transfer_lock(name):
+        if lookup.ephemeris("soho", year):
+            return
+        phase("Retrieving SOHO ephemeris")
+        item = next(
+            i
+            for i in series.horizons(date(year, 1, 1), date(year + 1, 1, 1))
+            if i.target.endswith("/" + name)
+        )
+        require_approved(item.url)
+        root = sci_archive.archive()
+        on_demand.ensure_f_raw(root)
+        item = replace(item, target=on_demand.on_f(PurePosixPath(item.target)))
+        result = series.collect(iter([item]), root=root, progress=lambda _: None)
+        if result["failed"] or raw_catalog.register([root / item.target], root) != 1:
+            raise ValueError("SOHO orbit unavailable")
+
+
 def collect(args, progress=print) -> dict:
     if getattr(args, "interactive", False):
         return _interactive(args, progress)
