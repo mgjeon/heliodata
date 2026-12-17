@@ -296,7 +296,14 @@ def main():
     parser.add_argument("stop")
     parser.add_argument("--select")
     parser.add_argument("--by")
+    parser.add_argument("--progress", action="store_true", help="Stream JSON transfer progress with --select")
     args = parser.parse_args()
+    from .transfer_progress import monitor
+    with monitor(args.progress and args.select) as state:
+        _execute(args,parser,state)
+
+
+def _execute(args,parser,state):
     items = {i["name"]: i for i in listing(args.product, args.start, args.stop)}
     if not args.select:
         print(
@@ -318,6 +325,8 @@ def main():
     if not re.fullmatch(r"[A-Za-z0-9_.-]+", args.by or "") or args.select not in items:
         parser.error("Require --by and an exact listed file")
     item = items[args.select]
+    if state is not None and item.get("exact"):
+        state["total"]=item.get("bytes")
     # Use the same product label as the STEREO science collector.
     if args.product.startswith("euvi-"):
         item["key"] = "STEREO-EUVI"

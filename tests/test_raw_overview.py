@@ -84,3 +84,13 @@ def test_eui_files_carry_the_sidc_release_that_lists_them(tmp_path):
     assert len(report["issues"]["eui_outside_releases"]) == 1
 
 
+
+
+def test_aia_uv_channel_is_not_a_calendar_year():
+    from heliodata.raw_overview import classify
+
+    for wave in (1600,1700):
+        row=classify(f"sci/sdo/aia/lev1_uv_24s/{wave}/jsoc/2026/06/29/aia.lev1_uv_24s.46683262.image.fits")
+        assert row["observation"]==f"lev1_uv_24s/{wave}"
+        assert row["provider"]=="jsoc"
+        assert row["day"].isoformat()=="2026-06-29"

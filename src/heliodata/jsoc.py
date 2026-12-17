@@ -493,6 +493,8 @@ def _download_atomic(url: str, destination: Path, timeout: int = 600) -> tuple[s
     request = Request(url, headers={"User-Agent": "PHOMAP/0.4"})
     try:
         with urlopen(request, timeout=timeout) as response, partial.open("wb") as output:
+            from .transfer_progress import receiving
+            receiving(partial, getattr(response, "headers", None))
             while True:
                 chunk = response.read(1024 * 1024)
                 if not chunk:
@@ -551,6 +553,8 @@ def _download_atomic_normalized(
     try:
         if not _fetched_direct(url, raw):
             with urlopen(request, timeout=timeout) as response, raw.open("wb") as output:
+                from .transfer_progress import receiving
+                receiving(raw, getattr(response, "headers", None))
                 while True:
                     chunk = response.read(1024 * 1024)
                     if not chunk:
@@ -561,6 +565,8 @@ def _download_atomic_normalized(
             raw_sha256 = digest.hexdigest()
         else:
             size, raw_sha256 = raw.stat().st_size, _sha256_file(raw)
+        from .transfer_progress import phase
+        phase("Verifying FITS", completed_bytes=size)
         # ``memmap=False`` is required here: compressed HMI segments can leave
         # an mmap-backed HDU alive after validation, which prevents Windows
         # from removing the partial file during retry/cleanup.

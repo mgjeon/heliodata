@@ -398,6 +398,7 @@ def _legacy_pending(path, name):
 def _interactive(args, progress):
     """Fetch one revalidated search result without changing any bulk request scope."""
     from . import lookup, raw_catalog, sci_fetch
+    from .transfer_progress import phase
     from .sci_transfer import ByteLimit
 
     if args.what != "images" or len(args.selected_items) != 1 or args.plan:
@@ -414,6 +415,7 @@ def _interactive(args, progress):
     scope = request_scope(args.by, args)
     result = {"files": 1, "held": 0, "nofile": 0, "failed": 0, "left": 1}
     with collect_runs.track(LOCKS, path, args, scope, 1) as update:
+        phase("Checking for an existing transfer")
         while _legacy_pending(path, name):
             time.sleep(1)
         with transfer_lock(name):
@@ -424,9 +426,11 @@ def _interactive(args, progress):
                 row = (item["key"], name, item["observed"], item["target"], json.dumps(item["source"]),
                        0, item["bytes"], item["exact"])
                 started = time.monotonic()
+                phase("Downloading")
                 target = sci_fetch.transfer(row, root)
                 if target is None:
                     raise ValueError("Provider has no file for this record")
+                phase("Registering file")
                 if raw_catalog.register([target], root) != 1:
                     raise ValueError("Selected file could not be catalogued")
                 delay = ByteLimit(args.rate_mb).delay(target.stat().st_size, started, time.monotonic())

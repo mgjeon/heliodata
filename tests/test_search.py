@@ -166,3 +166,20 @@ def test_transfers_only_serialize_matching_names(tmp_path, monkeypatch):
             assert pool.submit(claim, "b.fits").result(timeout=2)
             assert not same.done()
         assert same.result(timeout=2)
+
+
+def test_progress_reports_real_bytes_only_when_enabled(tmp_path, capsys):
+    from heliodata.transfer_progress import monitor, phase, receiving
+
+    path = tmp_path / "sample.part"
+    path.write_bytes(b"test")
+    with monitor(False):
+        receiving(path)
+        phase("Downloading")
+    assert not capsys.readouterr().out
+    with monitor(True) as state:
+        receiving(path, {"Content-Length": "8"})
+        assert state["file"] == (path, 8)
+        phase("Verifying FITS", completed_bytes=path.stat().st_size)
+    events = [json.loads(s) for s in capsys.readouterr().out.splitlines()]
+    assert events[-1] == {"phase": "Verifying FITS", "received": 4, "total": 4}

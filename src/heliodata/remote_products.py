@@ -193,6 +193,8 @@ def _fetch_soar_fits(url: str, path: Path) -> dict:
     response_format=None
     try:
         with (open_url(url, 120) if is_direct(url) else urlopen(url, timeout=120)) as response:
+            from .transfer_progress import receiving
+            receiving(partial, getattr(response,"headers",None))
             prefix=response.read(512);stream=_PrefixedStream(prefix,response)
             headers=getattr(response,'headers',{})
             if prefix.startswith((b'SIMPLE  =',b'XTENSION=')):

@@ -63,6 +63,8 @@ def curl_jsoc_to_file(url: str, path: Path) -> None:
 def curl_to_file(url: str, path: Path, redirects: int | None = None) -> None:
     """--fail refuses an error page, and curl itself reports a transfer cut short of its Content-Length. `redirects` caps the
     redirects followed (0: none, curl fails on one)."""
+    from .transfer_progress import receiving
+    receiving(path)
     cap = [] if redirects is None else ["--max-redirs", str(redirects)]
     done = subprocess.run(["curl", "--fail", "--location", *cap, "--silent", "--show-error", "--connect-timeout", "20", "--max-time", str(SECONDS),
                            "--output", str(path), url], capture_output=True, text=True)

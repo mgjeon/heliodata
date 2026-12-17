@@ -114,7 +114,10 @@ def classify(relative: str) -> dict | None:
     top = parts[0]
     if top in ("sci", "nrt") and len(parts) >= 5:
         folders = parts[2:-1]
-        dated = next((i for i, p in enumerate(folders) if DAY.match(p) or p == "variants"), len(folders))
+        # Four-digit wavelengths (AIA 1600, 1700) are not calendar years.
+        dated = next((i for i, p in enumerate(folders) if p == "variants" or
+                      (DAY.match(p) and i + 2 < len(folders) and folders[i+1].isdigit() and folders[i+2].isdigit())),
+                     len(folders))
         kind = folders[:dated]
         instrument = parts[2].upper()
         # The last folder before the dates is the provider or release (jsoc, ssc, sidc-V00, soar-V03, R5, mps ...).
