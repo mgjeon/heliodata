@@ -20,6 +20,19 @@ uv run --project C:/codes/heliodata --locked --no-sync python -m heliodata.looku
 
 결과에 절대 경로, 바이트 수, SHA-256, 파일 식별자(JSOC는 DRMS ID), 관측 시각이 포함된다. 관측 시각이 없는 제품은 해당 값이 비어 있다. 반환된 경로로 원본을 연다.
 
+## 제공처 목록 검색과 단일 파일 수집
+
+`heliodata.search`는 로컬 보유 여부와 별개로 제공처 목록을 조회한다. 검색은 수집 잠금을 기다리지 않으며 FITS를 내려받지 않는다. 사용 가능한 제품 키는 `--help`에 나온다.
+
+```powershell
+uv run --project C:/codes/heliodata --locked --no-sync python -m heliodata.search aia-193 2026-06-29T19:00:00Z 2026-06-29T21:00:00Z
+uv run --project C:/codes/heliodata --locked --no-sync python -m heliodata.search hmi-cr 2311 2313
+```
+
+UTC는 시작 포함, 종료 제외로 최대 7일이고 CR은 양끝을 포함해 최대 25개다. 출력 JSON 목록의 `name`이 파일 식별자다. `utc`는 JSOC 영상의 T_OBS, PHI·EUI·EUVI의 목록상 시작 시각, GONG·ADAPT의 파일명 시각이다. 회전 지도는 `rotation`을 쓴다. EUI는 SIDC 일별 원격 목록과 보유한 Release 7.0 공식 명단의 교집합이다.
+
+같은 명령에 `--by 프로젝트명 --select 파일명`을 붙이면 제공처에서 다시 확인한 한 건을 `heliodata.collect`의 수집 대기열로 보낸다. 기존 중복 검사와 요청 제한, 카탈로그 등록을 따른다. 여러 건을 받을 때에는 아래 수집 명령을 쓴다.
+
 ## 없는 자료 수집
 
 없는 자료는 `heliodata.collect`로 직접 받는다. `--by`에 프로젝트 이름을 적는다. `--plan`을 붙이면 목록과 수량만 확인하고 내려받지 않는다. 대량 수집이면 먼저 `--plan`으로 수량을 확인해 사용자에게 알린다.

@@ -527,8 +527,8 @@ def verify_euvi304_gaps(report: dict) -> None:
     report["provider_check"] = {"summaries": checked, "failures": failures}
 
 
-def list_euvi(first: datetime, stop: datetime, scope: str) -> tuple[list[dict], str]:
-    """Every STEREO-A EUVI science image 304/195/171 without missing blocks; mark_hourly then marks the hourly choice."""
+def list_euvi(first: datetime, stop: datetime, scope: str, *, waves=EUVI_WAVES) -> tuple[list[dict], str]:
+    """Selected STEREO-A EUVI science bands without missing blocks. The hourly archive defaults to 304/195/171."""
     from rawarchive.layout import euvi
 
     from .stereo_catalog import discover_euvi
@@ -537,7 +537,7 @@ def list_euvi(first: datetime, stop: datetime, scope: str) -> tuple[list[dict], 
     items, gaps = [], 0
     for row in found["records"]:
         wave = int(row["wavelength"])
-        if wave not in EUVI_WAVES:
+        if wave not in waves:
             continue
         if int(row.get("missing_blocks_catalog", 0)):
             gaps += 1

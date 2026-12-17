@@ -45,7 +45,7 @@ def parse_science_catalog(text):
         supported=bool(re.fullmatch(r'\d{8}_\d{6}_n[45]euA\.fts',fields[0]))
         actual=datetime.strptime(fields[1],'%Y/%m/%d %H:%M:%S').replace(tzinfo=UTC)
         wave=int(fields[7]);missing=int(fields[14])
-        if wave not in (171,195,304):continue
+        if wave not in (171,195,284,304):continue
         rows.append({'filename':fields[0],'observed_at':actual.isoformat(),'catalog_dateobs_utc':actual.isoformat(),
             'wavelength':wave,'exposure_seconds_catalog':float(fields[3]),'missing_blocks_catalog':missing,
             'destination_catalog':fields[10],'catalog_line':number,'stream':'science',
