@@ -318,19 +318,19 @@ def main():
     if not re.fullmatch(r"[A-Za-z0-9_.-]+", args.by or "") or args.select not in items:
         parser.error("Require --by and an exact listed file")
     item = items[args.select]
-    # The science archive uses EUVI* keys only for its hourly subset.
-    # An explicitly selected science frame must not inherit that filter.
+    # Use the same product label as the STEREO science collector.
     if args.product.startswith("euvi-"):
         item["key"] = "STEREO-EUVI"
     if "url" in item["source"]:
         collect.require_approved(item["source"]["url"])
     if not item["target"].startswith(collect.on_demand.F_RAW + "/"):
         item["target"] = collect.on_demand.on_f(PurePosixPath(item["target"]))
-    # Send exactly one freshly listed item through the normal collection and catalog path.
+    # A single verified selection can proceed alongside a bulk run.
     request = argparse.Namespace(
         what="images",
         instrument=args.product,
-        quantity="selected",
+        quantity="interactive",
+        interactive=True,
         by=args.by,
         selected_items=[item],
         plan=False,

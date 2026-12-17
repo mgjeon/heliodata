@@ -461,12 +461,38 @@ class Progress:
                 "rate_bytes_s": recent_bytes / elapsed, "lanes": lanes, "eta": eta, "running": True}
 
 
+def transfer(row, root, listed=None):
+    """Fetch and verify one record under the caller's file lock."""
+    from .sci_transfer import fetch_listed
+
+    source, target = json.loads(row[4]), root / row[3]
+    if target.is_file():
+        return target
+    if source["kind"] == "jsoc":
+        if listed is None:
+            (series, segment, wave, _), members = next(iter(jsoc_groups([row]).items()))
+            listed = list_group(series, segment, wave, members)
+        found = listed.get(source["recnum"])
+        if found is None:
+            raise ValueError("record not in its group listing")
+        result = fetch_listed(source["series"], found, source["segment"], primary_keys(source["series"]), source["recnum"], target)
+        if result["status"] == "no file":
+            return None
+    elif source["kind"] == "sidc":
+        fetch_eui(row[1], None, target, None, source.get("datasum"))
+    elif lane_of(row) == "sidc":
+        fetch_eui(row[1], source["url"], target, int(row[6]) if row[6] is not None and row[7] else None)
+    else:
+        fetch_http(source["kind"], source["url"], target)
+    return target
+
+
 def run(path: Path, rule: str, *, keys: tuple[str, ...] | None = None, rate_mb: float = 20.0, workers=None, limit: int | None = None,
         progress=print, root: Path | None = None, snapshot: Path | None = None, every: float = 60.0, stage: int = 1,
         gate=None, span: tuple[float, float] | None = None, scopes: tuple[str, ...] | None = None) -> dict:
     """Download the rows `wanted` gives, each source lane (LANES, lane_workers) in its own workers under one byte rate. With `snapshot`, the overall progress (Progress) is written there at least every `every`
     seconds and once at the end (`running` false). `gate` (a DiskGate; none by default) is passed before every download starts."""
-    from .sci_transfer import FAILURES, ByteLimit, fetch_listed, over_jsoc_limit
+    from .sci_transfer import FAILURES, ByteLimit, over_jsoc_limit
 
     root = root or archive()
     limiter = ByteLimit(rate_mb)
@@ -521,34 +547,17 @@ def run(path: Path, rule: str, *, keys: tuple[str, ...] | None = None, rate_mb: 
             except OSError:
                 pass
 
-        def one_http(row):
-            source, target = json.loads(row[4]), root / row[3]
+        def one_file(row, listed=None):
+            from .collect import transfer_lock
+
             rest(lane_of(row))
             if gate:
                 gate()
-            started = time.monotonic()
-            if source["kind"] == "sidc":
-                fetch_eui(row[1], None, target, None, source.get("datasum"))
-            elif lane_of(row) == "sidc":
-                fetch_eui(row[1], source["url"], target, int(row[6]) if row[6] is not None and row[7] else None)
-            else:
-                fetch_http(source["kind"], source["url"], target)
-            pace(target, started)
-            return target
-
-        def one_jsoc(row, listed):
-            source, target = json.loads(row[4]), root / row[3]
-            rest("jsoc")
-            if gate:
-                gate()
-            started = time.monotonic()
-            found = listed.get(source["recnum"])
-            if found is None:
-                raise ValueError("record not in its group listing")
-            result = fetch_listed(source["series"], found, source["segment"], primary_keys(source["series"]), source["recnum"], target)
-            if result["status"] == "no file":
-                return None
-            pace(target, started)
+            with transfer_lock(row[1]):
+                started = time.monotonic()
+                target = transfer(row, root, listed)
+            if target is not None:
+                pace(target, started)
             return target
 
         def settle(future, row):
@@ -587,7 +596,7 @@ def run(path: Path, rule: str, *, keys: tuple[str, ...] | None = None, rate_mb: 
         pools = {name: ThreadPoolExecutor(max_workers=n, thread_name_prefix=f"sci-{name}") for name, n in counts.items()}
         try:
             http = sorted((row for row in rows if json.loads(row[4])["kind"] != "jsoc"), key=http_order)
-            futures = {pools[lane_of(row)].submit(one_http, row): row for row in http}
+            futures = {pools[lane_of(row)].submit(one_file, row): row for row in http}
             groups = iter(sorted(jsoc_groups(rows).items(), key=jsoc_order))
             ahead = JSOC_AHEAD * counts["jsoc"]
             jsoc_pending = set()
@@ -621,7 +630,7 @@ def run(path: Path, rule: str, *, keys: tuple[str, ...] | None = None, rate_mb: 
                         continue
                     group = next(groups, None)
                     for row in members:
-                        future = pools["jsoc"].submit(one_jsoc, row, listed)
+                        future = pools["jsoc"].submit(one_file, row, listed)
                         futures[future] = row
                         jsoc_pending.add(future)
                 if not futures:

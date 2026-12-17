@@ -432,11 +432,18 @@ def mark_held(path: Path, catalogue_path: Path | None = None) -> int:
     return changed
 
 
-def ensure_f_raw(root: Path, target: Path = Path("E:/raw")) -> Path:
+def ensure_f_raw(root: Path, target: Path | None = None) -> Path:
     """The junction <root>/f-raw to `target` (made once; an existing f-raw is left as it is)."""
     import subprocess
 
     link = root / F_RAW
+    if target is None and root.resolve() != Path("D:/raw").resolve():
+        # Isolated and test archives must never create a junction to production.
+        if link.resolve().parent != root.resolve():
+            raise ValueError("Archive staging area points outside the isolated root")
+        link.mkdir(parents=True, exist_ok=True)
+        return link
+    target = target or Path("E:/raw")
     if not link.exists():
         target.mkdir(parents=True, exist_ok=True)
         subprocess.run(["cmd", "/c", "mklink", "/J", str(link), str(target)], check=True, capture_output=True)

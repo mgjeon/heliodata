@@ -14,8 +14,8 @@ lists anything, naming the address; the user decides whether to add it to approv
     ... python -m heliodata.collect products            # the named products and what each lists
     ... python -m heliodata.collect status              # rows per product in the collection listing
 
-`--plan` lists and counts without downloading. One collection downloads at a time on this PC; another waits for it (the
-lock names who holds it). A request is one scope of `<raw>/manifests/on-demand/on-demand.sqlite3`, the listing
+`--plan` lists and counts without downloading. One bulk collection downloads at a time. Individual search selections share file locks
+with bulk workers and use separate progress records. A bulk request is one scope of `<raw>/manifests/on-demand/on-demand.sqlite3`, the listing
 heliodata.on_demand keeps, so the same file asked twice, by one project or two, is one row and one download.
 """
 from __future__ import annotations
@@ -269,7 +269,7 @@ def one_at_a_time(name: str, by: str, progress=print, poll: float = 30.0):
                     said = True
                 time.sleep(poll)
         holder.write_text(json.dumps({"by": by, "pid": os.getpid(), "since": datetime.now(UTC).isoformat(timespec="seconds"),
-                                      "command": " ".join(sys.argv)}), encoding="utf-8")
+                                      "command": " ".join(sys.argv), "file_locks": True}), encoding="utf-8")
         try:
             yield
         finally:
@@ -380,7 +380,88 @@ def _phi_trials(path, scopes, baseline, options, update, progress):
     return best
 
 
+def _legacy_pending(path, name):
+    """A bulk collector started before file locking cannot take our transfer lock."""
+    from .nrt_dashboard import alive
+
+    holder = LOCKS / "collect.holder.json"
+    if not holder.exists() or not path.exists():
+        return False
+    info = json.loads(holder.read_text(encoding="utf8"))
+    if info.get("file_locks") or not alive(info["pid"], datetime.fromisoformat(info["since"]).timestamp()):
+        return False
+    with read_snapshot(path) as db:
+        return bool(db.execute("SELECT 1 FROM items WHERE name=? AND scope GLOB ? AND held=0 "
+                               "AND state IN ('listed','failed') LIMIT 1", (name, f"collect:{info['by']}:*")).fetchone())
+
+
+def _interactive(args, progress):
+    """Fetch one revalidated search result without changing any bulk request scope."""
+    from . import lookup, raw_catalog, sci_fetch
+    from .sci_transfer import ByteLimit
+
+    if args.what != "images" or len(args.selected_items) != 1 or args.plan:
+        raise ValueError("Interactive collection needs one selected file")
+    item = args.selected_items[0]
+    root = sci_archive.archive()
+    path = on_demand.database(root)
+    name = item["name"]
+    relative = PurePosixPath(item["target"])
+    if relative.parts[:1] != (on_demand.F_RAW,) or ".." in relative.parts or relative.name != name:
+        raise ValueError("Invalid interactive target")
+    if "url" in item["source"]:
+        require_approved(item["source"]["url"])
+    scope = request_scope(args.by, args)
+    result = {"files": 1, "held": 0, "nofile": 0, "failed": 0, "left": 1}
+    with collect_runs.track(LOCKS, path, args, scope, 1) as update:
+        while _legacy_pending(path, name):
+            time.sleep(1)
+        with transfer_lock(name):
+            update("checking")
+            if name not in lookup.held_names([name], root=root):
+                on_demand.ensure_f_raw(root)
+                update("fetching", counts=collect_runs.counts(result))
+                row = (item["key"], name, item["observed"], item["target"], json.dumps(item["source"]),
+                       0, item["bytes"], item["exact"])
+                started = time.monotonic()
+                target = sci_fetch.transfer(row, root)
+                if target is None:
+                    raise ValueError("Provider has no file for this record")
+                if raw_catalog.register([target], root) != 1:
+                    raise ValueError("Selected file could not be catalogued")
+                delay = ByteLimit(args.rate_mb).delay(target.stat().st_size, started, time.monotonic())
+                time.sleep(delay)
+            result.update(held=1, left=0)
+            update("done", final=True, counts=collect_runs.counts(result))
+    return {"request": scope, "done": result}
+
+
+@contextmanager
+def transfer_lock(name):
+    """One OS byte-range lock per filename, shared across workers and processes."""
+    import msvcrt
+
+    LOCKS.mkdir(parents=True, exist_ok=True)
+    # Windows allows locking beyond EOF. Never extend the file or leave per-record files.
+    offset = int.from_bytes(hashlib.sha256(name.casefold().encode()).digest()[:6], "little")
+    with (LOCKS / "transfers.lock").open("a+b", buffering=0) as stream:
+        stream.seek(offset)
+        while True:
+            try:
+                msvcrt.locking(stream.fileno(), msvcrt.LK_NBLCK, 1)
+                break
+            except PermissionError:
+                time.sleep(0.2)
+        try:
+            yield
+        finally:
+            stream.seek(offset)
+            msvcrt.locking(stream.fileno(), msvcrt.LK_UNLCK, 1)
+
+
 def collect(args, progress=print) -> dict:
+    if getattr(args, "interactive", False):
+        return _interactive(args, progress)
     root = sci_archive.archive()
     path = on_demand.database(root)
     scope = request_scope(args.by, args)

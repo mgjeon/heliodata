@@ -1,5 +1,4 @@
 import json
-import sqlite3
 import sys
 
 import pytest
@@ -113,10 +112,12 @@ def test_collect_selected_file_in_isolated_archive(
         "argv",
         ["search", "gong", BEGIN, END, "--by", "test", "--select", names[1]],
     )
-    search.main()
-    with sqlite3.connect(search.collect.on_demand.database(root)) as db:
-        states = db.execute("SELECT state,error,target FROM items").fetchall()
-    assert json.loads(capsys.readouterr().out.splitlines()[-1])["held"] == 1, states
+    with search.collect.one_at_a_time("collect", "bulk"):
+        search.main()
+        search.main()
+    assert (root / "f-raw").resolve().parent == root.resolve()
+    assert not search.collect.on_demand.database(root).exists()
+    assert json.loads(capsys.readouterr().out.splitlines()[-1])["held"] == 1
     assert transfers == names[1:]
     assert lookup.held_names(names, root=root) == {names[1]}
 
@@ -144,3 +145,24 @@ def test_284_in_science_catalog():
     text = " ".join(stereo_catalog.COLUMNS) + "\n===\n" + "|".join(fields)
     (row,) = stereo_catalog.parse_science_catalog(text)
     assert row["wavelength"] == 284
+
+
+def test_transfers_only_serialize_matching_names(tmp_path, monkeypatch):
+    from concurrent.futures import ThreadPoolExecutor
+    from threading import Event
+
+    monkeypatch.setattr(search.collect, "LOCKS", tmp_path / "locks")
+    entered = Event()
+
+    def claim(name):
+        entered.set()
+        with search.collect.transfer_lock(name):
+            return True
+
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        with search.collect.transfer_lock("a.fits"):
+            same = pool.submit(claim, "a.fits")
+            assert entered.wait(2)
+            assert pool.submit(claim, "b.fits").result(timeout=2)
+            assert not same.done()
+        assert same.result(timeout=2)
