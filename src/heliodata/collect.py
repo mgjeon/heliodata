@@ -29,7 +29,7 @@ import sys
 import threading
 import time
 from contextlib import closing, contextmanager
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, date, datetime, timedelta
 from pathlib import Path, PurePosixPath
 from urllib.parse import unquote, urlsplit
 
@@ -235,6 +235,8 @@ def request_scope(by: str, args) -> str:
             "product": [args.what, getattr(args, "name", None), str(getattr(args, "start", "")), str(getattr(args, "stop", ""))]}
     if args.what == "images":
         spec["images"] = ["images", args.instrument, sorted(item["target"] for item in args.selected_items)]
+    if args.what == "aia-pointing":
+        spec[args.what] = [args.what, sorted({str(day) for day in args.days})]
     digest = hashlib.sha256(json.dumps(spec[args.what]).encode()).hexdigest()[:12]
     return f"collect:{by}:{digest}"
 
@@ -398,8 +400,8 @@ def _legacy_pending(path, name):
 def _interactive(args, progress):
     """Fetch one revalidated search result without changing any bulk request scope."""
     from . import lookup, raw_catalog, sci_fetch
-    from .transfer_progress import phase
     from .sci_transfer import ByteLimit
+    from .transfer_progress import phase
 
     if args.what != "images" or len(args.selected_items) != 1 or args.plan:
         raise ValueError("Interactive collection needs one selected file")
@@ -498,6 +500,15 @@ def collect(args, progress=print) -> dict:
     root = sci_archive.archive()
     path = on_demand.database(root)
     scope = request_scope(args.by, args)
+    if args.what == "aia-pointing":
+        from . import aia_pointing
+
+        # Pointing has no FITS segment. A plan needs only a local day check.
+        with collect_runs.track(LOCKS, path, args, scope, len(set(args.days))) as update:
+            if args.plan:
+                return aia_pointing.run(root, args.days, True, update, progress)
+            with one_at_a_time("collect", args.by, progress):
+                return aia_pointing.run(root, args.days, False, update, progress)
     listers = request_listers(args, scope)
     with collect_runs.track(LOCKS, path, args, scope, len(listers)) as update, one_at_a_time("collect", args.by, progress):
         scopes = []
@@ -556,6 +567,8 @@ def main(argv=None) -> int:
     jsoc = sub.add_parser("jsoc", help="records of DRMS record sets")
     jsoc.add_argument("recordset", nargs="+", help=f'e.g. "hmi.M_720s[2011.10.01_TAI/1d@12h]"; at most {MAX_RECORDS} records each')
     jsoc.add_argument("--segment", nargs="+", help="segments to fetch (default: every segment of the series)")
+    pointing = sub.add_parser("aia-pointing", help="JSOC AIA master pointing for selected UTC days")
+    pointing.add_argument("days", nargs="+", type=date.fromisoformat, metavar="YYYY-MM-DD")
     files = sub.add_parser("files", help="provider files by address")
     files.add_argument("url", nargs="+")
     product = sub.add_parser("product", help="a named product over a period")

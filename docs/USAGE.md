@@ -54,6 +54,8 @@ NRL 접속 실패 시 UMBRA 목록을 시도한다. EIT·LASCO의 과거 영상 
 ```powershell
 # JSOC 레코드 집합(DRMS 문법). 한 집합은 5000 레코드 이하이고, 더 크면 날짜나 달로 나눠 여러 개를 준다.
 uv run --project C:/codes/heliodata --locked --no-sync python -m heliodata.collect --by merona jsoc "hmi.M_720s[2011.10.01_12:00:00_TAI]" --segment magnetogram
+# AIA 포인팅 표가 필요한 UTC 날짜만 지정한다. --plan은 로컬에 없는 일별 표의 수를 센다.
+uv run --project C:/codes/heliodata --locked --no-sync python -m heliodata.collect --by aisfm-next --plan aia-pointing 2026-01-09 2026-01-10
 # 승인된 provider의 파일 주소
 uv run --project C:/codes/heliodata --locked --no-sync python -m heliodata.collect --by merona files https://spdf.gsfc.nasa.gov/pub/data/omni/low_res_omni/omni2_2019.dat
 # 이름 있는 제품의 기간(목록: collect products)

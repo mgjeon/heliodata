@@ -23,6 +23,8 @@ def label(args):
         return f"{args.instrument.upper()} · {args.quantity}"
     if args.what == "product":
         return args.name
+    if args.what == "aia-pointing":
+        return "aia.master_pointing3h"
     if args.what == "jsoc":
         names = [item.partition("[")[0] for item in args.recordset]
     else:
