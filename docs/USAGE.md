@@ -58,6 +58,11 @@ uv run --project C:/codes/heliodata --locked --no-sync python -m heliodata.colle
 uv run --project C:/codes/heliodata --locked --no-sync python -m heliodata.collect --by aisfm-next --plan aia-pointing 2026-01-09 2026-01-10
 # 승인된 provider의 파일 주소
 uv run --project C:/codes/heliodata --locked --no-sync python -m heliodata.collect --by merona files https://spdf.gsfc.nasa.gov/pub/data/omni/low_res_omni/omni2_2019.dat
+# 승인된 주소 한 건은 files --single로 파일별 잠금 아래에서 별도 수집할 수 있다. 대량 작업에는 일반 files를 사용한다.
+# --plan files --single URL...은 단일 파일 요청들의 보유 수를 카탈로그에서 경로로 확인한다. 여러 주소는 조회에만 쓸 수 있다.
+uv run --project C:/codes/heliodata --locked --no-sync python -m heliodata.collect --by merona files --single https://spdf.gsfc.nasa.gov/pub/data/omni/low_res_omni/omni2_2019.dat
+# DONKI 행성간 충격파 목록은 종료된 한 달 단위로 파일 잠금 아래 받는다.
+uv run --project C:/codes/heliodata --locked --no-sync python -m heliodata.collect --by merona donki-ips 2024-07
 # 이름 있는 제품의 기간(목록: collect products)
 uv run --project C:/codes/heliodata --locked --no-sync python -m heliodata.collect --by merona product GONG-zqs --start 2019-08-18 --stop 2019-11-01
 # SOAR PHI-FDT L2 R4·R5 V03 7종(blos, bmag, binc, bazi, bamb, icnt, vlos). Stokes 제외, 종료일 미포함.
@@ -70,7 +75,7 @@ uv run --project C:/codes/heliodata --locked --no-sync python -m heliodata.colle
 - 카탈로그에 이미 있는 파일은 내려받지 않는다. 같은 파일을 두 프로젝트가 요청해도 한 번만 받는다.
   `files`로 받는 제공처 자료는 경로가 다르면 같은 파일명도 구분한다(예를 들어 WSA6의 R5.0과 R21.5).
 - 받은 파일은 `E:/raw`(카탈로그 경로 `f-raw/...`)에 rawarchive 배치 규칙대로 저장되고 카탈로그에 등록된다. 레이아웃 규칙이 없는 provider 파일은 `f-raw/archive/<host>/<provider 경로>`에 원래 이름으로 저장된다. 끝나면 `heliodata.lookup`이나 카탈로그로 찾는다.
-- 대량 수집은 이 PC에서 한 번에 하나만 실행된다. 다른 대량 수집이 진행 중이면 누가 잡고 있는지 출력하고 기다린다. `heliodata.search --select`는 별도로 동작한다.
+- 대량 수집은 이 PC에서 한 번에 하나만 실행된다. 다른 대량 수집이 진행 중이면 누가 잡고 있는지 출력하고 기다린다. 단일 파일 경로인 `heliodata.search --select`, `heliodata.collect files --single`, `heliodata.collect donki-ips`는 동일 파일명에 대한 잠금과 제공처 요청 제한을 지키며 별도로 동작한다.
 - [HELIODATA 연구 현황](http://127.0.0.1:8765/)의 **요청 목록**에 `--by`로 지정한 프로젝트명과 수집 진행률이 자동으로 표시된다. `--plan`은 제외하며, 종료된 요청은 1시간 동안 볼 수 있다.
 - 접속 허용 목록(`C:/codes/heliodata/approvals.toml`)에 없는 주소는 목록을 만들기 전에 종료 코드 2로 멈춘다. 이때는 provider, 주소 접두어, 받을 파일 수와 이유를 정리해 사용자에게 목록 등록을 요청한다. 이 파일은 사용자만 고친다.
 - 이 PC의 모든 HELIODATA 프로세스를 합친 요청 가드(`heliodata.request_guard`)가 같은 주소를 한 시간에 20번 넘게, 한 제공처의 주소 50개 넘게를 시간마다 되풀이해, 한 제공처(JSOC 제외)에 한 시간에 3,000번 넘게 요청하면 `RequestLimitExceeded`로 거부한다. 거부는 곧바로 다시 시도하지 말고, 같은 요청을 되풀이하는 코드가 없는지 먼저 확인한다.

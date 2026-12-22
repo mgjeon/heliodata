@@ -397,13 +397,27 @@ def _legacy_pending(path, name):
                                "AND state IN ('listed','failed') LIMIT 1", (name, f"collect:{info['by']}:*")).fetchone())
 
 
+def held_file_targets(root, items):
+    """Resolve provider paths exactly, including distinct products with the same basename."""
+    from . import lookup
+
+    held = set()
+    with closing(lookup._connect()) as db:
+        for item in items:
+            target = item["target"]
+            if db.execute("SELECT 1 FROM files WHERE path=? AND status='current'", (target,)).fetchone():
+                if (root / target).is_file():
+                    held.add(target)
+    return held
+
+
 def _interactive(args, progress):
-    """Fetch one revalidated search result without changing any bulk request scope."""
+    """Fetch one approved provider file or revalidated search result under its file lock."""
     from . import lookup, raw_catalog, sci_fetch
     from .sci_transfer import ByteLimit
     from .transfer_progress import phase
 
-    if args.what != "images" or len(args.selected_items) != 1 or args.plan:
+    if args.what not in ("images", "files") or len(args.selected_items) != 1 or args.plan:
         raise ValueError("Interactive collection needs one selected file")
     item = args.selected_items[0]
     root = sci_archive.archive()
@@ -422,7 +436,13 @@ def _interactive(args, progress):
             time.sleep(1)
         with transfer_lock(name):
             update("checking")
-            if name not in lookup.held_names([name], root=root):
+            # Provider paths can share a basename. transfer() also recovers a file
+            # written but not yet registered by an interrupted collection.
+            if args.what == "files":
+                held = item["target"] in held_file_targets(root, [item])
+            else:
+                held = name in lookup.held_names([name], root=root)
+            if not held:
                 on_demand.ensure_f_raw(root)
                 update("fetching", counts=collect_runs.counts(result))
                 row = (item["key"], name, item["observed"], item["target"], json.dumps(item["source"]),
@@ -494,7 +514,52 @@ def soho_ephemeris(year):
             raise ValueError("SOHO orbit unavailable")
 
 
+def ips_month(args):
+    """One completed month of NASA DONKI interplanetary shocks, with a stable archive name."""
+    from . import raw_catalog, series
+
+    first = datetime.strptime(args.month, "%Y-%m").date()
+    following = date(first.year + (first.month == 12), first.month % 12 + 1, 1)
+    if first.year < 2010 or following > datetime.now(UTC).date():
+        raise ValueError("Use a completed month since 2010")
+    url = (f"https://api.nasa.gov/DONKI/IPS?startDate={first:%Y-%m-%d}"
+           f"&endDate={following - timedelta(days=1):%Y-%m-%d}&api_key={series.DONKI_KEY}")
+    require_approved(url)
+    name = f"donki_ips_{first:%Y%m}.json"
+    rel = f"f-raw/series/nasa/donki-ips/{first:%Y}/{name}"
+    root = sci_archive.archive()
+
+    def check(raw):
+        rows = json.loads(raw)
+        if not isinstance(rows, list) or any(
+            not isinstance(r, dict) or not r.get("activityID") or not r.get("eventTime") for r in rows
+        ):
+            raise ValueError("Unexpected DONKI IPS response")
+        return raw
+
+    item = series.Item(url, rel, extract=check)
+    scope = f"collect:{args.by}:ips-{first:%Y%m}"
+    if args.plan:
+        return {"request": scope, "plan": {"files": 1, "left": int(not (root / rel).is_file())}}
+    args.url = [url]
+    with collect_runs.track(LOCKS, on_demand.database(root), args, scope, 1) as update, transfer_lock(name):
+        on_demand.ensure_f_raw(root)
+        update("fetching")
+        # series.collect may include the query string in error progress.
+        result = series.collect(iter([item]), root=root, progress=lambda _: None)
+        if result["failed"] or not (root / rel).is_file():
+            raise ValueError(f"Could not collect {name}")
+        check((root / rel).read_bytes())
+        if raw_catalog.register([root / rel], root) != 1:
+            raise ValueError(f"Could not collect {name}")
+        counts = {"files": 1, "held": 1, "nofile": 0, "failed": 0, "left": 0}
+        update("done", final=True, counts=collect_runs.counts(counts))
+    return {"request": scope, "done": counts}
+
+
 def collect(args, progress=print) -> dict:
+    if args.what == "donki-ips":
+        return ips_month(args)
     if getattr(args, "interactive", False):
         return _interactive(args, progress)
     root = sci_archive.archive()
@@ -571,6 +636,9 @@ def main(argv=None) -> int:
     pointing.add_argument("days", nargs="+", type=date.fromisoformat, metavar="YYYY-MM-DD")
     files = sub.add_parser("files", help="provider files by address")
     files.add_argument("url", nargs="+")
+    files.add_argument("--single", action="store_true", help="one approved provider URL using the per-file transfer lock")
+    ips = sub.add_parser("donki-ips", help="one completed month of NASA DONKI shocks")
+    ips.add_argument("month", metavar="YYYY-MM")
     product = sub.add_parser("product", help="a named product over a period")
     product.add_argument("name")
     product.add_argument("--phi-trial-kbps", type=float,
@@ -605,6 +673,19 @@ def main(argv=None) -> int:
         if args.stop <= args.start:
             parser.error("--stop must be after --start")
     try:
+        if args.what == "files" and args.single:
+            if not 0 < args.rate_mb <= 5:
+                parser.error("--single needs 0 < --rate-mb <= 5")
+            args.selected_items, _ = file_items(args.url, request_scope(args.by, args))
+            if args.plan:
+                targets = {i["target"] for i in args.selected_items}
+                held = held_file_targets(sci_archive.archive(), args.selected_items)
+                print(json.dumps({"request": request_scope(args.by, args),
+                                  "plan": {"files": len(targets), "held": len(held), "left": len(targets - held)}}))
+                return 0
+            if len(args.url) != 1:
+                parser.error("--single transfer needs one URL")
+            args.interactive = True
         if args.what == "images":
             from . import image_sets, lookup
 

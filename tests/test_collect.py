@@ -222,6 +222,56 @@ def test_broken_progress_database_does_not_prevent_collection(monkeypatch, _isol
     assert collect.main(["--by", "merona", "files", url]) == 0
 
 
+def test_single_url_checks_exact_path_and_approval(_isolated_raw_archive, monkeypatch, capsys):
+    root = _isolated_raw_archive
+    base = "https://spdf.gsfc.nasa.gov/pub/data/omni/"
+    args = ["--by", "merona", "files", "--single"]
+    assert collect.main(args + ["https://example.org/x.dat"]) == 2
+    with pytest.raises(SystemExit):
+        collect.main(args + [base + "a.dat", base + "b.dat"])
+    _catalogue_holds(root, "f-raw/" + collect.file_target(base + "other/x.dat").as_posix())
+    requests = []
+
+    def fetch(kind, url, target):
+        requests.append(url)
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_text("sample")
+
+    monkeypatch.setattr(sci_fetch, "fetch_http", fetch)
+    monkeypatch.setattr(collect, "one_at_a_time", lambda *a: pytest.fail("bulk lock"))
+    assert collect.main(["--plan", *args, base + "x.dat", base + "other/x.dat"]) == 0
+    assert json.loads(capsys.readouterr().out)["plan"] == {"files": 2, "held": 1, "left": 1}
+    assert not requests
+    for _ in range(2):
+        assert collect.main(args + [base + "x.dat"]) == 0
+    assert requests == [base + "x.dat"]
+
+
+def test_donki_month_is_complete_validated_and_registered(_isolated_raw_archive, monkeypatch):
+    from heliodata import lookup, series
+
+    args = ["--by", "merona", "donki-ips", "2024-02"]
+    fetch = series.collect
+    seen = []
+
+    def provider(url):
+        seen.append(url)
+        return b'[{"activityID": "shock", "eventTime":"2024-02-02T02:00Z"}]'
+
+    monkeypatch.setattr(series, "collect", lambda rows, **kw: fetch(rows, fetch=provider, **kw))
+    assert collect.main(["--plan", *args]) == 0 and not seen
+    for _ in range(2):
+        assert collect.main(args) == 0
+    assert len(seen) == 1 and "endDate=2024-02-29" in seen[0]
+    assert lookup.held_names(["donki_ips_202402.json"]) == {"donki_ips_202402.json"}
+    with pytest.raises(ValueError, match="completed month"):
+        collect.main([*args[:-1], "2098-11"])
+    monkeypatch.setattr(series, "collect", lambda rows, **kw: fetch(rows, fetch=lambda url: b'{}', **kw))
+    with pytest.raises(ValueError):
+        collect.main([*args[:-1], "2024-03"])
+    assert not lookup.held_names(["donki_ips_202403.json"])
+
+
 def test_distinct_provider_folders_can_have_same_filename(_isolated_raw_archive):
     root = _isolated_raw_archive
     db_path = on_demand.database(root)
