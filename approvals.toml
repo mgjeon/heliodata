@@ -103,6 +103,11 @@ serves = "TS05 input"
 approved = "series"
 
 [[source]]
+prefix = "https://ccmc.gsfc.nasa.gov/CMESB-Earth/WS/get/predictions"
+serves = "NASA CCMC Earth CME Scoreboard predictions and observed arrivals"
+approved = "MERONA user request, 2026-12-22, 14 annual files for 2013-2026"
+
+[[source]]
 prefix = "https://iswa.ccmc.gsfc.nasa.gov/"
 refresh = true  # the provider republishes files under the same name
 serves = "iSWA WSA and WSA-ENLIL time lines"

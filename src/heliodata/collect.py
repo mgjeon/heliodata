@@ -516,7 +516,7 @@ def soho_ephemeris(year):
 
 def ips_month(args):
     """One completed month of NASA DONKI interplanetary shocks, with a stable archive name."""
-    from . import raw_catalog, series
+    from . import series
 
     first = datetime.strptime(args.month, "%Y-%m").date()
     following = date(first.year + (first.month == 12), first.month % 12 + 1, 1)
@@ -537,8 +537,45 @@ def ips_month(args):
             raise ValueError("Unexpected DONKI IPS response")
         return raw
 
+    return single_series(args, root, url, rel, f"ips-{first:%Y%m}", check)
+
+
+def scoreboard_year(args):
+    """NASA CCMC Earth Scoreboard. Keep incomplete years dated and data without reported arrivals."""
+    start = date(args.year, 1, 1)
+    end = min(date(args.year, 12, 31), datetime.now(UTC).date() - timedelta(days=1))
+    if start.year < 2013 or start > end:
+        raise ValueError("Use a year with a completed UTC day since 2013")
+    if args.through:
+        if not start <= args.through <= end:
+            raise ValueError("End date must be a completed UTC day in the selected year")
+        end = args.through
+    url = ("https://ccmc.gsfc.nasa.gov/CMESB-Earth/WS/get/predictions"
+           f"?CMEtimeStart={start}&CMEtimeEnd={end}"
+           "&skipNoArrivalObservedCMEs=false&closeOutCMEsOnly=false")
+    require_approved(url)
+    name = f"earth_cme_scoreboard_{end:%Y%m%d}.json"
+    rel = f"f-raw/series/ccmc/cme-scoreboard/{name}"
+
+    def check(raw):
+        rows = json.loads(raw)
+        if not isinstance(rows, list) or not rows or not all(
+            isinstance(row, dict) and row.get("cmeID") and "arrivalTime" in row
+            and "noArrivalObserved" in row and isinstance(row.get("predictions"), list)
+            and start.isoformat() <= str(row.get("observedTime"))[:10] <= end.isoformat() for row in rows
+        ):
+            raise ValueError("Unexpected Earth CME Scoreboard response")
+        return raw
+
+    return single_series(args, sci_archive.archive(), url, rel, f"scoreboard-{end:%Y%m%d}", check)
+
+
+def single_series(args, root, url, rel, label, check):
+    from . import raw_catalog, series
+
     item = series.Item(url, rel, extract=check)
-    scope = f"collect:{args.by}:ips-{first:%Y%m}"
+    scope = f"collect:{args.by}:{label}"
+    name = PurePosixPath(rel).name
     if args.plan:
         return {"request": scope, "plan": {"files": 1, "left": int(not (root / rel).is_file())}}
     args.url = [url]
@@ -560,6 +597,8 @@ def ips_month(args):
 def collect(args, progress=print) -> dict:
     if args.what == "donki-ips":
         return ips_month(args)
+    if args.what == "cme-scoreboard":
+        return scoreboard_year(args)
     if getattr(args, "interactive", False):
         return _interactive(args, progress)
     root = sci_archive.archive()
@@ -639,6 +678,9 @@ def main(argv=None) -> int:
     files.add_argument("--single", action="store_true", help="one approved provider URL using the per-file transfer lock")
     ips = sub.add_parser("donki-ips", help="one completed month of NASA DONKI shocks")
     ips.add_argument("month", metavar="YYYY-MM")
+    sb = sub.add_parser("cme-scoreboard", help="one year of CCMC Earth CME Scoreboard submissions and outcomes")
+    sb.add_argument("year", type=int, metavar="YYYY")
+    sb.add_argument("--through", type=date.fromisoformat, metavar="YYYY-MM-DD")
     product = sub.add_parser("product", help="a named product over a period")
     product.add_argument("name")
     product.add_argument("--phi-trial-kbps", type=float,

@@ -247,6 +247,33 @@ def test_single_url_checks_exact_path_and_approval(_isolated_raw_archive, monkey
     assert requests == [base + "x.dat"]
 
 
+def test_scoreboard_keeps_nonarrivals_and_dates_each_archive(_isolated_raw_archive, monkeypatch):
+    from heliodata import lookup, series
+
+    args = ["--by", "merona", "cme-scoreboard", "2024", "--through", "2024-03-31"]
+    fetch = series.collect
+    seen = []
+
+    def provider(url):
+        seen.append(url)
+        return json.dumps([{"cmeID": "2024-03-31T23:59:00-CME-001", "observedTime": "2024-03-31T23:59Z",
+                            "noArrivalObserved": True, "arrivalTime": None, "predictions": []}]).encode()
+
+    monkeypatch.setattr(series, "collect", lambda rows, **kw: fetch(rows, fetch=provider, **kw))
+    assert collect.main(["--plan", *args]) == 0 and not seen
+    for _ in range(2):
+        assert collect.main(args) == 0
+    assert len(seen) == 1 and "CMEtimeStart=2024-01-01&CMEtimeEnd=2024-03-31" in seen[0]
+    assert "skipNoArrivalObservedCMEs=false" in seen[0]
+    name = "earth_cme_scoreboard_20240331.json"
+    assert lookup.held_names([name]) == {name}
+    with pytest.raises(ValueError, match="selected year"):
+        collect.main([*args[:-1], "2025-01-01"])
+    with pytest.raises(ValueError):
+        collect.main([*args[:-1], "2024-02-29"])
+    assert not lookup.held_names(["earth_cme_scoreboard_20240229.json"])
+
+
 def test_donki_month_is_complete_validated_and_registered(_isolated_raw_archive, monkeypatch):
     from heliodata import lookup, series
 
