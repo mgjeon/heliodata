@@ -595,6 +595,10 @@ def single_series(args, root, url, rel, label, check):
 
 
 def collect(args, progress=print) -> dict:
+    if args.what == "files" and getattr(args, "repair_truncated", False):
+        from . import spdf_cdf
+
+        return spdf_cdf.repair(args, progress)
     if args.what == "donki-ips":
         return ips_month(args)
     if args.what == "cme-scoreboard":
@@ -675,6 +679,7 @@ def main(argv=None) -> int:
     pointing.add_argument("days", nargs="+", type=date.fromisoformat, metavar="YYYY-MM-DD")
     files = sub.add_parser("files", help="provider files by address")
     files.add_argument("url", nargs="+")
+    files.add_argument("--repair-truncated", action="store_true", help="extend incomplete Wind SWE CDF3 files after prefix and checksum checks")
     files.add_argument("--single", action="store_true", help="one approved provider URL using the per-file transfer lock")
     ips = sub.add_parser("donki-ips", help="one completed month of NASA DONKI shocks")
     ips.add_argument("month", metavar="YYYY-MM")
@@ -716,6 +721,8 @@ def main(argv=None) -> int:
             parser.error("--stop must be after --start")
     try:
         if args.what == "files" and args.single:
+            if args.repair_truncated:
+                parser.error("--repair-truncated uses its own file lock, omit --single")
             if not 0 < args.rate_mb <= 5:
                 parser.error("--single needs 0 < --rate-mb <= 5")
             args.selected_items, _ = file_items(args.url, request_scope(args.by, args))

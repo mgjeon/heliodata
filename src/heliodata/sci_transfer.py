@@ -46,6 +46,14 @@ def fetch_listed(series: str, record: dict, segment: str, primary_keys: str, rec
 
 def fetch_map_file(url: str, path: Path) -> None:
     """One HTTP file to path, by direct curl where the host allows it."""
+    from . import spdf_cdf
+
+    if spdf_cdf.WIND.fullmatch(url):
+        return spdf_cdf.checked_transfer(path, lambda dest: _transfer_http(url, dest))
+    return _transfer_http(url, path)
+
+
+def _transfer_http(url: str, path: Path) -> None:
     if is_direct(url):
         path.parent.mkdir(parents=True, exist_ok=True)
         partial = path.with_name(path.name + ".direct.part")

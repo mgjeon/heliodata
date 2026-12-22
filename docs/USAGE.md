@@ -60,6 +60,10 @@ uv run --project C:/codes/heliodata --locked --no-sync python -m heliodata.colle
 uv run --project C:/codes/heliodata --locked --no-sync python -m heliodata.collect --by merona files https://spdf.gsfc.nasa.gov/pub/data/omni/low_res_omni/omni2_2019.dat
 # 승인된 주소 한 건은 files --single로 파일별 잠금 아래에서 별도 수집할 수 있다. 대량 작업에는 일반 files를 사용한다.
 # --plan files --single URL...은 단일 파일 요청들의 보유 수를 카탈로그에서 경로로 확인한다. 여러 주소는 조회에만 쓸 수 있다.
+# Wind/SWE H1 2022~2026에 한해 전송 중 잘린 CDF의 길이를 검사한다. 일반 수집에서도 이 기간의 내부 길이와 체크섬을 확인한다.
+# --plan을 생략하면 refresh가 승인된 SPDF에서 다시 받는다. 원래 바이트가 모두 같은 접두부이고 전체 체크섬이 맞아야 갱신한다.
+# 한 번에 1~6개까지 지정하며 정상 파일은 다시 받지 않는다. 여러 개는 대량 수집 잠금을 따른다.
+uv run --project C:/codes/heliodata --locked --no-sync python -m heliodata.collect --by merona --plan files --repair-truncated https://spdf.gsfc.nasa.gov/pub/data/wind/swe/swe_h1/2023/wi_h1_swe_20230408_v01.cdf
 uv run --project C:/codes/heliodata --locked --no-sync python -m heliodata.collect --by merona files --single https://spdf.gsfc.nasa.gov/pub/data/omni/low_res_omni/omni2_2019.dat
 # DONKI 행성간 충격파 목록은 종료된 한 달 단위로 파일 잠금 아래 받는다.
 uv run --project C:/codes/heliodata --locked --no-sync python -m heliodata.collect --by merona donki-ips 2024-07
