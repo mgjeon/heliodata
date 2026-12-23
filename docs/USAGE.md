@@ -1,6 +1,6 @@
 # HELIODATA 사용법
 
-수집과 보관 상태는 Paseo 데스크톱에서 **Ctrl+K → 연구 Studio**로 여는 [HELIODATA 연구 현황](http://localhost:3939/heliodata/)에서 본다.
+수집과 보관 상태는 Paseo 데스크톱에서 **Ctrl+K → 이 프로젝트 페이지 열기**로 여는 [HELIODATA 연구 현황](http://localhost:3939/heliodata/)에서 본다.
 
 HELIODATA는 공통 라이브러리다. 다른 프로젝트는 이 패키지의 명령을 직접 실행해 자료를 조회(`heliodata.lookup`)하고 수집(`heliodata.collect`)한다. HELIODATA 작업 세션에 요청하거나 알릴 일은 없다. 중복 수집 차단, 접속 허용 목록, JSOC 요청 제한, 대량 읽기 조율은 모두 코드가 맡는다.
 
