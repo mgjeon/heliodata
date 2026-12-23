@@ -245,39 +245,72 @@ def request_scope(by: str, args) -> str:
 # ---------------------------------------------------------------------------------------------------------------- the run
 
 
+TURN_S = 600.0  # a long collection lets a waiting one go first after holding the lock this long
+
+
 @contextmanager
 def one_at_a_time(name: str, by: str, progress=print, poll: float = 30.0):
-    """A machine-wide lock with its holder written beside it; a second caller waits and says whom it waits for."""
+    """A machine-wide lock with its holder written beside it; a second caller waits and says whom it waits for.
+
+    Callers stand in line: the first of them holds `<name>.next.lock` until it has the lock itself. Yields `let_others`, which a
+    long holder calls between files (from any thread): once it has held the lock for TURN_S and someone stands in line, that
+    caller goes first and the holder stands in line again."""
     import msvcrt
 
     LOCKS.mkdir(parents=True, exist_ok=True)
-    lock, holder = LOCKS / f"{name}.lock", LOCKS / f"{name}.holder.json"
-    with open(lock, "a+b") as stream:
-        if os.fstat(stream.fileno()).st_size == 0:
-            stream.write(b"0")
-            stream.flush()
-        said = False
-        while True:
-            stream.seek(0)
-            try:
-                msvcrt.locking(stream.fileno(), msvcrt.LK_NBLCK, 1)
-                break
-            except OSError:
-                if not said:
-                    try:
-                        who = holder.read_text(encoding="utf-8")
-                    except OSError:
-                        who = "unknown"
-                    progress(f"waiting: {name} is held by {who}")
-                    said = True
-                time.sleep(poll)
-        holder.write_text(json.dumps({"by": by, "pid": os.getpid(), "since": datetime.now(UTC).isoformat(timespec="seconds"),
-                                      "command": " ".join(sys.argv), "file_locks": True}), encoding="utf-8")
+    holder = LOCKS / f"{name}.holder.json"
+    threads = threading.Lock()
+
+    def locking(stream, mode) -> bool:
+        stream.seek(0)
         try:
-            yield
+            msvcrt.locking(stream.fileno(), mode, 1)
+        except OSError:
+            return False
+        return True
+
+    with open(LOCKS / f"{name}.lock", "a+b") as lock, open(LOCKS / f"{name}.next.lock", "a+b") as line:
+        for stream in (lock, line):
+            if os.fstat(stream.fileno()).st_size == 0:
+                stream.write(b"0")
+                stream.flush()
+
+        def take(said=False) -> float:
+            for stream in (line, lock):
+                while not locking(stream, msvcrt.LK_NBLCK):
+                    if not said:
+                        try:
+                            who = holder.read_text(encoding="utf-8")
+                        except OSError:
+                            who = "unknown"
+                        progress(f"waiting: {name} is held by {who}")
+                        said = True
+                    time.sleep(poll)
+            locking(line, msvcrt.LK_UNLCK)
+            holder.write_text(json.dumps({"by": by, "pid": os.getpid(), "since": datetime.now(UTC).isoformat(timespec="seconds"),
+                                          "command": " ".join(sys.argv), "file_locks": True}), encoding="utf-8")
+            return time.monotonic()
+
+        since = take()
+
+        def let_others(update=lambda phase: None) -> None:
+            nonlocal since
+            with threads:
+                if time.monotonic() - since < TURN_S:
+                    return
+                if locking(line, msvcrt.LK_NBLCK):  # nobody stands in line
+                    locking(line, msvcrt.LK_UNLCK)
+                    return
+                progress(f"{name}: another request goes first")
+                update("waiting")
+                locking(lock, msvcrt.LK_UNLCK)
+                since = take(said=True)
+                update("fetching")
+
+        try:
+            yield let_others
         finally:
-            stream.seek(0)
-            msvcrt.locking(stream.fileno(), msvcrt.LK_UNLCK, 1)
+            locking(lock, msvcrt.LK_UNLCK)
 
 
 def store(path: Path, scope: str, items: list[dict], note: str) -> None:
@@ -626,7 +659,8 @@ def collect(args, progress=print) -> dict:
             with one_at_a_time("collect", args.by, progress):
                 return aia_pointing.run(root, args.days, False, update, progress)
     listers = request_listers(args, scope)
-    with collect_runs.track(LOCKS, path, args, scope, len(listers)) as update, one_at_a_time("collect", args.by, progress):
+    with (collect_runs.track(LOCKS, path, args, scope, len(listers)) as update,
+          one_at_a_time("collect", args.by, progress) as let_others):
         scopes = []
         for name, lister in listers:
             update("listing", listed=len(scopes))
@@ -655,8 +689,15 @@ def collect(args, progress=print) -> dict:
 
         on_demand.ensure_f_raw(root)
         update("fetching", scopes=scopes, counts=collect_runs.counts(result["plan"]))
-        pacing = {"gate": _soar_start_gate()} if getattr(args, "name", None) == "PHI-FDT-V03-observables" else {}
-        if pacing and getattr(args, "phi_trial_kbps", None) and not result["plan"].get("listing_errors"):
+        soar_start = _soar_start_gate() if getattr(args, "name", None) == "PHI-FDT-V03-observables" else None
+
+        def gate():  # before every download
+            let_others(update)
+            if soar_start:
+                soar_start()
+
+        pacing = {"gate": gate}
+        if soar_start and getattr(args, "phi_trial_kbps", None) and not result["plan"].get("listing_errors"):
             options = dict(pacing, root=root, rate_mb=args.rate_mb)
             selected = _phi_trials(path, scopes, args.phi_trial_kbps, options, update, progress)
             pacing["workers"] = {"soar": selected}
