@@ -52,7 +52,7 @@ AIA(5번)와 ADAPT(8번) 예약 작업은 비활성으로 유지한다. HMI 회�
 
 ## Paseo 연구 현황
 
-Paseo 브라우저에서 [localhost:8765](http://localhost:8765/)로 연다. SSWLAB-PC의 Windows 작업 `Research Panel - heliodata`가 로그인할 때 시작한다. 이 작업은 NRT 수집·카탈로그 갱신과 독립적이다. 수동 실행은 백그라운드 작업이 꺼진 경우에만 저장소에서 `uv run --locked --no-sync python scripts/research.py`로 한다.
+Paseo 브라우저에서 [localhost:3939/heliodata](http://localhost:3939/heliodata/)로 연다. NRT 수집·카탈로그 갱신과 독립적이다. 화면 코드는 `C:/codes/research-tracking/projects/heliodata/`에 있고, 고치는 방법은 그 저장소의 `README.md`를 따른다. 화면은 이 저장소의 `scripts/nrt_status_report.py`와 `heliodata` 패키지를 읽으므로, 그쪽을 고치면 화면 시험도 돌린다: `uv run --locked --no-sync python -m pytest C:/codes/research-tracking/projects/heliodata`.
 
 화면이 보일 때 30초마다 로컬 상태를 읽는다. 마지막 조회 시각과 상세 항목의 시각은 모두 UTC로 표시한다. 10초 이내에 다시 조회하면 같은 결과를 사용한다. 원본을 열거나 제공처에 접속하지 않는다.
 
