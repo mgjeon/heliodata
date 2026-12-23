@@ -4,9 +4,9 @@ themselves; the products below were requested before that command existed and ar
 Each product is listed from its provider into ``<raw>/manifests/on-demand/on-demand.sqlite3`` (the heliodata.sci_archive
 schema) and fetched by heliodata.sci_fetch.run, which gives every source its own lane, the JSOC guard, a byte rate and the raw
 catalogue registration. Targets are the canonical rawarchive layout under ``f-raw/`` (the junction ``<raw>/f-raw`` to
-``E:/raw``; user decisions 2026-12-08: D:, E: and F: hold data, D: is nearly full, and 2026-12-09: F: holds only NRT, requested
-data go to E:), so the raw catalogue lists them like any
-other original. A listed file the catalogue already holds under its own name (on D:, E: or F:) is marked held and never
+``E:/raw``; user decisions 2026-12-08: D:, E: and F: hold data, D: is nearly full, and 2026-12-09: F: is for NRT, requested
+data go to E:; 2026-12-23: a request too large for E: goes to F: with ``collect --drive F``), so the raw catalogue lists them
+like any other original. A listed file the catalogue already holds under its own name (on D:, E: or F:) is marked held and never
 fetched again. File names stay the provider's.
 
 Products (AISFM Next request, 2026-12-09; PLAN 7):
@@ -54,6 +54,7 @@ from . import sci_archive
 from .vpn_route import with_vpn_fallback
 
 F_RAW = "f-raw"
+DRIVES = {"E": F_RAW, "F": "f-nrt"}  # where requested files may go: the junctions to E:/raw and F:/raw
 PHI_PRODUCTS = ("bmag", "binc", "bazi", "bamb", "icnt")
 PHI_START = datetime(2022, 1, 1, tzinfo=UTC)
 MDI_SERIES, MDI_SEGMENT = "mdi.fd_M_96m_lev182", "data"
@@ -91,6 +92,14 @@ def months(start: datetime, stop: datetime) -> list[tuple[datetime, datetime]]:
 
 def on_f(relative: PurePosixPath) -> str:
     return str(PurePosixPath(F_RAW) / relative)
+
+
+def on_drive(target: str, drive: str) -> str:
+    """The path of the same requested file on E: (f-raw/...) or F: (f-nrt/...)."""
+    top, _, relative = target.partition("/")
+    if top not in DRIVES.values():
+        raise ValueError(f"not a requested file on E: or F:: {target}")
+    return f"{DRIVES[drive]}/{relative}"
 
 
 def blos_releases(catalogue: sqlite3.Connection) -> dict[tuple[str, int], str]:

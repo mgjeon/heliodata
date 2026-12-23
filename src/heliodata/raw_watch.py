@@ -8,7 +8,7 @@ Watched roots (Windows ReadDirectoryChangesW through watchdog; every data drive 
 
     D:/raw  catalogue paths as they are (sci/, nrt/, map/, series/, ...)
     E:/raw  catalogue paths under f-raw/ (the junction D:/raw/f-raw, requested data)
-    F:/raw  catalogue paths under f-nrt/ (the junction D:/raw/f-nrt, new NRT originals and maps)
+    F:/raw  catalogue paths under f-nrt/ (the junction D:/raw/f-nrt, new NRT originals and maps, requests too large for E:)
 
 A changed path is applied once it has been quiet for QUIET_SECONDS: a file is (re)described and stored, a vanished path
 removes its row and every row below it, a directory that appears (moved in) is walked once. A file already catalogued with

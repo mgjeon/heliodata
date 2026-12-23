@@ -21,9 +21,9 @@ def archive() -> Path:
     return Path(raw_moves.ARCHIVE)
 
 
-# New NRT originals and maps go to F: (user decision 2026-12-09: F: holds only NRT, so collection never competes with work on
-# D: and E:). F_NRT is a junction under the archive to F:/raw, the same layout below it. An original already on D: stays there
-# and is found there; only one not on D: is placed (and looked for) under F_NRT.
+# New NRT originals and maps go to F: (user decision 2026-12-09, so collection never competes with work on D: and E:). F_NRT is
+# a junction under the archive to F:/raw, the same layout below it. An original already on D: stays there and is found there;
+# only one not on D: is placed (and looked for) under F_NRT. Requests too large for E: also go there (collect --drive F).
 F_NRT = "f-nrt"
 NRT_TOPS = ("nrt", "map")
 

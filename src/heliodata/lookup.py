@@ -267,12 +267,14 @@ def image_candidates(instrument, start, stop, *, db_path=None, root=None):
                 (instrument.upper(), observation, lo.isoformat(), hi.isoformat()))
         for offset in range((last - first).days + 1):
             day = first + timedelta(days=offset)
-            if instrument == "c2":
-                add("path GLOB ?", (f"f-raw/archive/umbra.nascom.nasa.gov/pub/lasco_level05/{day:%y%m%d}/c2/2???????.fts",))
-            elif instrument in ("cor2", "euvi"):
-                for series in ("img", "seq"):
-                    add("path GLOB ?", (("f-raw/archive/stereo-ssc.nascom.nasa.gov/pub/ins_data/secchi/"
-                                        f"L0/a/{series}/{instrument}/{day:%Y%m%d}/*.fts"),))
+            for drive in ("f-raw", "f-nrt"):  # requested files on E: and F:
+                if instrument == "c2":
+                    add("path GLOB ?", (f"{drive}/archive/umbra.nascom.nasa.gov/pub/lasco_level05/{day:%y%m%d}/c2/2???????.fts",))
+                elif instrument in ("cor2", "euvi"):
+                    for series in ("img", "seq"):
+                        add("path GLOB ?", ((f"{drive}/archive/stereo-ssc.nascom.nasa.gov/pub/ins_data/secchi/"
+                                            f"L0/a/{series}/{instrument}/{day:%Y%m%d}/*.fts"),))
+            if instrument in ("cor2", "euvi"):
                 add("name GLOB ?", (f"{day:%Y%m%d}_??????_n4{'c2' if instrument=='cor2' else 'eu'}A.fts",))
     return paths
 

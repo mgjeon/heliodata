@@ -1,6 +1,7 @@
 """Collect public originals into the raw archive, run by any project that needs them: list what the request names, leave out
 what the raw catalogue already holds, and fetch the rest (heliodata.sci_fetch: a lane per source, the JSOC guard, a byte rate,
-catalogue registration). Files go to E:/raw through the f-raw junction, under the canonical rawarchive layout.
+catalogue registration). Files go to E:/raw through the f-raw junction, under the canonical rawarchive layout; a request too
+large for E: goes to F:/raw through f-nrt with `--drive F`.
 
 HELIODATA is a library, not a service: a project runs this command itself; there is no HELIODATA session to ask or notify.
 Only provider addresses in approvals.toml are reached (heliodata.approvals). A request for any other address stops before it
@@ -289,29 +290,32 @@ def store(path: Path, scope: str, items: list[dict], note: str) -> None:
             if key.startswith("files:"):
                 existing = db.execute("SELECT target FROM items WHERE key=? AND name=?",
                                       (key, item["name"])).fetchone()
-                if existing is not None and existing[0] != item["target"]:
-                    key += ":" + item["target"]
+                if existing is not None and on_demand.on_drive(existing[0], "E") != on_demand.on_drive(item["target"], "E"):
+                    key += ":" + on_demand.on_drive(item["target"], "E")
             db.execute("INSERT INTO items (key,name,observed,bytes,exact,target,source,scope,updated) VALUES (?,?,?,?,?,?,?,?,?) "
                        "ON CONFLICT(key,name) DO UPDATE SET observed=excluded.observed, bytes=COALESCE(excluded.bytes, items.bytes), "
-                       "exact=MAX(excluded.exact, items.exact), source=excluded.source, scope=excluded.scope",
+                       "exact=MAX(excluded.exact, items.exact), source=excluded.source, scope=excluded.scope, "
+                       "target=CASE WHEN items.held THEN items.target ELSE excluded.target END",
                        (key, item["name"], item["observed"], item["bytes"], item["exact"], item["target"],
                         json.dumps(item["source"]), scope, stamp))
         db.execute("INSERT OR REPLACE INTO scopes VALUES (?,?,?,?,NULL)", (scope, stamp, len(items), note))
 
 
 def mark_present(path: Path, root: Path, scopes: list[str]) -> int:
-    """Rows of these scopes whose target file is already in place (a provider file under archive/, which the catalogue keeps
-    as kind `series` and on_demand.mark_held does not match by name)."""
+    """Rows of these scopes whose target file is already in place on E: or F: (a provider file under archive/, which the
+    catalogue keeps as kind `series` and on_demand.mark_held does not match by name)."""
     changed = 0
     with closing(sci_archive.connect(path)) as db, db:
         marks = ",".join("?" * len(scopes))
         for key, name, target in db.execute(f"SELECT key, name, target FROM items WHERE held=0 AND scope IN ({marks})",
                                             scopes).fetchall():
-            file = root / target
-            if file.is_file():
-                db.execute("UPDATE items SET held=1, bytes=?, exact=1, state='held' WHERE key=? AND name=?",
-                           (file.stat().st_size, key, name))
-                changed += 1
+            for drive in on_demand.DRIVES:
+                place = on_demand.on_drive(target, drive)
+                if (root / place).is_file():
+                    db.execute("UPDATE items SET held=1, bytes=?, exact=1, state='held', target=? WHERE key=? AND name=?",
+                               ((root / place).stat().st_size, place, key, name))
+                    changed += 1
+                    break
     return changed
 
 
@@ -398,16 +402,17 @@ def _legacy_pending(path, name):
 
 
 def held_file_targets(root, items):
-    """Resolve provider paths exactly, including distinct products with the same basename."""
+    """Resolve provider paths exactly, on either drive, including distinct products with the same basename."""
     from . import lookup
 
     held = set()
     with closing(lookup._connect()) as db:
         for item in items:
             target = item["target"]
-            if db.execute("SELECT 1 FROM files WHERE path=? AND status='current'", (target,)).fetchone():
-                if (root / target).is_file():
-                    held.add(target)
+            for place in (on_demand.on_drive(target, drive) for drive in on_demand.DRIVES):
+                if db.execute("SELECT 1 FROM files WHERE path=? AND status='current'", (place,)).fetchone():
+                    if (root / place).is_file():
+                        held.add(target)
     return held
 
 
@@ -608,6 +613,9 @@ def collect(args, progress=print) -> dict:
     root = sci_archive.archive()
     path = on_demand.database(root)
     scope = request_scope(args.by, args)
+    drive = getattr(args, "drive", "E")
+    if drive != "E" and not (root / on_demand.DRIVES[drive]).is_dir():
+        raise ValueError(f"{root / on_demand.DRIVES[drive]} is missing; nothing was downloaded")
     if args.what == "aia-pointing":
         from . import aia_pointing
 
@@ -632,6 +640,8 @@ def collect(args, progress=print) -> dict:
                 progress(f"{name} failed: {type(exc).__name__}: {exc}"[:400])
                 scopes.append(name)
                 continue
+            if drive != "E":
+                items = [dict(item, target=on_demand.on_drive(item["target"], drive)) for item in items]
             store(path, name, items, f"by {args.by}: {note}")
             progress(f"{name}: {note}")
             scopes.append(name)
@@ -668,6 +678,8 @@ def main(argv=None) -> int:
                                      formatter_class=argparse.RawDescriptionHelpFormatter, epilog=__doc__.split("\n\n", 1)[1])
     parser.add_argument("--by", help="the project asking (kept with the request)")
     parser.add_argument("--plan", action="store_true", help="list and count only; download nothing")
+    parser.add_argument("--drive", choices=on_demand.DRIVES, default="E",
+                        help="SSD for the new files: E: (default), or F: for a jsoc, files or product request too large for E:")
     parser.add_argument("--rate-mb", type=float, default=5.0, help="MB/s for the whole download (default 5)")
     parser.add_argument("--rest", type=float, default=600.0, help="seconds between passes that fetched nothing")
     parser.add_argument("--idle-passes", type=int, default=3, help="passes that fetched nothing before giving up")
@@ -713,6 +725,9 @@ def main(argv=None) -> int:
         return 0
     if not args.by or not re.fullmatch(r"[A-Za-z0-9_.-]+", args.by):
         parser.error("--by PROJECT is required (letters, digits, '.', '_', '-')")
+    if args.drive != "E" and (args.what not in ("jsoc", "files", "product") or getattr(args, "single", False)
+                              or getattr(args, "repair_truncated", False)):
+        parser.error("--drive F takes a jsoc, files or product request, without --single or --repair-truncated")
     if args.what == "product":
         product_kind(args.name)
         if args.phi_trial_kbps is not None and (args.name != "PHI-FDT-V03-observables" or not args.phi_trial_kbps > 0):

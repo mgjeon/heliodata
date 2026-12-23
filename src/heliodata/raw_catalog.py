@@ -52,7 +52,8 @@ TOPS = ("sci", "nrt", "map", "series", "archive", "index", "e-sdo", "f-raw", "f-
 # f-raw: a junction to E:/raw (F:/raw until 2026-12-09, when F: became NRT only), the same layout as the archive root for
 # requested originals kept off D: (D: is nearly full; user decision 2026-12-08: D:, E: and F: hold data). Its files are classified by the path below f-raw/ and keep the f-raw/ path.
 F_RAW = "f-raw/"
-# f-nrt: a junction to F:/raw, where new NRT originals and maps go (heliodata.nrt_cutover.F_NRT); classified like f-raw.
+# f-nrt: a junction to F:/raw, where new NRT originals and maps go (heliodata.nrt_cutover.F_NRT), and since 2026-12-23 requests
+# too large for E: (heliodata.collect --drive F); classified like f-raw.
 F_NRT = "f-nrt/"
 OBSERVATION = (".fits", ".fts", ".fits.gz", ".fts.gz", ".fit", ".fz", ".cdf", ".nc")
 LEGACY_EUI = "legacy/solres/solar-orbiter/eui/"

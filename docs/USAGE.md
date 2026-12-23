@@ -82,6 +82,7 @@ uv run --project C:/codes/heliodata --locked --no-sync python -m heliodata.colle
 - 카탈로그에 이미 있는 파일은 내려받지 않는다. 같은 파일을 두 프로젝트가 요청해도 한 번만 받는다.
   `files`로 받는 제공처 자료는 경로가 다르면 같은 파일명도 구분한다(예를 들어 WSA6의 R5.0과 R21.5).
 - 받은 파일은 `E:/raw`(카탈로그 경로 `f-raw/...`)에 rawarchive 배치 규칙대로 저장되고 카탈로그에 등록된다. 레이아웃 규칙이 없는 provider 파일은 `f-raw/archive/<host>/<provider 경로>`에 원래 이름으로 저장된다. 끝나면 `heliodata.lookup`이나 카탈로그로 찾는다.
+- E:에 다 들어가지 않는 큰 요청은 `--drive F`를 `jsoc`·`files`·`product` 앞에 붙여 `F:/raw`(카탈로그 경로 `f-nrt/...`)에 받는다. 어느 드라이브에 있든 찾는 방법은 같고, 이미 있는 파일은 다시 받지 않는다.
 - 대량 수집은 이 PC에서 한 번에 하나만 실행된다. 다른 대량 수집이 진행 중이면 누가 잡고 있는지 출력하고 기다린다. 단일 파일 경로인 `heliodata.search --select`, `heliodata.collect files --single`, `heliodata.collect donki-ips`, `heliodata.collect cme-scoreboard`는 동일 파일명에 대한 잠금과 제공처 요청 제한을 지키며 별도로 동작한다.
 - [HELIODATA 연구 현황](http://localhost:3939/heliodata/)의 **요청 목록**에 `--by`로 지정한 프로젝트명과 수집 진행률이 자동으로 표시된다. `--plan`은 제외하며, 종료된 요청은 1시간 동안 볼 수 있다.
 - 접속 허용 목록(`C:/codes/heliodata/approvals.toml`)에 없는 주소는 목록을 만들기 전에 종료 코드 2로 멈춘다. 이때는 provider, 주소 접두어, 받을 파일 수와 이유를 정리해 사용자에게 목록 등록을 요청한다. 이 파일은 사용자만 고친다.

@@ -8,7 +8,7 @@
 |---|---|---|---|
 | D: | WD My Passport 4 TB, USB 하드디스크 | `D:/raw` 아래 과학 원본(`sci/`), 시계열(`series/`), 묶음 원본(`archive/`), 색인(`index/`), 수집 상태(`manifests/`: NRT 큐·상태 DB, 수신 영수증) | NRT 원본과 지도(F:로), 다른 프로젝트 요청 자료(E:로), 카탈로그 DB(E:로) |
 | E: | Samsung T7 2 TB, SSD | `E:/raw`: 다른 프로젝트 요청 자료(카탈로그 경로 `f-raw/...`; AISFM Next SDO 세트, MERONA 시계열, Zenodo 묶음 등), 카탈로그 DB `E:/raw/manifests/raw-catalog.sqlite3` | raw 밖의 폴더 |
-| F: | Samsung T7 2 TB, SSD | `F:/raw`: NRT 원본(`nrt/`)과 지도(`map/`), 카탈로그 경로 `f-nrt/...`. 새 NRT는 모두 여기로 | raw 밖의 폴더 |
+| F: | Samsung T7 2 TB, SSD | `F:/raw`: NRT 원본(`nrt/`)과 지도(`map/`), 카탈로그 경로 `f-nrt/...`. 새 NRT는 모두 여기로. E:에 다 들어가지 않는 요청 자료(`heliodata.collect --drive F`, 2026-12-23부터) | raw 밖의 폴더 |
 
 각 드라이브의 최상위에는 `raw` 하나만 둔다. `D:/raw/f-raw`는 E:/raw, `D:/raw/f-nrt`는 F:/raw로 가는 junction이며, 카탈로그 경로는 모두 `D:/raw` 기준이다.
 
