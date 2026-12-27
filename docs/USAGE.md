@@ -61,8 +61,8 @@ uv run --project C:/codes/heliodata --locked --no-sync python -m heliodata.colle
 # 승인된 주소 한 건은 files --single로 파일별 잠금 아래에서 별도 수집할 수 있다. 대량 작업에는 일반 files를 사용한다.
 # --plan files --single URL...은 단일 파일 요청들의 보유 수를 카탈로그에서 경로로 확인한다. 여러 주소는 조회에만 쓸 수 있다.
 # 2022~2026년 SPDF 전송 때 Wind 3DP ELPD·MFI H0, STEREO-A SWEA PAD, PSP FIELDS RTN 1분,
-# PSP SWEAP SPAN-E 합성 PAD L3 SF0, Solar Orbiter MAG RTN 1분·SWA PAS 지상 모멘트의 CDF 내부 길이와 있는 경우 검사값을 확인한다.
-# 이 일곱 시리즈는 신규 전송 검사만 한다. Wind/SWE H1의 아래 명령은 기등록 CDF를 대상으로 한다.
+# PSP SWEAP SPAN-E 합성 PAD L3 SF0·SPAN-I 부분 모멘트 L3 SF00, Solar Orbiter MAG RTN 1분·SWA PAS 지상 모멘트의 CDF 내부 길이와 있는 경우 검사값을 확인한다.
+# 이 여덟 시리즈는 신규 전송 검사만 한다. Wind/SWE H1의 아래 명령은 기등록 CDF를 대상으로 한다.
 # Wind/SWE H1 2022~2026은 내부 길이와 필수 체크섬을 전송·복구 때 모두 확인한다.
 # --plan을 생략하면 refresh가 승인된 SPDF에서 다시 받는다. 원래 바이트가 모두 같은 접두부이고 전체 체크섬이 맞아야 갱신한다.
 # 한 번에 1~6개까지 지정하며 정상 파일은 다시 받지 않는다. 여러 개는 대량 수집 잠금을 따른다.

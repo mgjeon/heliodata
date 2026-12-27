@@ -13,6 +13,7 @@ PATHS = (
     ("wind/mfi/mfi_h0", "wi_h0_mfi"),
     ("psp/fields/l2/mag_rtn_1min", "psp_fld_l2_mag_rtn_1min"),
     ("psp/sweap/spe/l3/spe_sf0_pad", "psp_swp_spe_sf0_l3_pad"),
+    ("psp/sweap/spi/l3/spi_sf00_l3_mom", "psp_swp_spi_sf00_l3_mom"),
     (
         "solar-orbiter/mag/science/l2/rtn-normal-1-minute",
         "solo_l2_mag-rtn-normal-1-minute",
