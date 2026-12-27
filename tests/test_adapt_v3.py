@@ -1,4 +1,4 @@
-"""Synthetic ADAPT v3 transfers. No archive or provider access."""
+"""Synthetic ADAPT v2 and v3 transfers. No archive or provider access."""
 
 import io
 
@@ -11,12 +11,12 @@ from heliodata import adapt_v3, sci_transfer
 URL = adapt_v3.ROOT + "adapt40411_045012_202204092000_i00010000n1.fts"
 
 
-def product():
+def product(instrument="HMI", model="4.05.02"):
     image = fits.PrimaryHDU(np.full((12, 180, 360), 1.0, dtype="f4"))
     image.header.update(
         MAPTIME="2022-04-09T20:00:00",
-        MAPDATA="HMI",
-        MODELVER="4.05.02",
+        MAPDATA=instrument,
+        MODELVER=model,
         NREAL=12,
         CRLNGEDG=0.0,
         MISSING=-9999,
@@ -97,3 +97,33 @@ def test_approval_cannot_be_provider_wide(monkeypatch):
     monkeypatch.setattr(approvals, "REFRESH", (adapt_v3.ROOT,))
     with pytest.raises(ValueError, match="Exact"):
         adapt_v3.repair(SimpleNamespace(url=[URL], rate_mb=1.0))
+
+
+@pytest.mark.parametrize(
+    ("folder", "number", "instrument"),
+    [("hmi", "4", "HMI"), ("hmi_fdt", "9", "HMI_FDT")],
+)
+def test_v2_deliveries(tmp_path, monkeypatch, folder, number, instrument):
+    name = f"adapt40{number}11_042012_202204092000_i00080000n1.fts"
+    url = adapt_v3.V2 + folder + "/" + name
+    data = product(instrument, "4.0200")
+    target = tmp_path / name
+    monkeypatch.setattr(
+        sci_transfer,
+        "_transfer_http",
+        lambda _url, path: path.write_bytes(data[:1735321]),
+    )
+    with pytest.raises(ValueError, match="Incomplete"):
+        sci_transfer.fetch_map_file(url, target)
+    assert not target.exists()
+    with pytest.raises(ValueError, match="header"):
+        adapt_v3.verify(url, product())
+    assert not adapt_v3.FILE.fullmatch(url.replace("042012", "045012"))
+    assert not adapt_v3.FILE.fullmatch(url.replace("adapt40", "adapt41"))
+    assert not adapt_v3.FILE.fullmatch(
+        url.replace("adapt40" + number, "adapt40" + ("9" if number == "4" else "4"))
+    )
+    prefix = data[:1735321]
+    target.write_bytes(prefix)
+    adapt_v3.extension(url, target, prefix, lambda u: data)
+    assert target.read_bytes() == data

@@ -637,7 +637,7 @@ def collect(args, progress=print) -> dict:
         from . import adapt_v3
         from . import spdf_cdf
 
-        if any(url.startswith(adapt_v3.ROOT) for url in args.url):
+        if any(url.startswith(adapt_v3.ROOTS) for url in args.url):
             return adapt_v3.repair(args, progress)
         return spdf_cdf.repair(args, progress)
     if args.what == "donki-ips":

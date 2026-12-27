@@ -1,4 +1,4 @@
-"""Reject short ADAPT v3 HMI responses before they can become held deliveries."""
+"""Reject short ADAPT v2 and v3 fixed Carrington responses before they can become held deliveries."""
 
 from __future__ import annotations
 
@@ -10,19 +10,31 @@ import numpy as np
 from astropy.io import fits
 
 ROOT = "https://gong.nso.edu/adapt/maps/special/fdt_preliminary_runs/v3/hmi/"
-FILE = re.compile(re.escape(ROOT) + r"adapt40411_045012_(\d{8})2000_i\w+\.fts")
-SIZE = 3_407_040  # Five HDUs in the fixed v3 Carrington release.
+V2 = "https://gong.nso.edu/adapt/maps/special/fdt_preliminary_runs/v2/"
+ROOTS = (ROOT, V2 + "hmi/", V2 + "hmi_fdt/")
+PREFIXES = {
+    ROOT + "adapt40411_045012_": ("HMI", "4.05.02"),
+    V2 + "hmi/adapt40411_042012_": ("HMI", "4.0200"),
+    V2 + "hmi_fdt/adapt40911_042012_": ("HMI_FDT", "4.0200"),
+}
+FILE = re.compile(
+    r"(?P<prefix>"
+    + "|".join(map(re.escape, PREFIXES))
+    + r")(?P<day>\d{8})2000_i\w+\.fts"
+)
+SIZE = 3_407_040  # Five HDUs in these fixed Carrington releases.
 
 
 def primary(url, header):
     m = FILE.fullmatch(url)
     if not m:
-        raise ValueError("Expected an ADAPT v3 HMI Carrington delivery")
-    day = date.fromisoformat(m[1])
+        raise ValueError("Expected an ADAPT Carrington delivery")
+    day = date.fromisoformat(m["day"])
+    instrument, model = PREFIXES[m["prefix"]]
     required = {
         "MAPTIME": f"{day}T20:00:00",
-        "MAPDATA": "HMI",
-        "MODELVER": "4.05.02",
+        "MAPDATA": instrument,
+        "MODELVER": model,
         "NREAL": 12,
         "BITPIX": -32,
         "NAXIS": 3,
@@ -32,12 +44,12 @@ def primary(url, header):
         "CRLNGEDG": 0.0,
     }
     if any(header.get(k) != v for k, v in required.items()):
-        raise ValueError("ADAPT v3 HMI header disagrees with delivery")
+        raise ValueError("ADAPT header disagrees with delivery")
 
 
 def verify(url, raw):
     if len(raw) != SIZE:
-        raise ValueError(f"Incomplete ADAPT v3 HMI delivery ({len(raw)}/{SIZE})")
+        raise ValueError(f"Incomplete ADAPT delivery ({len(raw)}/{SIZE})")
     with fits.open(io.BytesIO(raw), memmap=False) as hdus:
         hdus.verify("exception")
         primary(url, hdus[0].header)
@@ -48,13 +60,13 @@ def verify(url, raw):
             "ensemstatinfo2",
             "stddev",
         ]:
-            raise ValueError("Missing ADAPT v3 HMI extensions")
+            raise ValueError("Missing ADAPT extensions")
         if any(
             ("CHECKSUM" in h.header and h.verify_checksum() != 1)
             or ("DATASUM" in h.header and h.verify_datasum() != 1)
             for h in hdus
         ):
-            raise ValueError("ADAPT v3 HMI checksum mismatch")
+            raise ValueError("ADAPT checksum mismatch")
         values = hdus[0].data
         std = hdus[4].data
         if (
@@ -65,9 +77,9 @@ def verify(url, raw):
             or not np.isfinite(std).all()
             or any(len(h.data) != 12 for h in hdus[1:4])
         ):
-            raise ValueError("Invalid ADAPT v3 HMI array or ensemble")
+            raise ValueError("Invalid ADAPT array or ensemble")
         if hdus[4].fileinfo()["datLoc"] + hdus[4].fileinfo()["datSpan"] != len(raw):
-            raise ValueError("Incorrect ADAPT v3 HMI FITS length")
+            raise ValueError("Incorrect ADAPT FITS length")
         lat = np.cos(np.deg2rad(np.arange(-89.5, 90.0)))
         for key, sl in (
             ("mnMapAll", slice(None)),
@@ -78,7 +90,7 @@ def verify(url, raw):
                 values[:, sl].mean(-1, dtype=float), axis=1, weights=lat[sl]
             )
             if not np.allclose(means, hdus[3].data[key], rtol=0, atol=1e-4):
-                raise ValueError("Inconsistent ADAPT v3 HMI map statistics")
+                raise ValueError("Inconsistent ADAPT map statistics")
 
 
 def checked_transfer(url, path, fetch):
@@ -95,7 +107,7 @@ def extension(url, target, prefix, fetch):
     from . import series
 
     if not FILE.fullmatch(url) or target.name != url.rsplit("/", 1)[1]:
-        raise ValueError("Wrong ADAPT v3 HMI target")
+        raise ValueError("Wrong ADAPT target")
     if not 0 < len(prefix) < SIZE:
         raise ValueError("Expected a truncated ADAPT delivery")
     primary(url, fits.Header.fromfile(io.BytesIO(prefix)))
@@ -139,7 +151,7 @@ def repair(args, progress=print):
         )
     (url,) = args.url
     if not FILE.fullmatch(url) or url not in approvals.REFRESH:
-        raise ValueError("Exact ADAPT v3 HMI refresh approval required")
+        raise ValueError("Exact ADAPT refresh approval required")
     collect.require_approved(url)
     name = url.rsplit("/", 1)[1]
     root = collect.sci_archive.archive()
