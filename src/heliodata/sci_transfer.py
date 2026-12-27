@@ -53,6 +53,10 @@ def fetch_map_file(url: str, path: Path) -> None:
         return adapt_v3.checked_transfer(url, path, lambda dest: _transfer_http(url, dest))
     if spdf_cdf.WIND.fullmatch(url):
         return spdf_cdf.checked_transfer(path, lambda dest: _transfer_http(url, dest))
+    from . import spdf_science
+
+    if spdf_science.supported(url):
+        return spdf_science.checked_transfer(path, lambda dest: _transfer_http(url, dest))
     return _transfer_http(url, path)
 
 
