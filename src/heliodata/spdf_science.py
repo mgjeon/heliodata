@@ -19,6 +19,8 @@ PATHS = (
         "solo_l2_mag-rtn-normal-1-minute",
     ),
     ("solar-orbiter/swa/science/l2/pas-grnd-mom", "solo_l2_swa-pas-grnd-mom"),
+    ("solar-orbiter/swa/science/l3/his-comp-10min", "solo_l3_swa-his-comp-10min"),
+    ("solar-orbiter/swa/science/l3/eas-nmpad-psd", "solo_l3_swa-eas-nmpad-psd"),
     ("stereo/ahead/l2/impact/swea/pad", "sta_l2_swea_pad"),
 )
 FILES = tuple(
