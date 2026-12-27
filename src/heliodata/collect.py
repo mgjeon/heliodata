@@ -634,8 +634,11 @@ def single_series(args, root, url, rel, label, check):
 
 def collect(args, progress=print) -> dict:
     if args.what == "files" and getattr(args, "repair_truncated", False):
+        from . import adapt_v3
         from . import spdf_cdf
 
+        if any(url.startswith(adapt_v3.ROOT) for url in args.url):
+            return adapt_v3.repair(args, progress)
         return spdf_cdf.repair(args, progress)
     if args.what == "donki-ips":
         return ips_month(args)
@@ -732,7 +735,7 @@ def main(argv=None) -> int:
     pointing.add_argument("days", nargs="+", type=date.fromisoformat, metavar="YYYY-MM-DD")
     files = sub.add_parser("files", help="provider files by address")
     files.add_argument("url", nargs="+")
-    files.add_argument("--repair-truncated", action="store_true", help="extend incomplete Wind SWE CDF3 files after prefix and checksum checks")
+    files.add_argument("--repair-truncated", action="store_true", help="validate and extend truncated Wind SWE CDF3 files or one individually refresh-approved ADAPT v3 HMI FITS")
     files.add_argument("--single", action="store_true", help="one approved provider URL using the per-file transfer lock")
     ips = sub.add_parser("donki-ips", help="one completed month of NASA DONKI shocks")
     ips.add_argument("month", metavar="YYYY-MM")
