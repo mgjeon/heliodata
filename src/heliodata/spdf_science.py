@@ -1,7 +1,7 @@
 """전송 중단 감시. 연구에서 확인한 비압축 단일 파일 CDF에 한정한다.
 
-검사값이 없는 배포본은 내부 EOF로 전송 길이만 검사한다. 기존 등록본의
-갱신과 무관하며 Wind SWE의 더 강한 검사값 필수 조건은 그대로 유지한다.
+검사값이 없는 배포본은 내부 EOF로 전송 길이를 검사한다. STEREO-A의
+잘린 MAG L1만 별도 연장을 지원한다. Wind SWE의 검사값은 항상 필수다.
 """
 
 import hashlib
@@ -21,6 +21,7 @@ PATHS = (
     ("solar-orbiter/swa/science/l2/pas-grnd-mom", "solo_l2_swa-pas-grnd-mom"),
     ("solar-orbiter/swa/science/l3/his-comp-10min", "solo_l3_swa-his-comp-10min"),
     ("solar-orbiter/swa/science/l3/eas-nmpad-psd", "solo_l3_swa-eas-nmpad-psd"),
+    ("stereo/ahead/l1/impact/rtn/mag", "sta_l1_mag_rtn"),
     ("stereo/ahead/l2/impact/swea/pad", "sta_l2_swea_pad"),
 )
 FILES = tuple(
@@ -70,6 +71,45 @@ def verify(raw):
         raise ValueError(f"CDF size mismatch: received {len(raw)}, expected {end + n}")
     if n and hashlib.md5(raw[:end], usedforsecurity=False).digest() != raw[end:]:
         raise ValueError("CDF checksum mismatch")
+
+
+MAG_L1 = re.compile(
+    re.escape(PREFIX + "stereo/ahead/l1/impact/rtn/mag/2026/")
+    + r"sta_l1_mag_rtn_2026\d{4}_v07\.cdf"
+)
+MAG_LIMIT = 32_000_000
+
+
+def mag_size(raw):
+    if (
+        raw[:4] != bytes.fromhex("cdf30001")
+        or b"STEREO Ahead IMPACT/MAG" not in raw
+        or b"L1>Level 1" not in raw
+        or b"Epoch" not in raw
+    ):
+        raise ValueError("Expected a STEREO-A IMPACT MAG L1 CDF3")
+    size = sum(layout(raw))
+    if size > MAG_LIMIT:
+        raise ValueError("Unexpected MAG size")
+    return size
+
+
+def verified_mag(raw):
+    mag_size(raw)
+    verify(raw)
+    if any(x not in raw for x in (b"BFIELD", b"MAGFLAGUC", b"CART_LABL_1")):
+        raise ValueError("Missing MAG field or flags")
+    return raw
+
+
+def inspect_mag(path):
+    if not path.is_file() or path.stat().st_size > MAG_LIMIT:
+        raise ValueError("Expected a held STEREO-A MAG file")
+    raw = path.read_bytes()
+    if len(raw) >= mag_size(raw):
+        verified_mag(raw)
+        return None
+    return raw
 
 
 def checked_transfer(path, fetch):

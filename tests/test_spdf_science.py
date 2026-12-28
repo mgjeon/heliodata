@@ -67,3 +67,74 @@ def test_scope_and_transfer(tmp_path, monkeypatch):
     assert not mod.supported(
         mod.PREFIX + "wind/swe/swe_h1/2025/wi_h1_swe_20250703_v03.cdf"
     )
+
+
+def test_mag_extension(tmp_path, monkeypatch):
+    from argparse import Namespace
+    from contextlib import nullcontext
+
+    from heliodata import collect, spdf_cdf
+
+    url = "https://spdf.gsfc.nasa.gov/pub/data/stereo/ahead/l1/impact/rtn/mag/2026/sta_l1_mag_rtn_20260625_v07.cdf"
+    data = bytearray(sample(8, False))
+    marker = b"STEREO Ahead IMPACT/MAG L1>Level 1 Epoch"
+    suffix = b"BFIELD MAGFLAGUC CART_LABL_1"
+    data[405 : 405 + len(marker)] = marker
+    data[-len(suffix) :] = suffix
+    raw = bytes(data)
+    assert mod.verified_mag(raw) == raw
+    with pytest.raises(ValueError):
+        mod.verified_mag(raw[:-1])
+    with pytest.raises(ValueError):
+        mod.verified_mag(raw.replace(b"BFIELD", b"VFIELD"))
+    with pytest.raises(ValueError):
+        mod.mag_size(raw.replace(b"STEREO", b"ASTERO"))
+    with pytest.raises(ValueError):
+        spdf_cdf.verified(raw)
+    args = Namespace(
+        by="test",
+        url=[url],
+        what="files",
+        rate_mb=4.0,
+        repair_truncated=True,
+        plan=True,
+    )
+    monkeypatch.setattr(collect.sci_archive, "archive", lambda: tmp_path)
+    monkeypatch.setattr(collect, "LOCKS", tmp_path / "locks")
+    monkeypatch.setattr(collect, "transfer_lock", lambda name: nullcontext())
+    monkeypatch.setattr(
+        spdf_cdf.collect_runs, "track", lambda *a: nullcontext(lambda *a, **kw: None)
+    )
+    writes = []
+    monkeypatch.setattr(
+        spdf_cdf.raw_catalog, "register", lambda *a, **kw: writes.append(kw) or 1
+    )
+    file = tmp_path / collect.file_items([url], "test")[0][0]["target"]
+    file.parent.mkdir(parents=True)
+    file.write_bytes(raw[:600])
+    calls = []
+    monkeypatch.setattr(
+        spdf_cdf.series,
+        "get",
+        lambda u: calls.append(u) or raw[:509] + b"X" + raw[510:],
+    )
+    assert collect.collect(args)["extensions"][0]["expected"] == len(raw)
+    assert not calls
+    args.plan = False
+    with pytest.raises(ValueError, match="extension"):
+        collect.collect(args)
+    assert file.read_bytes() == raw[:600] and not writes
+    monkeypatch.setattr(spdf_cdf.series, "get", lambda u: calls.append(u) or raw)
+    assert collect.collect(args)["done"]["held"] == 1
+    assert writes == [{"source": url, "sha256": hashlib.sha256(raw).hexdigest()}]
+    assert file.read_bytes() == raw
+    assert not collect.collect(args)["extensions"]
+    for urls in (
+        [url, url],
+        [url.replace("v07", "v06")],
+        [url.replace("L1", "L2").replace("_l1_", "_l2_")],
+    ):
+        args.url = urls
+        with pytest.raises(ValueError):
+            collect.collect(args)
+    assert len(calls) == 2 and len(writes) == 1

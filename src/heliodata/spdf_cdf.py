@@ -1,4 +1,4 @@
-"""Check Wind SWE CDF3 deliveries before placement. Repair only a strict prefix of the same delivery."""
+"""Check Wind SWE and STEREO-A MAG L1 CDF3 deliveries before placement. Repair only a strict prefix of the same delivery."""
 
 from __future__ import annotations
 
@@ -65,8 +65,8 @@ def inspect(path):
     return raw
 
 
-def extend(target, prefix, url):
-    raw = verified(series.get(url))
+def extend(target, prefix, url, validate=verified):
+    raw = validate(series.get(url))
     if len(raw) <= len(prefix) or not raw.startswith(prefix):
         raise ValueError("Provider file is not an extension of the held bytes")
     if target.read_bytes() != prefix:
@@ -88,10 +88,18 @@ def repair(args, progress=print):
     root = collect.sci_archive.archive()
     scope = collect.request_scope(args.by, args) + "-cdf"
     items, _ = collect.file_items(args.url, scope)
+    from . import spdf_science
+
+    is_mag = len(args.url) == 1 and spdf_science.MAG_L1.fullmatch(args.url[0])
+    check, size, validate = inspect, expected_size, verified
+    if is_mag:
+        check = spdf_science.inspect_mag
+        size = spdf_science.mag_size
+        validate = spdf_science.verified_mag
     for row in items:
         url = row["source"]["url"]
-        if not WIND.fullmatch(url) or not url.startswith(approvals.REFRESH):
-            raise ValueError("Only refresh-approved SPDF Wind SWE URLs")
+        if not (is_mag or WIND.fullmatch(url)) or not url.startswith(approvals.REFRESH):
+            raise ValueError("Require refresh-approved Wind SWE URLs or one MAG L1 URL")
     n = len(items)
     counts = dict(files=n, held=0, nofile=0, failed=0, left=n)
     meter = ByteLimit(args.rate_mb)
@@ -107,13 +115,13 @@ def repair(args, progress=print):
             filename = root / item["target"]
             url = item["source"]["url"]
             with collect.transfer_lock(item["name"]):
-                previous = inspect(filename)
+                previous = check(filename)
                 if previous is not None:
                     log.append(
                         dict(
                             name=item["name"],
                             held_bytes=len(previous),
-                            expected=expected_size(previous),
+                            expected=size(previous),
                             previous_sha256=hashlib.sha256(previous).hexdigest(),
                         )
                     )
@@ -121,12 +129,19 @@ def repair(args, progress=print):
                         continue
                     started = time.monotonic()
                     update("fetching", counts=collect_runs.counts(counts))
-                    received = extend(filename, previous, url)
+                    received = extend(filename, previous, url, validate)
                     log[-1]["sha256"] = hashlib.sha256(
-                        verified(filename.read_bytes())
+                        validate(filename.read_bytes())
                     ).hexdigest()
                     time.sleep(meter.delay(received, started, time.monotonic()))
-                if not args.plan and raw_catalog.register([filename], root) != 1:
+                kw = {}
+                if not args.plan and is_mag and previous is not None:
+                    kw = dict(sha256=log[-1]["sha256"], source=url)
+                if (
+                    not args.plan
+                    and (not is_mag or previous is not None)
+                    and raw_catalog.register([filename], root, **kw) != 1
+                ):
                     raise ValueError("Catalogue registration failed")
                 counts["held"] += 1
                 counts["left"] -= 1

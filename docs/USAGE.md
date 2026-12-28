@@ -63,7 +63,10 @@ uv run --project C:/codes/heliodata --locked --no-sync python -m heliodata.colle
 # 2022~2026년 SPDF 전송 때 Wind 3DP ELPD·MFI H0, STEREO-A SWEA PAD, PSP FIELDS RTN 1분,
 # PSP SWEAP SPAN-E 합성 PAD L3 SF0·SPAN-I 부분 모멘트 L3 SF00, Solar Orbiter MAG RTN 1분·SWA PAS 지상 모멘트,
 # SWA HIS 조성 L3 10분·EAS L3 NMPAD PSD의 CDF 내부 길이와 있는 경우 검사값을 확인한다.
-# 이 열 시리즈는 신규 전송 검사만 한다. Wind/SWE H1의 아래 명령은 기등록 CDF를 대상으로 한다.
+# 위 열 시리즈와 STEREO-A IMPACT MAG RTN L1에 신규 전송 검사를 적용한다.
+# SPDF의 STEREO-A MAG L1 2026년 v07에서 중단된 CDF 하나는 다음과 같이 복구한다.
+# 내부 길이와 제품·변수 표기, 기존 바이트 전체가 일치해야 한다. 이 제품에는 내장 검사값이 없을 수 있다.
+uv run --project C:/codes/heliodata --locked --no-sync python -m heliodata.collect --by merona --plan files --repair-truncated https://spdf.gsfc.nasa.gov/pub/data/stereo/ahead/l1/impact/rtn/mag/2026/sta_l1_mag_rtn_20260625_v07.cdf
 # Wind/SWE H1 2022~2026은 내부 길이와 필수 체크섬을 전송·복구 때 모두 확인한다.
 # --plan을 생략하면 refresh가 승인된 SPDF에서 다시 받는다. 원래 바이트가 모두 같은 접두부이고 전체 체크섬이 맞아야 갱신한다.
 # 한 번에 1~6개까지 지정하며 정상 파일은 다시 받지 않는다. 여러 개는 대량 수집 잠금을 따른다.
