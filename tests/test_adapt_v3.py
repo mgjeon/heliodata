@@ -1,5 +1,6 @@
 """Synthetic ADAPT v2 and v3 transfers. No archive or provider access."""
 
+import gzip
 import io
 
 import numpy as np
@@ -127,3 +128,57 @@ def test_v2_deliveries(tmp_path, monkeypatch, folder, number, instrument):
     target.write_bytes(prefix)
     adapt_v3.extension(url, target, prefix, lambda u: data)
     assert target.read_bytes() == data
+
+
+LOS = adapt_v3.LOS + "2020/adapt40411_043012_202204092000_i00010000n1.fts.gz"
+
+
+def test_los_transfer_must_reach_the_gzip_end(tmp_path, monkeypatch):
+    whole = gzip.compress(product(model="4.03.00 "))
+    target = tmp_path / LOS.rsplit("/", 1)[1]
+    for sent in (whole[: len(whole) // 2], whole[:-1], whole):
+        monkeypatch.setattr(
+            sci_transfer,
+            "_transfer_http",
+            lambda _url, path, sent=sent: path.write_bytes(sent),
+        )
+        if sent == whole:
+            sci_transfer.fetch_map_file(LOS, target)
+            assert target.read_bytes() == whole
+        else:
+            with pytest.raises(ValueError, match="Incomplete"):
+                sci_transfer.fetch_map_file(LOS, target)
+            assert not list(tmp_path.iterdir())
+
+
+def test_los_identity():
+    adapt_v3.verify(LOS, gzip.compress(product(model="4.03.02")))
+    adapt_v3.verify(
+        LOS.replace("2020/", "").replace("043012", "044012"),
+        gzip.compress(product(model="4.04.01")),
+    )
+    for url in (LOS.replace("043012", "044012"), LOS.replace("092000", "090800")):
+        with pytest.raises(ValueError, match="header"):
+            adapt_v3.verify(url, gzip.compress(product(model="4.03.00")))
+    damaged = bytearray(gzip.compress(product(model="4.03.00")))
+    damaged[-6] ^= 1  # CRC
+    with pytest.raises(ValueError, match="Damaged"):
+        adapt_v3.verify(LOS, bytes(damaged))
+    assert not adapt_v3.supported(LOS.replace("adapt40", "adapt41"))
+    assert not adapt_v3.supported(LOS.replace("_i0", "_a0"))
+
+
+def test_los_extension_keeps_the_held_bytes(tmp_path):
+    whole = gzip.compress(product(model="4.03.00"))
+    held = whole[: len(whole) // 2]
+    target = tmp_path / LOS.rsplit("/", 1)[1]
+    target.write_bytes(held)
+    other = gzip.compress(product(model="4.03.01"))
+    for bad in (whole[:-1], other):
+        with pytest.raises(ValueError):
+            adapt_v3.extension(LOS, target, held, lambda u, bad=bad: bad)
+        assert target.read_bytes() == held
+    adapt_v3.extension(LOS, target, held, lambda u: whole)
+    assert target.read_bytes() == whole
+    with pytest.raises(ValueError, match="truncated"):
+        adapt_v3.extension(LOS, target, whole, lambda u: whole)

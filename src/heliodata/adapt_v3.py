@@ -1,9 +1,10 @@
-"""Reject short ADAPT v2 and v3 fixed Carrington responses before they can become held deliveries."""
+"""Reject short ADAPT v2, v3 and hmi-los fixed Carrington responses before they can become held deliveries."""
 
 from __future__ import annotations
 
 import io
 import re
+import zlib
 from datetime import date
 
 import numpy as np
@@ -11,7 +12,8 @@ from astropy.io import fits
 
 ROOT = "https://gong.nso.edu/adapt/maps/special/fdt_preliminary_runs/v3/hmi/"
 V2 = "https://gong.nso.edu/adapt/maps/special/fdt_preliminary_runs/v2/"
-ROOTS = (ROOT, V2 + "hmi/", V2 + "hmi_fdt/")
+LOS = "https://gong.nso.edu/adapt/maps/hmi-los/"
+ROOTS = (ROOT, V2 + "hmi/", V2 + "hmi_fdt/", LOS)
 PREFIXES = {
     ROOT + "adapt40411_045012_": ("HMI", "4.05.02"),
     V2 + "hmi/adapt40411_042012_": ("HMI", "4.0200"),
@@ -22,17 +24,46 @@ FILE = re.compile(
     + "|".join(map(re.escape, PREFIXES))
     + r")(?P<day>\d{8})2000_i\w+\.fts"
 )
-SIZE = 3_407_040  # Five HDUs in these fixed Carrington releases.
+# The regular ADAPT-HMI maps are gzipped; the file name holds major and minor of MODELVER (043 -> 4.03.xx).
+LOS_FILE = re.compile(
+    re.escape(LOS)
+    + r"(?:\d{4}/)?adapt40411_(?P<major>\d\d)(?P<minor>\d)012_"
+    + r"(?P<day>\d{8})(?P<hour>\d\d)(?P<minute>\d\d)_i\w+\.fts\.gz"
+)
+SIZE = 3_407_040  # Five HDUs in these fixed Carrington releases, after gunzip.
+
+
+def supported(url):
+    return bool(FILE.fullmatch(url) or LOS_FILE.fullmatch(url))
+
+
+def unpack(url, raw):
+    """The FITS bytes and whether the delivery ended properly (gzip trailer and CRC; a plain file by its length)."""
+    if not LOS_FILE.fullmatch(url):
+        return raw, len(raw) == SIZE
+    stream = zlib.decompressobj(31)
+    try:
+        data = stream.decompress(raw)
+    except zlib.error as exc:
+        raise ValueError(f"Damaged ADAPT gzip ({exc})") from exc
+    return data, stream.eof and not stream.unused_data and len(data) == SIZE
 
 
 def primary(url, header):
-    m = FILE.fullmatch(url)
-    if not m:
+    if m := LOS_FILE.fullmatch(url):
+        instrument, clock = "HMI", f"{m['hour']}:{m['minute']}:00"
+        model = str(header.get("MODELVER", "")).strip()
+        if not re.fullmatch(rf"{int(m['major'])}\.0{m['minor']}\.\d\d", model):
+            raise ValueError("ADAPT header disagrees with delivery")
+        header = {**header, "MODELVER": model}
+    elif m := FILE.fullmatch(url):
+        instrument, model = PREFIXES[m["prefix"]]
+        clock = "20:00:00"
+    else:
         raise ValueError("Expected an ADAPT Carrington delivery")
     day = date.fromisoformat(m["day"])
-    instrument, model = PREFIXES[m["prefix"]]
     required = {
-        "MAPTIME": f"{day}T20:00:00",
+        "MAPTIME": f"{day}T{clock}",
         "MAPDATA": instrument,
         "MODELVER": model,
         "NREAL": 12,
@@ -48,7 +79,8 @@ def primary(url, header):
 
 
 def verify(url, raw):
-    if len(raw) != SIZE:
+    raw, complete = unpack(url, raw)
+    if not complete:
         raise ValueError(f"Incomplete ADAPT delivery ({len(raw)}/{SIZE})")
     with fits.open(io.BytesIO(raw), memmap=False) as hdus:
         hdus.verify("exception")
@@ -106,11 +138,12 @@ def checked_transfer(url, path, fetch):
 def extension(url, target, prefix, fetch):
     from . import series
 
-    if not FILE.fullmatch(url) or target.name != url.rsplit("/", 1)[1]:
+    if not supported(url) or target.name != url.rsplit("/", 1)[1]:
         raise ValueError("Wrong ADAPT target")
-    if not 0 < len(prefix) < SIZE:
+    held, complete = unpack(url, prefix)
+    if complete or not 0 < len(prefix) < SIZE:
         raise ValueError("Expected a truncated ADAPT delivery")
-    primary(url, fits.Header.fromfile(io.BytesIO(prefix)))
+    primary(url, fits.Header.fromfile(io.BytesIO(held)))
     fresh = fetch(url)
     if not fresh.startswith(prefix):
         raise ValueError("Provider file differs from the held prefix")
@@ -150,7 +183,7 @@ def repair(args, progress=print):
             "One individually approved ADAPT delivery and 0 < rate <= 5 required"
         )
     (url,) = args.url
-    if not FILE.fullmatch(url) or url not in approvals.REFRESH:
+    if not supported(url) or url not in approvals.REFRESH:
         raise ValueError("Exact ADAPT refresh approval required")
     collect.require_approved(url)
     name = url.rsplit("/", 1)[1]
@@ -176,7 +209,10 @@ def repair(args, progress=print):
         previous = hashlib.sha256(prefix).hexdigest()
         if row["sha256"] not in (None, previous) or len(prefix) != row["bytes"]:
             raise ValueError("Held file does not match the catalogue")
-        primary(url, fits.Header.fromfile(io.BytesIO(prefix)))
+        held, complete = unpack(url, prefix)
+        if complete:
+            raise ValueError("Held ADAPT delivery is already complete")
+        primary(url, fits.Header.fromfile(io.BytesIO(held)))
         log = dict(
             name=name,
             previous_bytes=len(prefix),
