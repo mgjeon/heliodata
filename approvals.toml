@@ -187,6 +187,11 @@ prefix = "https://umbra.nascom.nasa.gov/sdb/soho/lasco/monthly/"
 serves = "SOHO LASCO monthly minimum background models"
 approved = "MERONA request (corona-euv-wl-overlay), user 2026-12-12"
 
+[[source]]
+prefix = "https://gov-nasa-hdrl-data1.s3.amazonaws.com/spdf/cdaweb/data/"
+serves = "NASA HDRL public AWS copy of SPDF CDAWeb: Wind SWE H1, PSP SPC L3i and SPAN-I L3 moments, PSP and Solar Orbiter COHO 1 h, Solar Orbiter SWA-PAS moments, 2019-11 to 2026-11"
+approved = "2026-12-31 MERONA user explicitly approved the new sources for the missing solar wind speeds while SPDF is unreachable, up to 6,000 files (about 15.5 GB)"
+
 # Approved removals and renames of held originals. Each [[change]] records its scope, reason, and approval.
 
 [[change]]
