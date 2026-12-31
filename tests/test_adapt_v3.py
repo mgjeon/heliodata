@@ -167,6 +167,12 @@ def test_los_identity():
     assert not adapt_v3.supported(LOS.replace("adapt40", "adapt41"))
     assert not adapt_v3.supported(LOS.replace("_i0", "_a0"))
 
+    gong = adapt_v3.GONG + "2020/adapt40311_044012_202204092000_i00010000n1.fts.gz"
+    adapt_v3.verify(gong, gzip.compress(product("GONG", "4.04.02")))
+    with pytest.raises(ValueError, match="header"):
+        adapt_v3.verify(gong, gzip.compress(product("HMI", "4.04.02")))
+    assert not adapt_v3.supported(gong.replace("adapt403", "adapt404"))
+
 
 def test_los_extension_keeps_the_held_bytes(tmp_path):
     whole = gzip.compress(product(model="4.03.00"))

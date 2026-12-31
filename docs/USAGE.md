@@ -71,7 +71,7 @@ uv run --project C:/codes/heliodata --locked --no-sync python -m heliodata.colle
 # --plan을 생략하면 refresh가 승인된 SPDF에서 다시 받는다. 원래 바이트가 모두 같은 접두부이고 전체 체크섬이 맞아야 갱신한다.
 # 한 번에 1~6개까지 지정하며 정상 파일은 다시 받지 않는다. 여러 개는 대량 수집 잠금을 따른다.
 uv run --project C:/codes/heliodata --locked --no-sync python -m heliodata.collect --by merona --plan files --repair-truncated https://spdf.gsfc.nasa.gov/pub/data/wind/swe/swe_h1/2023/wi_h1_swe_20230408_v01.cdf
-# ADAPT v2 HMI·HMI_FDT, v3 HMI와 hmi-los(.fts.gz, `_i` 지도)의 고정 Carrington 지도는 일반 전송 시에도 압축 끝, FITS 길이, 헤더, 다섯 HDU, 유한값, 반구 평균을 검사한다.
+# ADAPT v2 HMI·HMI_FDT, v3 HMI와 정규판 hmi-los·gong(.fts.gz, `_i` 지도)의 고정 Carrington 지도는 일반 전송 시에도 압축 끝, FITS 길이, 헤더, 다섯 HDU, 유한값, 반구 평균을 검사한다.
 # 잘린 파일은 위와 같은 files --repair-truncated 명령으로 한 번에 한 URL만 처리한다. 해당 주소만 refresh로 일시 등록하고 --plan으로 확인한다.
 # MERONA 사용자는 2026-12-27에 같은 제공처의 전송 중단 파일을 복구하는 일을 상시 승인했다. 기존 바이트 전체와 완성본의 앞부분이 같고 파일 검증을 통과할 때만 연장한다.
 # 처리 직후 예외를 회수하고 새 프로세스에서 허용 범위 및 카탈로그의 크기와 SHA-256을 확인한다. 다른 제공처 추가, 임의의 교체·삭제에는 적용되지 않는다.

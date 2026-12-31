@@ -1,4 +1,4 @@
-"""Reject short ADAPT v2, v3 and hmi-los fixed Carrington responses before they can become held deliveries."""
+"""Reject short ADAPT v2, v3, hmi-los and regular GONG fixed Carrington responses before they can become held deliveries."""
 
 from __future__ import annotations
 
@@ -13,7 +13,8 @@ from astropy.io import fits
 ROOT = "https://gong.nso.edu/adapt/maps/special/fdt_preliminary_runs/v3/hmi/"
 V2 = "https://gong.nso.edu/adapt/maps/special/fdt_preliminary_runs/v2/"
 LOS = "https://gong.nso.edu/adapt/maps/hmi-los/"
-ROOTS = (ROOT, V2 + "hmi/", V2 + "hmi_fdt/", LOS)
+GONG = "https://gong.nso.edu/adapt/maps/gong/"
+ROOTS = (ROOT, V2 + "hmi/", V2 + "hmi_fdt/", LOS, GONG)
 PREFIXES = {
     ROOT + "adapt40411_045012_": ("HMI", "4.05.02"),
     V2 + "hmi/adapt40411_042012_": ("HMI", "4.0200"),
@@ -24,22 +25,22 @@ FILE = re.compile(
     + "|".join(map(re.escape, PREFIXES))
     + r")(?P<day>\d{8})2000_i\w+\.fts"
 )
-# The regular ADAPT-HMI maps are gzipped; the file name holds major and minor of MODELVER (043 -> 4.03.xx).
-LOS_FILE = re.compile(
-    re.escape(LOS)
-    + r"(?:\d{4}/)?adapt40411_(?P<major>\d\d)(?P<minor>\d)012_"
+# The regular ADAPT-HMI and ADAPT-GONG maps are gzipped; the file name holds major and minor of MODELVER (043 -> 4.03.xx).
+REGULAR_FILE = re.compile(
+    rf"(?:{re.escape(LOS)}(?:\d{{4}}/)?adapt404|{re.escape(GONG)}(?:\d{{4}}/)?adapt403)"
+    + r"11_(?P<major>\d\d)(?P<minor>\d)012_"
     + r"(?P<day>\d{8})(?P<hour>\d\d)(?P<minute>\d\d)_i\w+\.fts\.gz"
 )
 SIZE = 3_407_040  # Five HDUs in these fixed Carrington releases, after gunzip.
 
 
 def supported(url):
-    return bool(FILE.fullmatch(url) or LOS_FILE.fullmatch(url))
+    return bool(FILE.fullmatch(url) or REGULAR_FILE.fullmatch(url))
 
 
 def unpack(url, raw):
     """The FITS bytes and whether the delivery ended properly (gzip trailer and CRC; a plain file by its length)."""
-    if not LOS_FILE.fullmatch(url):
+    if not REGULAR_FILE.fullmatch(url):
         return raw, len(raw) == SIZE
     stream = zlib.decompressobj(31)
     try:
@@ -50,8 +51,8 @@ def unpack(url, raw):
 
 
 def primary(url, header):
-    if m := LOS_FILE.fullmatch(url):
-        instrument, clock = "HMI", f"{m['hour']}:{m['minute']}:00"
+    if m := REGULAR_FILE.fullmatch(url):
+        instrument, clock = "GONG" if url.startswith(GONG) else "HMI", f"{m['hour']}:{m['minute']}:00"
         model = str(header.get("MODELVER", "")).strip()
         if not re.fullmatch(rf"{int(m['major'])}\.0{m['minor']}\.\d\d", model):
             raise ValueError("ADAPT header disagrees with delivery")
